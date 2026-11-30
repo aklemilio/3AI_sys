@@ -1,0 +1,235 @@
+{
+ "cards": [
+  {
+   "finding": "A1",
+   "question": "¿Cómo evitar que bases de datos o servicios nuevos con voces de terceros se suban a la nube antes de la revisión mensual?",
+   "context": "Si el repositorio que sube a la nube excluye datos solo mediante revisiones mensuales, un servicio nuevo o una base mixta puede filtrarse en la copia nocturna antes de ser clasificado.",
+   "options": [
+    {
+     "label": "Aplicar con cambios: lista blanca previa y aviso sobre cambios internos",
+     "consequence": "Solo entran al repositorio en la nube las rutas y volcados explícitamente autorizados sin voces; las bases dudosas quedan en las copias locales y se advierte que añadir audio a una base ya aprobada exige reclasificarla manualmente."
+    },
+    {
+     "label": "Aplicar tal cual: bloqueo y revalidación formal en cada cambio de servicio",
+     "consequence": "Exige auditar formalmente cada actualización o servicio antes de tocar la copia, añadiendo una carga operativa difícil de garantizar técnicamente en un entorno doméstico."
+    },
+    {
+     "label": "Rechazar: mantener la clasificación en la rutina mensual",
+     "consequence": "El plan es más simple, pero voces de terceros pueden subir cifradas a la nube hasta un mes antes de detectarse."
+    }
+   ],
+   "default": "Aplicar con cambios: lista blanca previa y aviso sobre cambios internos",
+   "recommendation": "Aplicar con cambios: usar una lista blanca de inclusión para la nube protege de verdad ante servicios nuevos sin prometer controles automáticos imposibles sobre cambios internos de esquemas."
+  },
+  {
+   "finding": "A2",
+   "question": "¿Cómo asegurar que el repositorio completo con voces no salga del [país] al enviarse del servidor al ordenador doméstico?",
+   "context": "Guardar el disco externo en frío en el [país] y excluir voces de la nube no impide que el envío al ordenador atraviese redes externas si no se fija la ubicación del equipo ni la ruta de red.",
+   "options": [
+    {
+     "label": "Aplicar con cambios: restringir envío a red local y declarar ubicación como premisa",
+     "consequence": "El servidor solo envía el repositorio completo a direcciones de la red local doméstica (aplazándolo si no responde) y el plan advierte que el propietario debe mantener físicamente el ordenador en el [país]."
+    },
+    {
+     "label": "Aplicar tal cual: acreditar ubicación física de todos los equipos y registrar retrasos",
+     "consequence": "Añade requisitos documentales sobre una condición física que ninguna herramienta de copias puede verificar por sí sola."
+    },
+    {
+     "label": "Rechazar: dejar sin especificar la ruta de red hacia el ordenador",
+     "consequence": "Una configuración futura con red privada virtual o túnel remoto podría sacar datos con voces fuera del país sin advertirlo."
+    }
+   ],
+   "default": "Aplicar con cambios: restringir envío a red local y declarar ubicación como premisa",
+   "recommendation": "Aplicar con cambios: limitar la transferencia a la red local es técnico y verificable, mientras que la ubicación física del ordenador debe figurar como premisa y advertencia honesta."
+  },
+  {
+   "finding": "A3",
+   "question": "¿Cómo evitar que una copia local correcta oculte fallos o retrasos en las copias del ordenador y de la nube?",
+   "context": "Un único indicador de éxito tras copiar al disco conectado al servidor da falsa sensación de seguridad si fallan el envío al ordenador o la subida a la nube, además de que el ordenador apagado no emite avisos.",
+   "options": [
+    {
+     "label": "Aplicar: separar antigüedad por destino con reintentos y advertencia de equipo apagado",
+     "consequence": "Cada destino registra su propia última copia confirmada con umbrales claros al arrancar o revisar, se reintentan envíos pendientes y se advierte expresamente que el ordenador apagado ni recibe copias ni avisa."
+    },
+    {
+     "label": "Aplicar con cambios: exigir que el ordenador permanezca siempre encendido",
+     "consequence": "Elimina retrasos de recepción y avisos silenciosos, pero aumenta el consumo eléctrico, el desgaste y la exposición continua del equipo."
+    },
+    {
+     "label": "Rechazar: mantener un único indicador local en el servidor",
+     "consequence": "Un robo o incendio en el servidor podría descubrir demasiado tarde que las copias externas llevaban semanas fallando en silencio."
+    }
+   ],
+   "default": "Aplicar: separar antigüedad por destino con reintentos y advertencia de equipo apagado",
+   "recommendation": "Aplicar: desglosar la antigüedad confirmada por destino y advertir con honestidad que el ordenador apagado no alerta ofrece visibilidad real con mínimo coste operativo."
+  },
+  {
+   "finding": "A4",
+   "question": "¿Cómo garantizar que la copia en la nube esté completa y que la prueba mensual restaure realmente desde el proveedor remoto?",
+   "context": "Si la subida desde el ordenador se interrumpe o la prueba mensual lee por error bloques locales, se puede dar por buena una copia remota incompleta o irrecuperable.",
+   "options": [
+    {
+     "label": "Aplicar con cambios: subida transaccional nativa y restauración directa desde la dirección remota",
+     "consequence": "Se transfiere con la orden nativa de copia de la herramienta (que preserva generaciones previas y solo confirma al terminar) y la prueba mensual restaura directamente desde la dirección remota en una carpeta temporal limpia."
+    },
+    {
+     "label": "Aplicar tal cual: gestionar vistas congeladas manuales y bloquear el repositorio local en cada prueba",
+     "consequence": "Logra el mismo aislamiento, pero introduce maniobras manuales propensas a error humano y consume espacio innecesario en el plan de una página."
+    },
+    {
+     "label": "Rechazar: dar por válida la nube tras iniciar el envío desde el ordenador",
+     "consequence": "Cortes de conexión o podas a destiempo pueden dejar la copia en la nube inservible sin detectarlo hasta una emergencia real."
+    }
+   ],
+   "default": "Aplicar con cambios: subida transaccional nativa y restauración directa desde la dirección remota",
+   "recommendation": "Aplicar con cambios: apoyarse en la copia atómica nativa de herramientas como restic o Borg y apuntar la restauración de prueba directamente al repositorio remoto acredita la recuperación sin pasos frágiles."
+  },
+  {
+   "finding": "A5",
+   "question": "¿Cómo impedir que una intrusión o fallo en el servidor borre las copias del ordenador mediante carpetas sincronizadas o permisos laxos?",
+   "context": "Declarar un destino de solo añadir no protege si no se especifica qué servicio impone esa restricción en el ordenador o si una sincronización continua comparte la carpeta del repositorio.",
+   "options": [
+    {
+     "label": "Aplicar: receptor nativo de solo añadir, exclusión de sincronización y prueba en el alta",
+     "consequence": "El ordenador recibe copias mediante el servidor de solo añadir propio de la herramienta con credenciales de poda separadas, fuera de cualquier carpeta sincronizada, comprobando al inicio que el servidor no puede borrar."
+    },
+    {
+     "label": "Aplicar con cambios: usar sincronización estándar y advertir que no protege ante borrados del servidor",
+     "consequence": "Simplifica el alta inicial, pero un ataque o borrado accidental en el servidor destruirá también la copia almacenada en el ordenador."
+    },
+    {
+     "label": "Rechazar: dejar sin concretar el receptor y la separación de carpetas",
+     "consequence": "El plan promete protección frente a borrados desde el servidor sin los controles operativos que la hacen realidad."
+    }
+   ],
+   "default": "Aplicar: receptor nativo de solo añadir, exclusión de sincronización y prueba en el alta",
+   "recommendation": "Aplicar: aislar los repositorios de carpetas sincronizadas e imponer solo añadir mediante el receptor nativo cumple de forma efectiva y concisa la protección prometida."
+  },
+  {
+   "finding": "A6",
+   "question": "¿Cómo encajar las pruebas de restauración, el espacio en disco y el coste de descarga en una rutina mensual realista de 30 a 45 minutos?",
+   "context": "Restaurar todas las bases desde todos los destinos y trasladar físicamente el disco en frío cada mes supera con creces los 45 minutos, y tanto el espacio ocupado como el coste de descarga dependen del volumen real.",
+   "options": [
+    {
+     "label": "Aplicar con cambios: muestreo rotatorio mensual, traslado separado y ajuste tras la primera copia",
+     "consequence": "Cada mes se restaura por rotación una muestra real (verificando metadatos en el resto), se excluye del cronómetro el viaje físico del disco en frío y se advierte que umbrales de poda y presupuesto de descarga se fijan tras medir la primera copia."
+    },
+    {
+     "label": "Aplicar tal cual: ronda completa de medición previa, presupuesto formal y calendario detallado por base",
+     "consequence": "Documenta exhaustivamente tiempos y tarifas, pero recarga un plan doméstico de una página con tablas administrativas."
+    },
+    {
+     "label": "Rechazar: mantener la promesa de probar todo cada mes en 30–45 minutos sin acotar descargas",
+     "consequence": "La rutina mensual acabará incumpliéndose por falta de tiempo y las restauraciones completas desde la nube pueden generar gastos imprevistos."
+    }
+   ],
+   "default": "Aplicar con cambios: muestreo rotatorio mensual, traslado separado y ajuste tras la primera copia",
+   "recommendation": "Aplicar con cambios: muestrear restauraciones de forma rotatoria y separar el desplazamiento físico mantiene la rutina dentro de 45 minutos frente al teclado con honestidad sobre tiempos y costes."
+  },
+  {
+   "finding": "A7",
+   "question": "¿Cuándo deben probarse las nuevas frases de cifrado y actualizarse los sobres físicos de recuperación?",
+   "context": "Esperar a la revisión mensual tras cambiar una frase de cifrado abre una ventana en la que perder el equipo principal impediría abrir las copias recientes o los discos antiguos.",
+   "options": [
+    {
+     "label": "Aplicar: probar la frase nueva y actualizar ambos sobres antes de retirar el acceso anterior",
+     "consequence": "Cada cambio de clave obliga a verificar su apertura en limpio, actualizar los dos sobres en el acto y conservar las frases previas mientras sigan existiendo discos en frío o generaciones cifradas con ellas."
+    },
+    {
+     "label": "Aplicar con cambios: desaconsejar cambios rutinarios salvo sospecha de exposición",
+     "consequence": "Reduce el riesgo de error humano por rotaciones frecuentes, aunque sigue exigiendo la actualización inmediata de sobres cuando haya que cambiarla."
+    },
+    {
+     "label": "Rechazar: comprobar los cambios de claves únicamente durante la rutina mensual",
+     "consequence": "Un siniestro antes de la revisión mensual podría dejar los respaldos cifrados permanentemente inaccesibles."
+    }
+   ],
+   "default": "Aplicar: probar la frase nueva y actualizar ambos sobres antes de retirar el acceso anterior",
+   "recommendation": "Aplicar: exigir la prueba de apertura, la actualización inmediata de sobres y la conservación de claves de discos vigentes evita el autobloqueo total sin coste en la rutina mensual."
+  },
+  {
+   "finding": "A8",
+   "question": "¿Cómo asegurar que los volcados nocturnos de bases de datos en contenedores sean coherentes y recuperables antes de podar copias antiguas?",
+   "context": "Vigilar solo que el comando termine sin error y supere un tamaño mínimo no garantiza coherencia transaccional ni evita activar podas automáticas sobre volcados incompletos.",
+   "options": [
+    {
+     "label": "Aplicar con cambios: volcado transaccional nativo, ensayo inicial antes de podar y aviso honesto",
+     "consequence": "Se emplea el modo de volcado coherente propio de cada motor y se exige restaurar cada base una vez antes de activar la poda, advirtiendo que cada noche solo se comprueba ejecución sin error y tamaño no nulo."
+    },
+    {
+     "label": "Aplicar tal cual: catalogar objetos requeridos por motor y auditar cada cambio técnico",
+     "consequence": "Aumenta el rigor documental, pero añade detalle de administración de bases de datos impropio de una guía doméstica de una página."
+    },
+    {
+     "label": "Rechazar: confiar en el código de salida nocturno hasta la primera revisión mensual",
+     "consequence": "Un volcado mal parametrizado desde el inicio podría invalidar semanas de respaldos antes del primer ensayo real."
+    }
+   ],
+   "default": "Aplicar con cambios: volcado transaccional nativo, ensayo inicial antes de podar y aviso honesto",
+   "recommendation": "Aplicar con cambios: usar volcados transaccionales nativos y probar una restauración en el alta bloquea fallos de configuración, avisando con honestidad del alcance limitado del control nocturno."
+  },
+  {
+   "finding": "A9",
+   "question": "¿Cómo ajustar la extensión del plan para cumplir el formato de una página y el máximo de 600 palabras tras incorporar los ajustes?",
+   "context": "Se señala que el texto ya supera el tope de 600 palabras antes de añadir correcciones; el motor verificará de nuevo el recuento exacto sobre la versión revisada.",
+   "options": [
+    {
+     "label": "Aplicar: eliminar repeticiones entre los pasos diarios y la rutina mensual hasta bajar de 600 palabras",
+     "consequence": "El documento gana claridad como guía operativa de emergencia, cabe en una sola página legible y absorbe sin desbordarse las mejoras aprobadas."
+    },
+    {
+     "label": "Aplicar con cambios: ampliar el límite de extensión más allá de una página",
+     "consequence": "Permite redactar procedimientos más extensos, pero incumple el objetivo de disponer de un plan conciso de una sola página."
+    },
+    {
+     "label": "Rechazar: conservar la redacción actual añadiendo encima las correcciones",
+     "consequence": "El texto superará claramente el límite de palabras y dejará de caber en una página."
+    }
+   ],
+   "default": "Aplicar: eliminar repeticiones entre los pasos diarios y la rutina mensual hasta bajar de 600 palabras",
+   "recommendation": "Aplicar: condensar redundancias entre la operativa y la comprobación mensual es indispensable para respetar el límite de una página cuando el motor vuelva a contar."
+  },
+  {
+   "finding": "Puesta en servicio comprobable",
+   "question": "¿Debe incluirse un criterio explícito de puesta en servicio antes de dar por protegido el servidor?",
+   "context": "El servidor parte hoy sin ninguna copia externa; dejar tareas programadas no acredita protección frente a un siniestro hasta que exista al menos una copia fuera de casa restaurada con éxito.",
+   "options": [
+    {
+     "label": "Aplicar con cambios: condición única de alta en tres hitos verificados",
+     "consequence": "El plan no se considera activo hasta anotar la fecha de tres hechos únicos: primera restauración exitosa desde la nube, primer disco en frío depositado fuera de casa y sobres de claves guardados."
+    },
+    {
+     "label": "Aplicar tal cual: mantener un registro formal detallado de incorporación por destino",
+     "consequence": "Documenta con precisión la entrada en servicio, pero resta espacio para los pasos operativos en el límite de una página."
+    },
+    {
+     "label": "Rechazar: dar por activo el plan en cuanto queden programadas las copias",
+     "consequence": "Puede generar falsa tranquilidad durante la primera subida inicial o si se pospone el primer traslado físico del disco externo."
+    }
+   ],
+   "default": "Aplicar con cambios: condición única de alta en tres hitos verificados",
+   "recommendation": "Aplicar con cambios: fijar tres hitos únicos de cierre inicial acredita que la regla 3-2-1 ya es efectiva sin añadir registros permanentes al documento."
+  },
+  {
+   "finding": "Referencia de integridad por generación",
+   "question": "¿Hace falta crear y guardar un manifiesto adicional de huellas criptográficas de archivos en cada generación?",
+   "context": "La rutina mensual pide contrastar con una referencia de integridad de la generación, pero la arquitectura elegida ya utiliza herramientas de copia deduplicada y cifrada como restic o Borg.",
+   "options": [
+    {
+     "label": "Rechazar: usar la verificación criptográfica integrada en la propia herramienta de copias",
+     "consequence": "Se ajusta la redacción de la rutina para invocar la comprobación nativa del repositorio (que ya autentica huellas criptográficas por bloque y archivo en cada generación) sin crear guiones paralelos."
+    },
+    {
+     "label": "Aplicar: generar y respaldar un manifiesto externo de huellas en cada copia nocturna",
+     "consequence": "Añade una lista independiente de sumas de control, pero duplica lectura de disco, complejidad y palabras en el plan sin aportar protección real adicional."
+    },
+    {
+     "label": "Aplicar con cambios: calcular huellas externas únicamente para los volcados de bases de datos",
+     "consequence": "Reduce el coste de cálculo nocturno, aunque sigue duplicando la verificación de integridad que ya realiza el repositorio cifrado."
+    }
+   ],
+   "default": "Rechazar: usar la verificación criptográfica integrada en la propia herramienta de copias",
+   "recommendation": "Rechazar: herramientas como restic y Borg ya guardan y verifican huellas criptográficas autenticadas por generación, por lo que basta usar su comprobación nativa sin añadir mecanismos redundantes."
+  }
+ ]
+}

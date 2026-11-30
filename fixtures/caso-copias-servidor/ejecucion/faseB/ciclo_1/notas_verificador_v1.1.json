@@ -1,0 +1,130 @@
+{
+ "version": "v1.1",
+ "metodo_recuento": "Se sustituyen por espacios los símbolos | * # y la comilla invertida; se separa por espacios; se descartan las piezas formadas solo por guiones ASCII (viñetas y separadores de tabla). Las rayas tipográficas (—, –) cuentan como palabra.",
+ "recuento": {
+  "total": {
+   "palabras": 839,
+   "encabezados": 12,
+   "vinetas": 33,
+   "filas_tabla": 0,
+   "urls": 0
+  },
+  "cuerpo": {
+   "palabras": 586,
+   "limite": 600,
+   "excede": false
+  },
+  "anexo": {
+   "palabras": 253,
+   "limite": 300,
+   "excede": false
+  }
+ },
+ "comparacion": {
+  "secciones_perdidas": [],
+  "secciones_nuevas": [],
+  "secciones_renombradas": [
+   {
+    "antes": "1. Qué se protege (C01)",
+    "despues": "1. Qué se protege (C01, A1)"
+   },
+   {
+    "antes": "2. Programa A: cadena nocturna (C19, C06, C08, C23)",
+    "despues": "2. Programa A: cadena nocturna (C19, C06, C08, C23, A8)"
+   },
+   {
+    "antes": "3. Programa B: segunda copia y nube a través del PC (C09, C16, decisión del dueño)",
+    "despues": "3. Programa B: PC y nube (C09, C16, A2–A5)"
+   },
+   {
+    "antes": "4. Programa C: disco en frío fuera de casa (C12)",
+    "despues": "4. Programa C: disco rotado (C12)"
+   },
+   {
+    "antes": "5. Programa D: sobre de continuidad (C17, C27)",
+    "despues": "5. Programa D: sobres (C17, C27, A7)"
+   },
+   {
+    "antes": "6. Rutina mensual (mismo día, 30–45 min) (C24)",
+    "despues": "6. Rutina mensual (C24, A4, A6)"
+   }
+  ],
+  "registro_de_fuentes_perdido": [],
+  "urls_anteriores": 0,
+  "urls_nuevas": 0,
+  "urls_perdidas": [],
+  "palabras_anteriores": 828,
+  "palabras_nuevas": 839,
+  "recortes_declarados": [
+   {
+    "section": "§1",
+    "addresses": "A9",
+    "change": "Tabla convertida en lista para reducir palabras.",
+    "reduccion": -0.0133
+   },
+   {
+    "section": "§2",
+    "addresses": "A9",
+    "change": "Pasos 3 y 4 fusionados («parando al primer fallo»); «retención diaria, semanal y mensual» condensada en «retención escalonada».",
+    "reduccion": -0.0133
+   },
+   {
+    "section": "§4",
+    "addresses": "A9",
+    "change": "Condensado y título acortado; se mantiene el orden de rotación (sale antes de que vuelva el otro).",
+    "reduccion": -0.0133
+   },
+   {
+    "section": "§7",
+    "addresses": "A9",
+    "change": "Advertencias condensadas; se mantienen las cuatro previas.",
+    "reduccion": -0.0133
+   }
+  ],
+  "recortes_no_producidos": [
+   {
+    "section": "§1",
+    "addresses": "A9",
+    "change": "Tabla convertida en lista para reducir palabras.",
+    "reduccion": -0.0133,
+    "motivo": "el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%)."
+   },
+   {
+    "section": "§2",
+    "addresses": "A9",
+    "change": "Pasos 3 y 4 fusionados («parando al primer fallo»); «retención diaria, semanal y mensual» condensada en «retención escalonada».",
+    "reduccion": -0.0133,
+    "motivo": "el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%)."
+   },
+   {
+    "section": "§4",
+    "addresses": "A9",
+    "change": "Condensado y título acortado; se mantiene el orden de rotación (sale antes de que vuelva el otro).",
+    "reduccion": -0.0133,
+    "motivo": "el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%)."
+   },
+   {
+    "section": "§7",
+    "addresses": "A9",
+    "change": "Advertencias condensadas; se mantienen las cuatro previas.",
+    "reduccion": -0.0133,
+    "motivo": "el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%)."
+   }
+  ],
+  "alertas": [
+   "Recorte declarado que no se produjo (A9): el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%).",
+   "Recorte declarado que no se produjo (A9): el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%).",
+   "Recorte declarado que no se produjo (A9): el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%).",
+   "Recorte declarado que no se produjo (A9): el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%)."
+  ]
+ },
+ "fuentes_ausentes": [],
+ "fuentes_comprobadas_ahora": {},
+ "fuentes_por_estado": {},
+ "alertas": [
+  "Recorte declarado que no se produjo (A9): el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%).",
+  "Recorte declarado que no se produjo (A9): el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%).",
+  "Recorte declarado que no se produjo (A9): el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%).",
+  "Recorte declarado que no se produjo (A9): el documento pasó de 828 a 839 palabras (reducción del -1.3%; se esperaba al menos un 10%)."
+ ]
+}

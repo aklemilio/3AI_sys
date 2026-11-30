@@ -1,0 +1,291 @@
+{
+ "nombre": "Plan de copias de seguridad para servidor-casa",
+ "creada": "2026-11-27T13:02:34+02:00",
+ "actualizada": "2026-11-30T11:22:24+02:00",
+ "fase_actual": "informe",
+ "fases": {
+  "ingesta": "hecha",
+  "encuadre": "hecha",
+  "linea_base": "hecha",
+  "fase_a": "hecha",
+  "verificacion_a": "hecha",
+  "fusion": "hecha",
+  "criba": "hecha",
+  "agregacion": "hecha",
+  "cartera": "hecha",
+  "fase_b": "hecha",
+  "informe": "hecha"
+ },
+ "config": {
+  "modo": "automatico"
+ },
+ "identidades": {
+  "fase_a:E1": "A",
+  "fase_a:E2": "C",
+  "fase_a:E3": "B",
+  "fusion:V": "gemini:gemini-4-carbon",
+  "criba:S1": "A",
+  "criba:S2": "B",
+  "criba:S3": "C",
+  "b1_constructor:constructor": "A",
+  "b1_verificacion:claims": "gemini:gemini-4-carbon",
+  "b1_verificacion:timeline": "ollama:qwen3.8:27b",
+  "b1_verificacion:compliance": "ollama:qwen3.8:27b",
+  "b1_ataque:atacante": "B",
+  "b1_arbitraje:arbitro": "gemini:gemini-4-carbon",
+  "b1_correccion:constructor": "A",
+  "b1_veredicto:V1": "B",
+  "b1_veredicto:V2": "C",
+  "b1_ultima_pasada:constructor": "A"
+ },
+ "pendientes": {
+  "fase_a": {
+   "E1": {
+    "papel": "explorer",
+    "tarea": null,
+    "destino": "faseA/E1.json",
+    "destino_texto": null,
+    "asignado": "A",
+    "esquema": "explorer",
+    "intentos": 1,
+    "estado": "recibida"
+   },
+   "E2": {
+    "papel": "explorer",
+    "tarea": null,
+    "destino": "faseA/E2.json",
+    "destino_texto": null,
+    "asignado": "C",
+    "esquema": "explorer",
+    "intentos": 1,
+    "estado": "recibida"
+   },
+   "E3": {
+    "papel": "explorer",
+    "tarea": null,
+    "destino": "faseA/E3.json",
+    "destino_texto": null,
+    "asignado": "B",
+    "esquema": "explorer",
+    "intentos": 1,
+    "estado": "recibida"
+   }
+  },
+  "fusion": {
+   "V": {
+    "papel": "verifier",
+    "tarea": "merge",
+    "destino": "fusion_verificador.json",
+    "destino_texto": null,
+    "asignado": "verificador",
+    "esquema": "verifier-merge",
+    "intentos": 1,
+    "estado": "recibida"
+   }
+  },
+  "criba": {
+   "S1": {
+    "papel": "screener",
+    "tarea": null,
+    "destino": "criba/S1.json",
+    "destino_texto": null,
+    "asignado": "A",
+    "esquema": "screener",
+    "intentos": 1,
+    "estado": "recibida"
+   },
+   "S2": {
+    "papel": "screener",
+    "tarea": null,
+    "destino": "criba/S2.json",
+    "destino_texto": null,
+    "asignado": "B",
+    "esquema": "screener",
+    "intentos": 1,
+    "estado": "recibida"
+   },
+   "S3": {
+    "papel": "screener",
+    "tarea": null,
+    "destino": "criba/S3.json",
+    "destino_texto": null,
+    "asignado": "C",
+    "esquema": "screener",
+    "intentos": 1,
+    "estado": "recibida"
+   }
+  },
+  "b1_constructor": {
+   "constructor": {
+    "papel": "builder",
+    "tarea": null,
+    "destino": "faseB/ciclo_1/cambios_v1.json",
+    "destino_texto": "faseB/ciclo_1/version_v1.md",
+    "asignado": "A",
+    "esquema": "builder",
+    "intentos": 2,
+    "estado": "recibida"
+   }
+  },
+  "b1_verificacion": {
+   "claims": {
+    "papel": "verifier",
+    "tarea": "claims",
+    "destino": "faseB/ciclo_1/verificador_claims_v1.json",
+    "destino_texto": null,
+    "asignado": "verificador",
+    "esquema": "verifier-claims",
+    "intentos": 1,
+    "estado": "recibida"
+   },
+   "timeline": {
+    "papel": "verifier",
+    "tarea": "timeline",
+    "destino": "faseB/ciclo_1/verificador_timeline_v1.json",
+    "destino_texto": null,
+    "asignado": "verificador",
+    "esquema": "verifier-timeline",
+    "intentos": 1,
+    "estado": "recibida"
+   },
+   "compliance": {
+    "papel": "verifier",
+    "tarea": "compliance",
+    "destino": "faseB/ciclo_1/verificador_compliance_v1.json",
+    "destino_texto": null,
+    "asignado": "verificador",
+    "esquema": null,
+    "intentos": 1,
+    "estado": "recibida"
+   }
+  },
+  "b1_ataque": {
+   "atacante": {
+    "papel": "attacker",
+    "tarea": null,
+    "destino": "faseB/ciclo_1/ataque.json",
+    "destino_texto": null,
+    "asignado": "B",
+    "esquema": "attacker",
+    "intentos": 1,
+    "estado": "recibida"
+   }
+  },
+  "b1_arbitraje": {
+   "arbitro": {
+    "papel": "verifier",
+    "tarea": "arbitrate",
+    "destino": "faseB/ciclo_1/tarjetas.json",
+    "destino_texto": null,
+    "asignado": "verificador",
+    "esquema": "verifier-arbitrate",
+    "intentos": 1,
+    "estado": "recibida"
+   }
+  },
+  "b1_correccion": {
+   "constructor": {
+    "papel": "builder",
+    "tarea": null,
+    "destino": "faseB/ciclo_1/cambios_v1.1.json",
+    "destino_texto": "faseB/ciclo_1/version_v1.1.md",
+    "asignado": "A",
+    "esquema": "builder",
+    "intentos": 2,
+    "estado": "recibida"
+   }
+  },
+  "b1_veredicto": {
+   "V1": {
+    "papel": "cross-verdict",
+    "tarea": null,
+    "destino": "faseB/ciclo_1/veredicto_V1.json",
+    "destino_texto": null,
+    "asignado": "B",
+    "esquema": "cross-verdict",
+    "intentos": 1,
+    "estado": "recibida"
+   },
+   "V2": {
+    "papel": "cross-verdict",
+    "tarea": null,
+    "destino": "faseB/ciclo_1/veredicto_V2.json",
+    "destino_texto": null,
+    "asignado": "C",
+    "esquema": "cross-verdict",
+    "intentos": 1,
+    "estado": "recibida"
+   }
+  },
+  "b1_ultima_pasada": {
+   "constructor": {
+    "papel": "builder",
+    "tarea": null,
+    "destino": "faseB/ciclo_1/cambios_v1.2.json",
+    "destino_texto": "faseB/ciclo_1/version_v1.2.md",
+    "asignado": "A",
+    "esquema": "builder",
+    "intentos": 1,
+    "estado": "recibida"
+   }
+  }
+ },
+ "asignacion": {
+  "fase_a": {
+   "E1": "A",
+   "E2": "C",
+   "E3": "B"
+  },
+  "criba": {
+   "S1": "A",
+   "S2": "B",
+   "S3": "C"
+  }
+ },
+ "avisos": [
+  {
+   "fecha": "2026-11-27T13:52:33+02:00",
+   "texto": "fusion V: falló la tarea por partes (Fusión troceada (entre etapas): faltan [] y sobran o se repiten ['E0:O2'].). Se usa el modelo de respaldo, fuera de la rotación."
+  },
+  {
+   "fecha": "2026-11-27T14:18:03+02:00",
+   "texto": "b1_verificacion claims: falló la tarea por partes (Trozo 1: La respuesta de Ollama se cortó por longitud. Se descarta.). Se usa el modelo de respaldo, fuera de la rotación."
+  },
+  {
+   "fecha": "2026-11-27T14:21:50+02:00",
+   "texto": "b1_arbitraje arbitro: el modelo falló (La respuesta de Ollama se cortó por longitud. Se descarta.). Se usa el modelo de respaldo, fuera de la rotación."
+  },
+  {
+   "fecha": "2026-11-30T10:39:25+02:00",
+   "texto": "b1_ultima_pasada constructor: el modelo no respondió («claude» no respondió en 900 s.). La ficha queda para el modo manual."
+  }
+ ],
+ "fase_b": {
+  "ciclo": 1,
+  "paso": "adoptada",
+  "versiones": [
+   {
+    "nombre": "v1",
+    "ruta": "faseB/ciclo_1/version_v1.md",
+    "cambios": "faseB/ciclo_1/cambios_v1.json",
+    "ciclo": 1,
+    "paso": "constructor"
+   },
+   {
+    "nombre": "v1.1",
+    "ruta": "faseB/ciclo_1/version_v1.1.md",
+    "cambios": "faseB/ciclo_1/cambios_v1.1.json",
+    "ciclo": 1,
+    "paso": "correccion"
+   },
+   {
+    "nombre": "v1.2",
+    "ruta": "faseB/ciclo_1/version_v1.2.md",
+    "cambios": "faseB/ciclo_1/cambios_v1.2.json",
+    "ciclo": 1,
+    "paso": "ultima_pasada"
+   }
+  ],
+  "version_adoptada": "v1.2"
+ }
+}

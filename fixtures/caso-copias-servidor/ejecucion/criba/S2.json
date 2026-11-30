@@ -1,0 +1,486 @@
+{
+ "assessments": [
+  {
+   "id": "C01",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Distinguir sensibilidad de recuperabilidad: una grabación puede pertenecer a ambas categorías. Revisar el inventario al incorporar servicios."
+  },
+  {
+   "id": "C02",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 3,
+    "evidence": 4,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Confirmar la ubicación de cada destino y comprobar por separado que se pueden recuperar ambas claves."
+  },
+  {
+   "id": "C03",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 4,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Acordar con los colaboradores qué se conserva, devuelve o elimina y aplicar ese acuerdo también a la retención de copias."
+  },
+  {
+   "id": "C04",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 2,
+    "feasibility": 3,
+    "evidence": 3,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "La entrega acordada protege originales. El administrador sigue necesitando copias de las ediciones y los datos de ambos proyectos."
+  },
+  {
+   "id": "C05",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 3,
+    "safety": 5,
+    "inclusion": 4
+   },
+   "note": "Registrar versiones y referencias a credenciales, y comprobar en un ensayo que las dependencias identificadas se pueden obtener."
+  },
+  {
+   "id": "C06",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Publicar el volcado tras una salida exitosa, probar su restauración y proteger el directorio temporal con permisos restrictivos."
+  },
+  {
+   "id": "C07",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 2,
+    "evidence": 4,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "La viabilidad depende del sistema de archivos. Un atacante con privilegios puede borrar instantáneas locales, y las BD requieren comprobar coherencia."
+  },
+  {
+   "id": "C08",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Comprobar capacidad y restauración del USB. Desconectarlo entre copias cuando la rutina permita volver a conectarlo."
+  },
+  {
+   "id": "C09",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 4,
+    "evidence": 3,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Solo recibir permite aplicar borrados remotos. El versionado ayuda a recuperarlos, y la inmutabilidad requiere impedir el borrado del historial y del repositorio."
+  },
+  {
+   "id": "C10",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 3,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Usar discos independientes para cubrir fallos físicos y conservar la última generación comprobada hasta validar la siguiente."
+  },
+  {
+   "id": "C11",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 3,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Confirmar conectividad hacia el nodo pese al aislamiento del servidor. Si importa el tránsito territorial, verificar también la ruta."
+  },
+  {
+   "id": "C12",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Registrar la fecha de la última copia externa válida y mantener una generación fuera de casa durante el intercambio."
+  },
+  {
+   "id": "C13",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 3,
+    "evidence": 4,
+    "safety": 3,
+    "inclusion": 3
+   },
+   "note": "Preparar un repositorio exclusivo para nube y comprobar que la BD y la configuración tampoco contienen voces. Cubrirlas con otro destino."
+  },
+  {
+   "id": "C14",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 4,
+    "evidence": 3,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Cifrar la copia y conservar historial. La separación física existe durante las salidas y depende de los hábitos del dueño."
+  },
+  {
+   "id": "C15",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 3,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 4
+   },
+   "note": "Dar al destino lectura del origen y mantener el borrado y la retención bajo credenciales inaccesibles desde el servidor."
+  },
+  {
+   "id": "C16",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Sincronizar generaciones cerradas y verificar su restauración en destino. El cifrado protege la confidencialidad y el historial protege frente a borrados."
+  },
+  {
+   "id": "C17",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Guardar el sobre externo separado del disco y comprobar que la frase escrita abre el repositorio tras cada cambio."
+  },
+  {
+   "id": "C18",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 2,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Comprobar que los dos custodios pueden reconstruir la clave sin el dueño y que tienen autorización para acceder a las grabaciones."
+  },
+  {
+   "id": "C19",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Detener la secuencia si falla el volcado o la copia. Registrar la última ejecución válida y avisar si se atrasa."
+  },
+  {
+   "id": "C20",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 3,
+    "evidence": 4,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Esperar a que las BD estén sanas, identificar el USB autorizado e impedir ejecuciones simultáneas o purgas tras fallos."
+  },
+  {
+   "id": "C21",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Registrar por separado la última copia válida local y externa y compararlas con la pérdida de datos tolerable."
+  },
+  {
+   "id": "C22",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 2,
+    "feasibility": 2,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Comprobar la interfaz de datos del SAI o la previsibilidad de los cortes. Complementa la recuperación con prevención de corrupción."
+  },
+  {
+   "id": "C23",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Actualizar el testigo tras una copia válida y comprobarlo desde Windows al arrancar. Ajustar el umbral a la frecuencia de cada destino."
+  },
+  {
+   "id": "C24",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Comparar el hash con la referencia de esa generación, alternar muestras de ambos proyectos y eliminar los datos restaurados al terminar."
+  },
+  {
+   "id": "C25",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 3,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Ensayar con el servidor fuera de alcance y los servicios aislados. Anotar el tiempo y corregir los pasos que falten."
+  },
+  {
+   "id": "C26",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Abrir la copia externa desde un entorno limpio con la clave de papel y alternar las muestras de integridad."
+  },
+  {
+   "id": "C27",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Fechar la hoja y usar referencias recuperables fuera del servidor. Verificar que una persona autorizada puede seguirla."
+  },
+  {
+   "id": "C28",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 4,
+    "evidence": 4,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Acordar entrega, devolución y acceso en ausencia del dueño. Revisar contactos y ubicación cuando cambie la custodia."
+  },
+  {
+   "id": "C29",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 2,
+    "feasibility": 4,
+    "evidence": 3,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Usar ejemplos ficticios y probar los scripts adaptados con datos de prueba antes de darles acceso a los proyectos."
+  },
+  {
+   "id": "C30",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 2,
+    "feasibility": 3,
+    "evidence": 2,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Limitar la entrada a metadatos de ejecución y contrastar anomalías con umbrales explícitos y con el resultado de las restauraciones."
+  }
+ ],
+ "new_options": [
+  {
+   "name": "Lista de inclusión verificada antes de subir",
+   "description": "Preparar la copia en nube a partir de una lista positiva de exportaciones autorizadas por proyecto. Si aparece un archivo ajeno a la lista o falta una exportación esperada, detener el envío y registrar el motivo.",
+   "builds_on": [
+    "C01",
+    "C06",
+    "C13"
+   ],
+   "depends_on_ai": false
+  },
+  {
+   "name": "Restauración válida antes de purgar",
+   "description": "Conservar la última generación con restauración comprobada hasta que otra la sustituya. Si falla el ensayo mensual, suspender la purga del repositorio afectado y registrar qué falló.",
+   "builds_on": [
+    "C10",
+    "C19",
+    "C24"
+   ],
+   "depends_on_ai": false
+  },
+  {
+   "name": "Disco de relevo para rotación sin solapamiento",
+   "description": "Si se dispone de un tercer disco, entregar una copia recién verificada antes de retirar el disco que ya está fuera de casa. Registrar ambas entregas y mantener el disco de relevo disponible para sustituir un medio degradado.",
+   "builds_on": [
+    "C12",
+    "C24",
+    "C28"
+   ],
+   "depends_on_ai": false
+  }
+ ]
+}

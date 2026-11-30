@@ -1,0 +1,703 @@
+{
+ "no_intervention_scenario": {
+  "summary": "Si no se interviene en 5 a 10 años, la combinación de Syncthing como falsa copia de seguridad, cortes eléctricos sin aviso del SAI y almacenamiento en un único domicilio provocará con alta probabilidad la pérdida total o corrupción silenciosa de las bases de datos de los proyectos y de las grabaciones de voz.",
+  "what_is_lost": [
+   "Las bases de datos en contenedores Docker tras un corte eléctrico durante una escritura o un borrado accidental propagado por Syncthing al PC Windows.",
+   "Las grabaciones de voz de terceros ante un fallo físico de disco, robo o incendio en el domicilio donde conviven servidor y PC.",
+   "La capacidad de reconstruir el entorno de los dos proyectos por olvido de la configuración o degradación de medios sin verificar."
+  ],
+  "what_value_remains": [
+   "El servidor y el PC Windows ya están enlazados de forma privada mediante [VPN] y Syncthing sin exposición pública.",
+   "Los datos aún están intactos hoy, lo que permite establecer una línea base limpia, clasificar prioridades y separar audios sensibles antes del primer incidente."
+  ],
+  "support": [
+   {
+    "type": "reasoning",
+    "claim": "La sincronización bidireccional mediante Syncthing no sustituye a una copia de seguridad versionada y propagará errores o cifrado malicioso entre ambos equipos.",
+    "premises": [
+     "El servidor solo sincroniza actualmente con el PC Windows mediante Syncthing y carece de copia externa.",
+     "La sincronización replica cambios y eliminaciones salvo que se configuren capas adicionales de versionado e inmutabilidad."
+    ]
+   },
+   {
+    "type": "reasoning",
+    "claim": "Un único evento físico o eléctrico en la vivienda compromete simultáneamente el servidor y el PC Windows.",
+    "premises": [
+     "Ambos equipos comparten entorno físico y están sujetos a cortes de luz sin aviso del SAI, robo o incendio.",
+     "No existe actualmente ninguna copia fuera de casa."
+    ]
+   }
+  ]
+ },
+ "faces_found": [
+  {
+   "face": "Técnica: coherencia de bases de datos en Docker y red aislada",
+   "what_it_requires": "Garantizar volcados consistentes antes de copiar archivos y operar copias sin requerir acceso saliente permanente del servidor a internet."
+  },
+  {
+   "face": "Coste: inversión nula o casi cero",
+   "what_it_requires": "Aprovechar hardware ya disponible, herramientas de código abierto gratuitas o cuotas sin coste, evitando suscripciones nuevas."
+  },
+  {
+   "face": "Física: cortes eléctricos sin aviso del SAI, fallo de disco, robo o incendio",
+   "what_it_requires": "Separación geográfica de al menos una copia y resistencia de las copias locales ante apagones bruscos."
+  },
+  {
+   "face": "Privacidad y soberanía: voces de terceros en el [país]",
+   "what_it_requires": "Asegurar que las grabaciones de voz no salgan del [país] innecesariamente y que ninguna copia externa ni tránsito sea legible sin clave."
+  },
+  {
+   "face": "Operativa y cognitiva: administrador único a largo plazo",
+   "what_it_requires": "Un procedimiento breve de una sola página, pasos repetibles sin memoria frágil y comprobación mensual realista en menos de 15 minutos."
+  }
+ ],
+ "options": [
+  {
+   "id": "O1",
+   "name": "Clasificar datos según coste de pérdida",
+   "description": "Invertir el enfoque de copiar todo el servidor por igual y clasificar primero los datos según su coste de reconstrucción: irreemplazables (grabaciones de voz y bases de datos de los dos proyectos), configuraciones propias y artefactos recreables (imágenes Docker, cachés o paquetes). Esto reduce drásticamente el volumen crítico que debe salir de casa y permite usar medios gratuitos o hardware ya existente.",
+   "technique": "T3",
+   "chain_stage": "identificar datos",
+   "scale": "servidor doméstico",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador",
+    "colaboradores de las grabaciones de voz"
+   ],
+   "who_could_be_left_out": [
+    "proyectos futuros si no se anotan en la misma tabla de clasificación"
+   ],
+   "faces_affected": [
+    "Coste: gasto bajo",
+    "Técnica: herramientas y coherencia"
+   ],
+   "what_would_make_it_fail": "Clasificar mal una carpeta generada por un usuario como recreable y omitirla en la rutina de respaldo.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Excluir imágenes y cachés descargables disminuye el tamaño necesario para copias externas gratuitas o discos pequeños.",
+     "premises": [
+      "El encargo exige identificar qué datos son críticos y cuáles se pueden volver a descargar.",
+      "El presupuesto disponible es nulo o casi cero."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O2",
+   "name": "Separar inventario por soberanía territorial",
+   "description": "Replantear el inventario de datos no solo por formato sino por restricción geográfica, dividiendo explícitamente los conjuntos en 'estrictamente nacional ([país])' para las voces de terceros y 'portable cifrado' para código, configuraciones y bases anonimizadas. Al codificar esa frontera desde el paso uno, ninguna rutina posterior mezcla archivos restringidos con destinos fuera del país.",
+   "technique": "T6",
+   "chain_stage": "identificar datos",
+   "scale": "nacional ([país])",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "colaboradores cuyas voces están grabadas",
+    "dueño administrador"
+   ],
+   "who_could_be_left_out": [
+    "datos mixtos dentro de una misma base de datos si contienen rutas o metadatos de voz"
+   ],
+   "faces_affected": [
+    "Privacidad: voces de terceros en el [país]",
+    "Técnica: estructura de datos"
+   ],
+   "what_would_make_it_fail": "Almacenar nuevas grabaciones fuera de la carpeta designada o incrustarlas dentro de volúmenes generales de proyecto.",
+   "support": [
+    {
+     "type": "position",
+     "claim": "La restricción territorial de las voces de terceros debe dictar la arquitectura de carpetas antes de elegir destinos externos.",
+     "premises": [
+      "El marco declara que la privacidad de las voces de terceros obliga a que no salgan del [país] sin necesidad."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O3",
+   "name": "Volcado coherente de bases antes de copiar",
+   "description": "Evitar copiar en caliente los archivos internos de los volúmenes Docker mediante Syncthing, generando en su lugar volcados lógicos periódicos y atómicos en un directorio dedicado de solo lectura para la sincronización. Si ocurre un corte de luz durante la copia, el volcado anterior permanece íntegro y el nuevo se valida antes de sustituirlo.",
+   "technique": "T5",
+   "chain_stage": "copia local",
+   "scale": "servidor doméstico",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador",
+    "proyectos alojados en el servidor"
+   ],
+   "who_could_be_left_out": [
+    "datos que cambian entre un volcado programado y un fallo repentino (ventana RPO)"
+   ],
+   "faces_affected": [
+    "Técnica: coherencia de bases de datos en Docker",
+    "Física: cortes de luz sin aviso del SAI"
+   ],
+   "what_would_make_it_fail": "Sincronizar archivos temporales mientras el volcado sigue escribiéndose o quedar sin espacio libre en disco para dos volcados simultáneos.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Copiar archivos de base de datos en ejecución puede producir copias corruptas e irrecuperables, especialmente ante apagones sin aviso.",
+     "premises": [
+      "Las bases de datos corren dentro de Docker y el sistema sufre cortes de luz sin aviso del SAI.",
+      "Un volcado atómico completado y renombrado al finalizar evita estados intermedios."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O4",
+   "name": "Desacoplar PC Windows con historial inmutable",
+   "description": "Cuestionar el papel de Syncthing como espejo inmediato haciendo que el servidor envíe únicamente instantáneas o copias versionadas hacia una carpeta de solo recepción en el PC Windows, acompañada de un segundo destino local en el PC que mantenga versiones históricas. Así, un borrado accidental o corrupción en el servidor nunca destruye la versión sana conservada en Windows.",
+   "technique": "T3",
+   "chain_stage": "copia local",
+   "scale": "hogar (servidor + PC Windows)",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador"
+   ],
+   "who_could_be_left_out": [
+    "datos si el PC Windows permanece apagado durante semanas"
+   ],
+   "faces_affected": [
+    "Técnica: herramientas fijas (Syncthing)",
+    "Física: fallo de disco en el servidor"
+   ],
+   "what_would_make_it_fail": "Dejar Syncthing en modo enviar-y-recibir sin versionado ni retención, propagando errores de inmediato.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El PC Windows ya disponible puede funcionar como copia local de retención histórica sin gasto adicional si se rompe la simetría de borrado.",
+     "premises": [
+      "Syncthing y el PC Windows son elementos fijos del entorno.",
+      "Una copia requiere aislamiento temporal respecto a eliminaciones o corrupciones en origen."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O5",
+   "name": "Custodia física rotativa en domicilio de confianza",
+   "description": "Involucrar a un familiar o colaborador cercano dentro del [país] para custodiar un disco duro externo o memoria USB de alta capacidad cifrados que el dueño rota físicamente una vez al mes. Esta vía anula el riesgo de incendio o robo en la vivienda principal, cuesta cero en servicios recurrentes y garantiza al cien por cien que las voces de terceros jamás cruzan fronteras.",
+   "technique": "T1",
+   "chain_stage": "copia fuera de casa",
+   "scale": "local / urbana ([país])",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador",
+    "custodio físico de confianza (familiar o colaborador)"
+   ],
+   "who_benefits": [
+    "dueño administrador",
+    "colaboradores de las voces"
+   ],
+   "who_could_be_left_out": [
+    "cambios recientes entre rotaciones mensuales si no se combinan con otra vía"
+   ],
+   "faces_affected": [
+    "Privacidad: voces en el [país]",
+    "Física: robo o incendio",
+    "Coste: cero"
+   ],
+   "what_would_make_it_fail": "Postergar las visitas de intercambio mensual o dejar el soporte físico sin cifrar en casa del custodio.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El transporte físico cifrado dentro de la misma ciudad cumple simultáneamente con aislamiento físico, coste cero y soberanía territorial.",
+     "premises": [
+      "No requiere conexión a internet ni proveedores extranjeros.",
+      "El cifrado fuerte protege el contenido frente a acceso no autorizado en el domicilio del custodio."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O6",
+   "name": "Réplica cifrada entre pares dentro del [país]",
+   "description": "Aprovechar la red privada [VPN] ya fija para replicar repositorios cifrados hacia un disco o equipo de un conocido en otra vivienda dentro del [país], utilizando espacio sobrante sin coste de nube. El PC Windows o un nodo puente autorizado empuja los bloques cifrados por [VPN] sin exponer puertos ni requerir que el servidor navegue por internet abierto.",
+   "technique": "T2",
+   "chain_stage": "copia fuera de casa",
+   "scale": "nacional (entre dos viviendas en el [país])",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador",
+    "par anfitrión en otra vivienda del [país]"
+   ],
+   "who_benefits": [
+    "dueño administrador",
+    "colaboradores de las voces"
+   ],
+   "who_could_be_left_out": [
+    "casos en que el par anfitrión apague su equipo de forma prolongada o cambie de red"
+   ],
+   "faces_affected": [
+    "Privacidad: voces en el [país]",
+    "Física: robo o incendio",
+    "Coste: casi cero"
+   ],
+   "what_would_make_it_fail": "Que el nodo anfitrión quede desconectado indefinidamente o que [VPN] pierda autorización en ese dispositivo.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Una réplica cifrada sobre [VPN] hacia otro hogar nacional ofrece automatización externa sin nube extranjera ni suscripción.",
+     "premises": [
+      "[VPN] forma parte de la infraestructura fija sin puertos expuestos.",
+      "Mantener ambos extremos en el [país] respeta la restricción geográfica de las voces."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O7",
+   "name": "Dividir copia externa entre nube y custodia",
+   "description": "Imitar las arquitecturas de datos clasificados separando el destino externo: los repositorios cifrados sin voces (código, configuraciones y bases de datos) se suben desde el PC Windows a un nivel gratuito de almacenamiento en la nube o referencia B2 de coste mínimo, mientras que las voces de terceros permanecen exclusivamente en copias externas físicas o nacionales. Así se logra alta frecuencia externa para los proyectos sin incumplir el principio territorial de las voces.",
+   "technique": "T4",
+   "chain_stage": "copia fuera de casa",
+   "scale": "híbrida (nacional + nube de nivel gratuito)",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador",
+    "proveedor de almacenamiento gratuito o de muy bajo coste"
+   ],
+   "who_benefits": [
+    "dueño administrador",
+    "proyectos del servidor",
+    "terceros propietarios de las voces"
+   ],
+   "who_could_be_left_out": [
+    "grabaciones de voz nuevas si se necesita respaldo diario y solo se rota el soporte físico mensualmente"
+   ],
+   "faces_affected": [
+    "Privacidad: voces en el [país]",
+    "Coste: gratuito o casi cero",
+    "Física: desastre doméstico"
+   ],
+   "what_would_make_it_fail": "Configurar por error la subida automática a la nube sobre la carpeta raíz completa incluyendo las voces.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Dividir los flujos por sensibilidad evita pagar almacenamiento grande y respeta la residencia nacional de los audios.",
+     "premises": [
+      "Backblaze B2 ya fue considerado como referencia en el caso.",
+      "Los datos que no son voces de terceros pueden salir cifrados sin violar la restricción específica de las grabaciones."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O8",
+   "name": "Portátil o móvil diario como mochila externa",
+   "description": "Usar un dispositivo que ya acompaña físicamente al dueño fuera de casa cada día (portátil personal o tarjeta microSD cifrada en el móvil) como copia externa de bolsillo sincronizada por [VPN] o cable al llegar a casa. Aunque no sustituye a una custodia en otro inmueble frente a un siniestro mientras el dueño está en casa, reduce drásticamente el tiempo en que todo el patrimonio digital convive bajo el mismo techo sin invertir dinero.",
+   "technique": "T5",
+   "chain_stage": "copia fuera de casa",
+   "scale": "personal / bolsillo",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador"
+   ],
+   "who_could_be_left_out": [
+    "escenarios nocturnos de incendio o robo cuando todos los dispositivos están en la vivienda"
+   ],
+   "faces_affected": [
+    "Coste: cero",
+    "Privacidad: voces en el [país]",
+    "Física: robo doméstico diurno"
+   ],
+   "what_would_make_it_fail": "Perder o sufrir el robo del móvil o portátil sin cifrado completo de contenedor o sin copia adicional fija fuera de casa.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un dispositivo personal que sale diariamente de la vivienda crea separación física intermitente a coste nulo.",
+     "premises": [
+      "No requiere comprar hardware nuevo ni contratar servicios en la nube.",
+      "El cifrado local del repositorio impide fugas en caso de extravío."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O9",
+   "name": "Blindaje de copias frente a cortes eléctricos",
+   "description": "Reencuadrar la copia local asumiendo que el corte de luz sin aviso del SAI ocurrirá durante una copia, usando un repositorio incremental transaccional (como Restic o Borg) con bloqueo temporal y manteniendo al menos dos generaciones de copia local en discos o particiones separadas. Si la electricidad cae a mitad del proceso, la instantánea previa sigue intacta y verificable sin dejar la copia corrupta.",
+   "technique": "T6",
+   "chain_stage": "copia local",
+   "scale": "servidor doméstico",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador",
+    "integridad de los dos proyectos"
+   ],
+   "who_could_be_left_out": [
+    "cambios ocurridos justo antes del apagón si no se cerró el volcado"
+   ],
+   "faces_affected": [
+    "Física: cortes de luz sin aviso del SAI",
+    "Técnica: integridad transaccional"
+   ],
+   "what_would_make_it_fail": "Sobrescribir siempre el único archivo comprimido de copia en lugar de mantener instantáneas atómicas incrementales.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Los repositorios basados en instantáneas direccionadas por contenido no confirman una copia hasta finalizar todos sus bloques.",
+     "premises": [
+      "La premisa permite abordar el problema de energía dentro del diseño de copias.",
+      "Un corte eléctrico durante una sobreescritura tradicional destruye tanto el archivo viejo como el nuevo."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O10",
+   "name": "Custodia dividida de claves sin nube",
+   "description": "Aplicar la técnica bancaria de custodia partida para la frase de paso maestra del cifrado: una mitad se imprime en papel en el hogar junto al plan y la otra mitad se guarda en otro lugar (cartera, custodio de confianza o gestor offline en el móvil sin sincronización en la nube). De este modo, si el servidor y el PC Windows desaparecen juntos, las copias externas siguen siendo descifrables, pero nadie que encuentre un solo fragmento puede abrirlas.",
+   "technique": "T4",
+   "chain_stage": "cifrado y claves",
+   "scale": "hogar + soporte personal",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador",
+    "custodio secundario opcional (solo de media clave o papel sellado)"
+   ],
+   "who_benefits": [
+    "dueño administrador",
+    "terceros con grabaciones de voz"
+   ],
+   "who_could_be_left_out": [
+    "el propio administrador si pierde ambas mitades por descuido en el soporte físico"
+   ],
+   "faces_affected": [
+    "Privacidad: cifrado robusto",
+    "Física: pérdida simultánea de equipos en casa"
+   ],
+   "what_would_make_it_fail": "Guardar las claves únicamente dentro del servidor o del PC Windows que se pretende recuperar tras un desastre.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Guardar la clave solo en los equipos respaldados crea una dependencia circular irrecuperable tras un incendio o robo total.",
+     "premises": [
+      "El plan debe cubrir cifrado y custodia de claves.",
+      "Dividir la clave en soportes independientes evita tanto el punto único de fallo como el compromiso trivial."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O11",
+   "name": "Cifrado en origen previo a Syncthing",
+   "description": "Cifrar los respaldos directamente en el servidor Linux antes de depositarlos en la carpeta sincronizada por Syncthing, de modo que el PC Windows y cualquier transporte o destino posterior manipulen únicamente bloques cifrados opacos. Esto elimina la superficie de exposición si el PC Windows está conectado a internet o sufre compromiso de malware.",
+   "technique": "T5",
+   "chain_stage": "cifrado y claves",
+   "scale": "servidor doméstico -> PC Windows",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador",
+    "colaboradores de las voces"
+   ],
+   "who_could_be_left_out": [
+    "inspecciones rápidas de archivos individuales desde Windows sin montar o abrir el repositorio con la clave"
+   ],
+   "faces_affected": [
+    "Privacidad: protección en tránsito y reposo",
+    "Técnica: separación de confianza servidor-Windows"
+   ],
+   "what_would_make_it_fail": "Que el ransomware o malware en Windows borre los bloques cifrados si la carpeta de destino no tiene historial inmutable o copia externa.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Cifrar antes de salir del servidor impide que copias accesibles desde un equipo con internet queden expuestas en claro.",
+     "premises": [
+      "Es crítico evitar cualquier copia accesible desde internet sin cifrar.",
+      "El PC Windows se sincroniza mediante Syncthing y suele tener conectividad más amplia que el servidor aislado."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O12",
+   "name": "Sobre sellado de continuidad ante emergencia",
+   "description": "Incluir un actor de contingencia humana mediante un sobre físico opaco y sellado que contenga las instrucciones de descifrado de los dos proyectos (separando o excluyendo las voces si no corresponde su acceso) entregado a un familiar o colega de confianza. Si el dueño queda incapacitado temporalmente, el proyecto no muere, pero cualquier apertura no autorizada es evidente por el sello roto.",
+   "technique": "T1",
+   "chain_stage": "cifrado y claves",
+   "scale": "interpersonal / familiar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador",
+    "persona depositaria del sobre sellado"
+   ],
+   "who_benefits": [
+    "continuidad de los dos proyectos",
+    "dueño administrador"
+   ],
+   "who_could_be_left_out": [
+    "grabaciones de voz si requieren autorización ética adicional antes de que un tercero acceda"
+   ],
+   "faces_affected": [
+    "Privacidad: control de acceso",
+    "Operativa: riesgo de único administrador"
+   ],
+   "what_would_make_it_fail": "Cambiar la contraseña de los repositorios sin actualizar y volver a sellar el sobre físico.",
+   "support": [
+    {
+     "type": "position",
+     "claim": "La continuidad mínima ante incapacidad del único administrador requiere un mecanismo físico auditable de respaldo humano.",
+     "premises": [
+      "El marco señala que nadie más opera el servidor y que afecta a dos proyectos con datos de terceros."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O13",
+   "name": "Extracción pull desde PC hacia servidor aislado",
+   "description": "Invertir la dirección de empuje de la automatización: mantener el servidor sin necesidad de iniciar conexiones salientes ni salir a internet, haciendo que un proceso programado en el PC Windows (o el nodo externo nacional) tire por [VPN] de las instantáneas ya cifradas cuando el servidor esté disponible. Así se respeta estrictamente el aislamiento del servidor y se evita gestionar credenciales de nube dentro del propio servidor.",
+   "technique": "T3",
+   "chain_stage": "automatización",
+   "scale": "red privada [VPN]",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador"
+   ],
+   "who_could_be_left_out": [
+    "días en que el PC Windows no se encienda en la ventana programada"
+   ],
+   "faces_affected": [
+    "Técnica: servidor sin internet vía [VPN]",
+    "Privacidad: aislamiento de credenciales externas"
+   ],
+   "what_would_make_it_fail": "Que el usuario apague el PC Windows justo durante las horas programadas y no exista reintento al arrancar.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El modelo pull mantiene al servidor aislado de credenciales externas y sin acceso saliente a internet.",
+     "premises": [
+      "El servidor no tiene acceso a internet y se accede por [VPN].",
+      "El PC Windows sirve de pasarela hacia copias externas no restringidas."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O14",
+   "name": "Disparo de copia tras arranque o conexión",
+   "description": "Reemplazar la dependencia exclusiva de horarios fijos nocturnos por disparadores basados en eventos reales: una tarea al arrancar tras recuperación eléctrica (tras verificar integridad del disco) y una regla automática en Windows al conectar el disco externo de rotación mensual. En entornos con cortes de luz impredecibles, los horarios fijos suelen fallar justo cuando el equipo estaba apagado.",
+   "technique": "T6",
+   "chain_stage": "automatización",
+   "scale": "servidor doméstico + PC Windows",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador"
+   ],
+   "who_could_be_left_out": [
+    "copias intra-día si el servidor permanece encendido semanas seguidas sin reinicios (requiere combinarlo con temporizador tolerante a ausencias)"
+   ],
+   "faces_affected": [
+    "Física: cortes de luz sin aviso",
+    "Técnica: fiabilidad de ejecución"
+   ],
+   "what_would_make_it_fail": "Ejecutar una copia automática tras un corte eléctrico antes de verificar que las bases de datos en Docker arrancaron sanas, sobrescribiendo la copia buena con datos dañados.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "En presencia de cortes eléctricos frecuentes, los disparadores tolerantes a fallos y orientados a eventos superan al cron clásico de hora fija.",
+     "premises": [
+      "Un corte eléctrico durante la ventana nocturna impide que un cron estándar ejecute hasta el día siguiente.",
+      "Las tareas tipo anacron o disparadores por evento recuperan ciclos perdidos automáticamente."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O15",
+   "name": "Simulacro mensual en entorno efímero desechable",
+   "description": "Adoptar la práctica de simulacros de incendio aislando la prueba mensual de restauración en un directorio temporal o contenedor desechable en el PC Windows o en una máquina aislada, restaurando cada mes un archivo concreto y una base de datos completa desde cada copia (local y externa) y consultando una tabla real. Al no tocar el servidor de producción durante la prueba, el miedo a romper algo desaparece.",
+   "technique": "T4",
+   "chain_stage": "verificación y restauración",
+   "scale": "entorno de prueba aislado (PC Windows / contenedor)",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador",
+    "proyectos en producción"
+   ],
+   "who_could_be_left_out": [
+    "errores específicos de rutas o permisos exclusivos del sistema Linux si solo se prueba en Windows sin contenedor Linux"
+   ],
+   "faces_affected": [
+    "Técnica: restauración probada de archivo y base de datos",
+    "Operativa: seguridad al probar"
+   ],
+   "what_would_make_it_fail": "Limitar la comprobación a mirar que los archivos existen en la lista sin descifrar ni levantar realmente la base de datos.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Una copia no probada mediante restauración real puede ocultar volcados vacíos, contraseñas erróneas o esquemas corruptos.",
+     "premises": [
+      "El encargo exige explícitamente una rutina mensual que restaure un archivo y una base de datos desde cada copia."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O16",
+   "name": "Auditar degradación silenciosa y lectura de claves",
+   "description": "Pensando en el horizonte de 5 a 10 años, incluir en la rutina mensual una verificación de integridad criptográfica de una muestra del repositorio externo y la introducción manual de la frase de paso desde el soporte físico de papel (no desde el portapapeles guardado). Esto detecta a tiempo sectores dañados en discos guardados en frío o tinta borrada en las claves escritas.",
+   "technique": "T7",
+   "chain_stage": "verificación y restauración",
+   "scale": "plurianual (5 a 10 años)",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador",
+    "conservación a largo plazo de audios y proyectos"
+   ],
+   "who_could_be_left_out": [
+    "archivos antiguos nunca modificados si la verificación solo lee metadatos y no bloques de datos"
+   ],
+   "faces_affected": [
+    "Física: degradación de discos y soportes",
+    "Privacidad: vigencia de custodia de claves"
+   ],
+   "what_would_make_it_fail": "Ahorrarse la lectura física de la clave guardada por comodidad usando siempre la clave guardada en el navegador o terminal.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "A lo largo de varios años, el bit-rot en discos fríos y el deterioro o extravío de copias en papel son causas frecuentes de pérdida total.",
+     "premises": [
+      "Los soportes de almacenamiento sin energía periódica y los papeles manuscritos se degradan en horizontes de 5 a 10 años."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O17",
+   "name": "Alertas locales mediante archivo testigo sincronizado",
+   "description": "Resolver el aviso de fallos sin dar acceso a internet al servidor haciendo que el servidor escriba tras cada copia exitosa un pequeño archivo testigo con fecha y suma de verificación en la carpeta de Syncthing. Un script ligero en el PC Windows comprueba diariamente la antigüedad de ese testigo y muestra un aviso emergente local o envía un aviso si supera el umbral de días sin copia válida.",
+   "technique": "T5",
+   "chain_stage": "avisos y seguimiento",
+   "scale": "hogar (servidor aislado -> PC Windows)",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador"
+   ],
+   "who_could_be_left_out": [
+    "avisos durante viajes prolongados si el PC Windows queda apagado en casa"
+   ],
+   "faces_affected": [
+    "Técnica: servidor sin internet",
+    "Coste: cero",
+    "Operativa: detección de copias silenciosamente detenidas"
+   ],
+   "what_would_make_it_fail": "Que el usuario ignore sistemáticamente los avisos emergentes en el escritorio o que el testigo se actualice aunque el volcado de BD haya fallado.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un testigo de éxito que viaja por Syncthing permite vigilar un servidor sin internet aprovechando la conectividad del PC Windows.",
+     "premises": [
+      "El servidor no tiene acceso a internet, pero sincroniza con el PC Windows vía Syncthing.",
+      "La ausencia de actualización es una señal detectable de fallo silencioso."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O18",
+   "name": "Hoja única plastificada a prueba de pánico",
+   "description": "Concentrar toda la documentación en un plan de una página con pasos numerados, comandos genéricos parametrizados y una tabla mensual de doce casillas para marcar fecha, prueba de archivo, prueba de base de datos y rotación externa. Una copia física plastificada se guarda junto al PC/servidor y una copia digital cifrada viaja en la copia externa, evitando anotar contraseñas, IPs reales ni rutas confidenciales.",
+   "technique": "T2",
+   "chain_stage": "documentación",
+   "scale": "personal / formato físico de 1 página",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño administrador"
+   ],
+   "who_benefits": [
+    "dueño administrador"
+   ],
+   "who_could_be_left_out": [
+    "cambios futuros en contenedores o nuevas rutas si el dueño no reimprime la hoja al modificar proyectos"
+   ],
+   "faces_affected": [
+    "Operativa: administrador único bajo estrés",
+    "Privacidad: sin secretos ni datos sensibles en claro"
+   ],
+   "what_would_make_it_fail": "Escribir un manual largo que nadie lee en una emergencia o anotar claves reales en la misma hoja expuesta.",
+   "support": [
+    {
+     "type": "position",
+     "claim": "En un incidente real, una lista breve de una página sin datos secretos reduce errores humanos mucho mejor que documentación extensa.",
+     "premises": [
+      "El encargo exige explícitamente un plan de una página con pasos y rutina mensual de comprobación.",
+      "No deben revelarse claves, direcciones IP, nombres de equipos ni rutas reales."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O19",
+   "name": "Revisión asistida sin conexión del plan mensual",
+   "description": "Emplear de forma opcional un modelo de lenguaje local ejecutado en el PC Windows sin red para revisar los registros anónimos de las comprobaciones mensuales y detectar desviaciones (por ejemplo, tamaños de volcado anómalamente estáticos o tiempos crecientes) sin exponer jamás datos, nombres reales ni claves a terceros. El sistema solo propone recordatorios y preguntas de control para que el dueño decida.",
+   "technique": "T5",
+   "chain_stage": "avisos y seguimiento",
+   "scale": "PC Windows (local offline)",
+   "depends_on_ai": true,
+   "actors": [
+    "dueño administrador",
+    "modelo local sin conexión en el PC"
+   ],
+   "who_benefits": [
+    "dueño administrador"
+   ],
+   "who_could_be_left_out": [
+    "equipos de hardware limitado incapaces de ejecutar modelos locales cómodamente"
+   ],
+   "faces_affected": [
+    "Coste: cero (uso de hardware propio)",
+    "Privacidad: cero envío de datos a terceros"
+   ],
+   "what_would_make_it_fail": "Confiar ciegamente en el resumen automatizado en lugar de verificar los códigos de salida deterministas de la copia y restauración.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un análisis local de métricas anonimizadas puede ayudar a detectar anomalías de tendencia sin violar la privacidad ni añadir costes recurrentes.",
+     "premises": [
+      "Los registros de tamaño y duración no contienen ni claves ni voces de terceros.",
+      "La ejecución local evita cualquier exposición por internet."
+     ]
+    }
+   ]
+  }
+ ]
+}

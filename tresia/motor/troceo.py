@@ -216,6 +216,33 @@ def arbitrate(entradas, llamar, cabe: Cabe):
     return {"cards": tarjetas}
 
 
+def reparar_cobertura(grupos: list[dict], refs: list[str],
+                      nombres: dict[str, str] | None = None) -> tuple[list[dict], list[str]]:
+    """Arreglo determinista antes de comprobar: una opción repetida se queda en el primer
+    grupo que la cita, las referencias desconocidas se quitan, las que faltan pasan a un
+    grupo propio y los grupos vacíos desaparecen. Devuelve (grupos, avisos)."""
+    validas, vistas, avisos, salida = set(refs), set(), [], []
+    for g in grupos:
+        miembros = []
+        for m in g.get("members", []):
+            if m not in validas:
+                avisos.append(f"Se quitó la referencia desconocida {m}.")
+            elif m in vistas:
+                avisos.append(f"{m} estaba en más de un grupo; se deja solo en el primero.")
+            else:
+                vistas.add(m)
+                miembros.append(m)
+        if miembros:
+            salida.append({**g, "members": miembros})
+        elif g.get("members"):
+            avisos.append(f"El grupo «{g.get('name', '')}» quedó vacío y se quitó.")
+    for m in refs:
+        if m not in vistas:
+            avisos.append(f"{m} no estaba en ningún grupo; queda en un grupo propio.")
+            salida.append({"name": (nombres or {}).get(m, m), "members": [m], "matches_baseline": False})
+    return salida, avisos
+
+
 def _comprobar_cobertura(grupos: list[dict], refs: list[str], cuando: str) -> None:
     miembros = [m for g in grupos for m in g["members"]]
     if sorted(miembros) != sorted(refs):
@@ -236,14 +263,16 @@ def merge(entradas, llamar, cabe: Cabe):
     # 1. Dentro de cada etapa (las etapas pequeñas comparten lote; una etapa grande se parte).
     lotes = empaquetar(list(etapas.values()), lambda l: cabe("merge", entradas_de([o for e in l for o in e])))
     lotes = [[o for e in l for o in e] for l in lotes]
-    grupos = []
+    nombres = {o["ref"]: o["name"] for o in opciones}
+    grupos, reparaciones = [], []
     for i, lote in enumerate(lotes, 1):
         r = llamar("merge", entradas_de(lote, f"P{i:02d}"))["groups"]
+        r, avisos = reparar_cobertura(r, [o["ref"] for o in lote], nombres)
+        reparaciones += [f"Lote {i}: {a}" for a in avisos]
         _comprobar_cobertura(r, [o["ref"] for o in lote], f"lote {i}")
         grupos += r
 
     # 2. Fusión entre etapas: cada grupo es una opción de la segunda pasada.
-    nombres = {o["ref"]: o["name"] for o in opciones}
     etapa = {o["ref"]: o.get("chain_stage", "") for o in opciones}
     seudo = {f"E0:O{k}": g for k, g in enumerate(grupos, 1)}
     segunda = [{"ref": ref, "name": g["name"],
@@ -256,6 +285,8 @@ def merge(entradas, llamar, cabe: Cabe):
     if not cabe("merge", entradas2):
         raise ErrorTroceo("La segunda pasada de la fusión no cabe en el contexto del verificador.")
     r2 = llamar("merge", entradas2)["groups"]
+    r2, avisos = reparar_cobertura(r2, list(seudo), {ref: g["name"] for ref, g in seudo.items()})
+    reparaciones += [f"Entre etapas: {a}" for a in avisos]
     _comprobar_cobertura(r2, list(seudo), "entre etapas")
 
     finales = []
@@ -263,8 +294,11 @@ def merge(entradas, llamar, cabe: Cabe):
         originales = [seudo[m] for m in g["members"]]
         finales.append({"id": f"C{k:02d}", "name": g["name"],
                         "members": [m for o in originales for m in o["members"]],
-                        "matches_baseline": bool(g["matches_baseline"] or any(o["matches_baseline"] for o in originales))})
-    return {"groups": finales}
+                        "matches_baseline": bool(g.get("matches_baseline") or any(o.get("matches_baseline") for o in originales))})
+    salida = {"groups": finales}
+    if reparaciones:     # quedan en la salida de la fusión para la trazabilidad
+        salida["engine_repairs"] = reparaciones
+    return salida
 
 
 def conviene(tarea: str, entradas: dict) -> bool:

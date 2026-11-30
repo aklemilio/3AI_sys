@@ -1,0 +1,83 @@
+{
+ "por_explorador": {
+  "E1": {
+   "opciones": 24,
+   "sin_ia": 22,
+   "tecnicas": [
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7"
+   ],
+   "etapas": [
+    "automatización",
+    "avisos y seguimiento",
+    "cifrado y claves",
+    "copia fuera de casa",
+    "copia local",
+    "documentación",
+    "identificar datos",
+    "verificación y restauración"
+   ],
+   "etapas_desconocidas": [],
+   "nombres_largos": [],
+   "fuentes_citadas": 0
+  },
+  "E2": {
+   "opciones": 19,
+   "sin_ia": 18,
+   "tecnicas": [
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7"
+   ],
+   "etapas": [
+    "automatización",
+    "avisos y seguimiento",
+    "cifrado y claves",
+    "copia fuera de casa",
+    "copia local",
+    "documentación",
+    "identificar datos",
+    "verificación y restauración"
+   ],
+   "etapas_desconocidas": [],
+   "nombres_largos": [],
+   "fuentes_citadas": 0
+  },
+  "E3": {
+   "opciones": 18,
+   "sin_ia": 18,
+   "tecnicas": [
+    "T1",
+    "T2",
+    "T3",
+    "T4",
+    "T5",
+    "T6",
+    "T7"
+   ],
+   "etapas": [
+    "automatización",
+    "avisos y seguimiento",
+    "cifrado y claves",
+    "copia fuera de casa",
+    "copia local",
+    "documentación",
+    "identificar datos",
+    "verificación y restauración"
+   ],
+   "etapas_desconocidas": [],
+   "nombres_largos": [],
+   "fuentes_citadas": 0
+  }
+ },
+ "avisos": []
+}

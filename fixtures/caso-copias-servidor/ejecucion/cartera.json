@@ -1,0 +1,216 @@
+{
+ "seleccion": [
+  {
+   "id": "C06",
+   "name": "Volcados lógicos coherentes de bases de datos",
+   "stage": "copia local",
+   "origen": "corte",
+   "motivo": "Entre las 6 primeras"
+  },
+  {
+   "id": "C12",
+   "name": "Rotación física de discos cifrados en otro domicilio",
+   "stage": "copia fuera de casa",
+   "origen": "corte",
+   "motivo": "Entre las 6 primeras"
+  },
+  {
+   "id": "C24",
+   "name": "Ensayo mensual de restauración en entorno aislado",
+   "stage": "verificación y restauración",
+   "origen": "corte",
+   "motivo": "Entre las 6 primeras"
+  },
+  {
+   "id": "C27",
+   "name": "Guía impresa de una página sin datos sensibles",
+   "stage": "documentación",
+   "origen": "corte",
+   "motivo": "Entre las 6 primeras"
+  },
+  {
+   "id": "C16",
+   "name": "Cifrado en el servidor antes de sincronizar",
+   "stage": "cifrado y claves",
+   "origen": "corte",
+   "motivo": "Entre las 6 primeras"
+  },
+  {
+   "id": "C01",
+   "name": "Clasificar datos y excluir lo re-descargable",
+   "stage": "identificar datos",
+   "origen": "corte",
+   "motivo": "Entre las 6 primeras"
+  },
+  {
+   "id": "C19",
+   "name": "Automatización secuencial mediante temporizador del sistema",
+   "stage": "automatización",
+   "origen": "etapa",
+   "motivo": "Mejor opción de la etapa «automatización», que faltaba"
+  },
+  {
+   "id": "C23",
+   "name": "Alerta en Windows por antigüedad de archivo testigo",
+   "stage": "avisos y seguimiento",
+   "origen": "etapa",
+   "motivo": "Mejor opción de la etapa «avisos y seguimiento», que faltaba"
+  },
+  {
+   "id": "C08",
+   "name": "Copia local cifrada en disco USB externo",
+   "stage": "copia local",
+   "origen": "dueno",
+   "motivo": "Añadida por decisión del dueño"
+  },
+  {
+   "id": "C09",
+   "name": "Convertir PC Windows en copia versionada inmutable",
+   "stage": "copia local",
+   "origen": "dueno",
+   "motivo": "Añadida por decisión del dueño"
+  },
+  {
+   "id": "C17",
+   "name": "Guardar claves aparte en sobres o custodia externa",
+   "stage": "cifrado y claves",
+   "origen": "dueno",
+   "motivo": "Añadida por decisión del dueño"
+  }
+ ],
+ "archivo": [
+  {
+   "id": "C25",
+   "name": "Simulacro anual de reconstrucción total desde cero",
+   "stage": "verificación y restauración",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 9); puede volver"
+  },
+  {
+   "id": "C26",
+   "name": "Comprobar descifrado en limpio y degradación física",
+   "stage": "verificación y restauración",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 10); puede volver"
+  },
+  {
+   "id": "C05",
+   "name": "Ejercicio teórico de reconstrucción ante pérdida total",
+   "stage": "identificar datos",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 11); puede volver"
+  },
+  {
+   "id": "C11",
+   "name": "Réplica cifrada por [VPN] en otro hogar [nacional]",
+   "stage": "copia fuera de casa",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 15); puede volver"
+  },
+  {
+   "id": "C02",
+   "name": "Separar repositorios y claves para voces nacionales",
+   "stage": "cifrado y claves",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 16); puede volver"
+  },
+  {
+   "id": "C15",
+   "name": "Extracción tipo pull iniciada desde el destino",
+   "stage": "copia fuera de casa",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 17); puede volver"
+  },
+  {
+   "id": "C21",
+   "name": "Calendario manual de rotación y registro de fechas",
+   "stage": "automatización",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 18); puede volver"
+  },
+  {
+   "id": "C28",
+   "name": "Acuerdo escrito de entrega y rotación con custodio",
+   "stage": "documentación",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 19); puede volver"
+  },
+  {
+   "id": "C10",
+   "name": "Conservar generación previa íntegra ante cortes eléctricos",
+   "stage": "copia local",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 20); puede volver"
+  },
+  {
+   "id": "C03",
+   "name": "Reducir retención y borrar voces innecesarias",
+   "stage": "identificar datos",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 21); puede volver"
+  },
+  {
+   "id": "C22",
+   "name": "Apagado limpio con SAI o pausa ante cortes",
+   "stage": "avisos y seguimiento",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 22); puede volver"
+  },
+  {
+   "id": "C13",
+   "name": "Nube cifrada desde Windows excluyendo las voces",
+   "stage": "copia fuera de casa",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 23); puede volver"
+  },
+  {
+   "id": "C20",
+   "name": "Disparo automático tras arranque eléctrico o conexión USB",
+   "stage": "automatización",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 24); puede volver"
+  },
+  {
+   "id": "C07",
+   "name": "Instantáneas locales de solo lectura en disco",
+   "stage": "copia local",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 25); puede volver"
+  },
+  {
+   "id": "C14",
+   "name": "Portátil o tarjeta móvil como copia diaria",
+   "stage": "copia fuera de casa",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 26); puede volver"
+  },
+  {
+   "id": "C29",
+   "name": "Redacción asistida por IA con datos ficticios",
+   "stage": "documentación",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 27); puede volver"
+  },
+  {
+   "id": "C18",
+   "name": "Fragmentación de clave maestra entre varios custodios",
+   "stage": "cifrado y claves",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 28); puede volver"
+  },
+  {
+   "id": "C04",
+   "name": "Devolver originales para custodia por los colaboradores",
+   "stage": "identificar datos",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 29); puede volver"
+  },
+  {
+   "id": "C30",
+   "name": "Modelo de IA local para revisar registros mensuales",
+   "stage": "avisos y seguimiento",
+   "origen": "regla",
+   "motivo": "Fuera del corte (puesto 30); puede volver"
+  }
+ ]
+}

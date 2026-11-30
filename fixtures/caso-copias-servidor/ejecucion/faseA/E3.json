@@ -1,0 +1,684 @@
+{
+ "no_intervention_scenario": {
+  "summary": "En 5–10 años, los dos proyectos podrían seguir funcionando con el servidor y la sincronización a Windows. Si ambos equipos siguen en la misma vivienda, un incidente que afecte a la casa puede alcanzar las dos copias. Si una eliminación se propaga y no hay versiones recuperables, la sincronización tampoco ofrecerá un punto anterior.",
+  "what_is_lost": [
+   "Si fallan todas las copias recuperables, podrían perderse grabaciones originales, cambios locales y registros de las bases de datos que no existan en otro lugar.",
+   "Si nunca se ensaya una restauración, el dueño descubrirá durante la recuperación qué accesos, configuraciones y pasos le faltan."
+  ],
+  "what_value_remains": [
+   "Los archivos que sigan intactos en cualquiera de los equipos pueden servir como primera generación de respaldo.",
+   "Los elementos cuya descarga se haya comprobado siguen siendo candidatos a reconstrucción. El dueño puede dedicar el espacio disponible a los originales y al estado de los proyectos."
+  ],
+  "support": [
+   {
+    "type": "reasoning",
+    "claim": "La recuperación a largo plazo seguiría dependiendo de dónde están las copias, qué versiones conservan y qué se ha probado recuperar.",
+    "premises": [
+     "El servidor y Windows se sincronizan y hoy no hay copia externa.",
+     "Un incidente puede afectar a varios equipos en el mismo lugar.",
+     "Una eliminación puede propagarse a través de la sincronización si forma parte de los cambios que esta replica.",
+     "Los originales sin otra fuente requieren una copia recuperable y la capacidad de abrirla."
+    ]
+   }
+  ]
+ },
+ "faces_found": [
+  {
+   "face": "Coherencia de bases de datos en Docker",
+   "what_it_requires": "Inventariar los motores y volúmenes, elegir un método de exportación coherente para cada motor y comprobar la importación en una instancia aislada."
+  },
+  {
+   "face": "Coste y espacio disponible",
+   "what_it_requires": "Medir cuánto ocupan los datos críticos, aprovechar equipos o medios existentes y ajustar la retención a ese espacio."
+  },
+  {
+   "face": "Cortes eléctricos y pérdida física",
+   "what_it_requires": "Conservar una generación completa si se interrumpe una copia y disponer de otra generación en una ubicación distinta."
+  },
+  {
+   "face": "Privacidad y ubicación de las voces",
+   "what_it_requires": "Mantener por defecto en el [país] las copias que contengan voces de terceros y documentar cualquier necesidad de sacarlas del país antes de hacerlo."
+  },
+  {
+   "face": "Cifrado y custodia de claves",
+   "what_it_requires": "Cifrar antes de transferir o dar acceso remoto a cualquier copia y comprobar que el dueño puede recuperar la clave tras perder sus equipos."
+  },
+  {
+   "face": "Dependencia del único administrador",
+   "what_it_requires": "Dejar pasos que el dueño pueda repetir con tiempo limitado, registrar la última restauración satisfactoria y hacer visibles las comprobaciones pendientes."
+  }
+ ],
+ "options": [
+  {
+   "id": "O1",
+   "name": "Inventario por origen y recuperación",
+   "description": "Clasificar los datos de cada proyecto en originales, estado necesario para recuperar el servicio y elementos descargables o regenerables. Incluir grabaciones, bases de datos, configuración y volúmenes de Docker, y comprobar una descarga o reconstrucción antes de excluir su categoría.",
+   "technique": "T6",
+   "chain_stage": "identificar datos",
+   "scale": "Dos proyectos",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño"
+   ],
+   "who_benefits": [
+    "Dueño",
+    "Colaboradores que aportaron grabaciones"
+   ],
+   "who_could_be_left_out": [
+    "Colaboradores cuyas grabaciones estén mezcladas con archivos temporales"
+   ],
+   "faces_affected": [
+    "Coherencia de bases de datos en Docker",
+    "Coste y espacio disponible",
+    "Privacidad y ubicación de las voces"
+   ],
+   "what_would_make_it_fail": "Excluir una carpeta descargable que también contiene ediciones locales u originales.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Clasificar por posibilidad de recuperación ayuda a reservar espacio para los datos únicos.",
+     "premises": [
+      "El espacio disponible es limitado.",
+      "Una descarga comprobada ofrece una vía de recuperación para los elementos cubiertos por ella."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O2",
+   "name": "Prueba de reconstrucción desde cero",
+   "description": "Para cada proyecto, imaginar que solo quedan las instrucciones y los recursos descargables, y enumerar qué impediría recuperar el servicio. Incorporar las dependencias irrecuperables al inventario y registrar para los secretos una referencia a su custodia, sin escribir sus valores en el plan.",
+   "technique": "T3",
+   "chain_stage": "identificar datos",
+   "scale": "Por proyecto",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño"
+   ],
+   "who_benefits": [
+    "Dueño"
+   ],
+   "who_could_be_left_out": [
+    "Usuarios de funciones poco frecuentes que no aparezcan en la reconstrucción prevista"
+   ],
+   "faces_affected": [
+    "Coherencia de bases de datos en Docker",
+    "Cifrado y custodia de claves",
+    "Dependencia del único administrador"
+   ],
+   "what_would_make_it_fail": "Dar por reconstruible una dependencia cuya versión o credencial ya no se puede obtener.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un inventario centrado en archivos puede pasar por alto dependencias necesarias para volver a arrancar.",
+     "premises": [
+      "Arrancar un servicio puede requerir configuración, versiones y credenciales además de sus datos.",
+      "Recorrer el arranque paso a paso obliga a identificar esos requisitos."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O3",
+   "name": "Versiones locales en Windows",
+   "description": "Usar la carpeta de Syncthing como entrada en Windows y guardar generaciones en un destino separado del árbol sincronizado. Incluir las exportaciones de bases de datos junto con los archivos críticos y conservar la generación previa hasta validar la nueva.",
+   "technique": "T5",
+   "chain_stage": "copia local",
+   "scale": "Vivienda",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño",
+    "PC con Windows"
+   ],
+   "who_benefits": [
+    "Dueño",
+    "Usuarios de ambos proyectos"
+   ],
+   "who_could_be_left_out": [
+    "Usuarios del proyecto cuyos volúmenes aún no se hayan incluido"
+   ],
+   "faces_affected": [
+    "Coherencia de bases de datos en Docker",
+    "Coste y espacio disponible",
+    "Cortes eléctricos y pérdida física"
+   ],
+   "what_would_make_it_fail": "Guardar las generaciones dentro de la carpeta sincronizada o versionar archivos antes de que termine de llegar la exportación.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Una generación independiente conserva un estado anterior aunque se elimine el archivo de la carpeta sincronizada.",
+     "premises": [
+      "El destino de respaldo queda fuera del ámbito de Syncthing.",
+      "La retención conserva al menos una generación anterior completa."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O4",
+   "name": "Copia local en disco desconectado",
+   "description": "Si ya hay un disco reutilizable, guardar en él una generación cifrada de los datos críticos y sus exportaciones. Desconectarlo después de comprobar la copia y conservarlo en casa para restauraciones rápidas.",
+   "technique": "T5",
+   "chain_stage": "copia local",
+   "scale": "Vivienda",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño"
+   ],
+   "who_benefits": [
+    "Dueño"
+   ],
+   "who_could_be_left_out": [
+    "Usuarios de datos añadidos después de la última conexión del disco"
+   ],
+   "faces_affected": [
+    "Coste y espacio disponible",
+    "Cortes eléctricos y pérdida física",
+    "Cifrado y custodia de claves"
+   ],
+   "what_would_make_it_fail": "Contar con un disco inexistente, deteriorado o que permanezca siempre conectado.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Desconectar el disco reduce el periodo en que el equipo puede modificar esa generación.",
+     "premises": [
+      "El equipo solo tiene acceso directo al disco mientras está conectado.",
+      "El disco conserva una copia completa y legible entre conexiones."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O5",
+   "name": "Custodia física en otra vivienda",
+   "description": "Llevar una copia cifrada en un medio existente a una segunda ubicación en el [país]. Una persona de confianza puede custodiar el medio sin disponer de la clave ni intervenir en la administración.",
+   "technique": "T1",
+   "chain_stage": "copia fuera de casa",
+   "scale": "Dos ubicaciones en el [país]",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño",
+    "Custodio del medio"
+   ],
+   "who_benefits": [
+    "Dueño",
+    "Colaboradores que aportaron grabaciones"
+   ],
+   "who_could_be_left_out": [
+    "Dueño si no puede recuperar el medio cuando el custodio está ausente"
+   ],
+   "faces_affected": [
+    "Coste y espacio disponible",
+    "Cortes eléctricos y pérdida física",
+    "Privacidad y ubicación de las voces"
+   ],
+   "what_would_make_it_fail": "Que no exista un medio disponible, que se olvide actualizarlo o que ambas ubicaciones estén expuestas al mismo incidente.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La custodia física permite separar la copia de la vivienda sin requerir conexión a internet desde el servidor.",
+     "premises": [
+      "El medio ya contiene una copia cifrada y verificada.",
+      "El dueño puede trasladarlo y recuperarlo en una segunda ubicación."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O6",
+   "name": "Destino remoto existente en el [país]",
+   "description": "Si hay un equipo disponible en otra ubicación dentro del país, usar Windows para enviarle una copia ya cifrada por [VPN]. Retener generaciones en el destino y verificar la ubicación del equipo antes de incluir grabaciones.",
+   "technique": "T2",
+   "chain_stage": "copia fuera de casa",
+   "scale": "Red privada entre dos ubicaciones",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño",
+    "Responsable de alojar el equipo remoto"
+   ],
+   "who_benefits": [
+    "Dueño",
+    "Colaboradores que aportaron grabaciones"
+   ],
+   "who_could_be_left_out": [
+    "Dueño si carece de un equipo remoto disponible y autorizado"
+   ],
+   "faces_affected": [
+    "Coste y espacio disponible",
+    "Cortes eléctricos y pérdida física",
+    "Privacidad y ubicación de las voces",
+    "Cifrado y custodia de claves"
+   ],
+   "what_would_make_it_fail": "Que Windows no pueda llegar al destino, que no se pueda confirmar dónde reside la copia o que el remitente pueda borrar todas las generaciones.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Windows puede actuar como puente si recibe los datos del servidor y alcanza el segundo destino.",
+     "premises": [
+      "Syncthing entrega a Windows los archivos y las exportaciones.",
+      "Windows y el destino tienen conectividad autorizada por [VPN].",
+      "El cifrado se aplica antes de transferir la copia."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O7",
+   "name": "Copias externas por clase de datos",
+   "description": "Crear un conjunto que incluya voces y cualquier exportación o archivo derivado que las contenga, y mantenerlo dentro del [país]. Para el conjunto restante, considerar almacenamiento externo gratuito o de coste casi nulo si hay espacio suficiente y Windows puede enviar la copia cifrada.",
+   "technique": "T2",
+   "chain_stage": "copia fuera de casa",
+   "scale": "Nacional para voces y potencialmente internacional para el resto",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño",
+    "Custodio o proveedor de almacenamiento"
+   ],
+   "who_benefits": [
+    "Dueño",
+    "Colaboradores que aportaron grabaciones"
+   ],
+   "who_could_be_left_out": [
+    "Colaboradores cuyas voces aparezcan en exportaciones mixtas clasificadas por error"
+   ],
+   "faces_affected": [
+    "Privacidad y ubicación de las voces",
+    "Cifrado y custodia de claves",
+    "Coste y espacio disponible"
+   ],
+   "what_would_make_it_fail": "Que una exportación mezcle ambas clases y se envíe al destino de ubicación libre, o que el proveedor carezca de capacidad suficiente.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Separar los conjuntos permite aplicar distintas restricciones de ubicación a los destinos.",
+     "premises": [
+      "La ubicación de las voces está restringida.",
+      "El resto de los datos solo puede usar el destino adicional si también cumple sus propias restricciones."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O8",
+   "name": "Clave recuperable sin los equipos",
+   "description": "Cifrar la copia antes de cualquier transferencia o acceso remoto. Guardar una vía de recuperación fuera del servidor y del PC, mediante un gestor ya disponible o un sobre bajo control del dueño, y probarla con un archivo pequeño.",
+   "technique": "T4",
+   "chain_stage": "cifrado y claves",
+   "scale": "Dueño y segunda ubicación de custodia",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño"
+   ],
+   "who_benefits": [
+    "Dueño",
+    "Colaboradores que aportaron grabaciones"
+   ],
+   "who_could_be_left_out": [
+    "Dueño si el mecanismo de custodia requiere un dispositivo perdido"
+   ],
+   "faces_affected": [
+    "Cifrado y custodia de claves",
+    "Privacidad y ubicación de las voces",
+    "Cortes eléctricos y pérdida física"
+   ],
+   "what_would_make_it_fail": "Guardar la única vía de recuperación en los equipos respaldados o junto al medio en una ubicación de libre acceso.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Como en la custodia de una llave de repuesto, el acceso de emergencia debe sobrevivir a la pérdida del acceso habitual.",
+     "premises": [
+      "La copia cifrada requiere material de recuperación válido.",
+      "Servidor y PC pueden perderse en el mismo incidente.",
+      "La prueba con un archivo permite comprobar que la vía alternativa funciona."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O9",
+   "name": "Descifrado comprobado desde otro entorno",
+   "description": "Probar la apertura de una copia cifrada desde un entorno limpio, sin credenciales ya cargadas, usando la vía de custodia prevista. Registrar el resultado y la herramienta necesaria, sin incluir claves en el plan.",
+   "technique": "T3",
+   "chain_stage": "cifrado y claves",
+   "scale": "Equipo de recuperación",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño"
+   ],
+   "who_benefits": [
+    "Dueño"
+   ],
+   "who_could_be_left_out": [
+    "Dueño si el ensayo omite un repositorio que usa otra clave"
+   ],
+   "faces_affected": [
+    "Cifrado y custodia de claves",
+    "Dependencia del único administrador"
+   ],
+   "what_would_make_it_fail": "Usar sin advertirlo una sesión autenticada o probar solamente uno de varios mecanismos de custodia.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un entorno limpio pone a prueba la custodia y las instrucciones de apertura.",
+     "premises": [
+      "Una sesión habitual puede tener credenciales almacenadas.",
+      "La recuperación tras perder un equipo puede empezar sin esa sesión."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O10",
+   "name": "Exportaciones coherentes antes de sincronizar",
+   "description": "Prever una exportación con el método de respaldo adecuado para el motor de cada base de datos en Docker. Completar la exportación en un área temporal y publicarla para sincronización y respaldo solo después de que el proceso termine correctamente.",
+   "technique": "T6",
+   "chain_stage": "automatización",
+   "scale": "Servidor y PC con Windows",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño",
+    "Procesos programados del servidor y de Windows"
+   ],
+   "who_benefits": [
+    "Usuarios de ambos proyectos"
+   ],
+   "who_could_be_left_out": [
+    "Usuarios de servicios con bases o volúmenes omitidos del inventario"
+   ],
+   "faces_affected": [
+    "Coherencia de bases de datos en Docker",
+    "Cortes eléctricos y pérdida física"
+   ],
+   "what_would_make_it_fail": "Usar un método incompatible con el motor, publicar datos incompletos o confirmar una exportación sin probar su importación.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Publicar al terminar y usar un método coherente abordan fallos distintos.",
+     "premises": [
+      "La publicación posterior evita que el siguiente paso recoja un archivo aún en escritura.",
+      "La coherencia de los datos depende del método de exportación elegido.",
+      "Una importación de prueba verifica el resultado."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O11",
+   "name": "Generación anterior tras cortes eléctricos",
+   "description": "Diseñar el proceso para conservar la última generación válida hasta que la nueva finalice y pase sus comprobaciones. Tras un corte, revisar la ejecución incompleta y reintentar con espacio suficiente antes de aplicar la retención.",
+   "technique": "T3",
+   "chain_stage": "automatización",
+   "scale": "Servidor y destino de respaldo",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño",
+    "Proceso programado de respaldo"
+   ],
+   "who_benefits": [
+    "Dueño",
+    "Usuarios de ambos proyectos"
+   ],
+   "who_could_be_left_out": [
+    "Usuarios cuyos cambios sean posteriores a la última generación válida"
+   ],
+   "faces_affected": [
+    "Cortes eléctricos y pérdida física",
+    "Coste y espacio disponible"
+   ],
+   "what_would_make_it_fail": "Sobrescribir la única generación válida al iniciar el trabajo o borrar versiones para liberar espacio antes de comprobar la nueva.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Separar la creación de una generación y la retirada de otra limita el impacto de una interrupción.",
+     "premises": [
+      "Un corte puede interrumpir la escritura.",
+      "La generación anterior sigue disponible mientras no se sobrescriba ni se retire."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O12",
+   "name": "Rotación manual con calendario",
+   "description": "Programar un recordatorio para crear y comprobar la copia local, y actualizar la copia externa con la frecuencia que el dueño pueda sostener. Anotar la fecha de cada copia válida para ver cuántos cambios quedarían fuera entre rotaciones.",
+   "technique": "T5",
+   "chain_stage": "automatización",
+   "scale": "Dueño y ubicación externa",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño"
+   ],
+   "who_benefits": [
+    "Dueño si dispone de medios existentes y prefiere una rutina manual"
+   ],
+   "who_could_be_left_out": [
+    "Usuarios con cambios frecuentes si el intervalo supera la pérdida aceptable"
+   ],
+   "faces_affected": [
+    "Coste y espacio disponible",
+    "Cortes eléctricos y pérdida física",
+    "Dependencia del único administrador"
+   ],
+   "what_would_make_it_fail": "Omitir la rotación durante varios ciclos o aceptar un intervalo mayor que la pérdida tolerable.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Una rotación manual puede sostener una copia externa sin enlace remoto, con una pérdida potencial que depende de su frecuencia real.",
+     "premises": [
+      "El dueño puede trasladar el medio cifrado.",
+      "Los cambios posteriores a la última copia quedan fuera de ella."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O13",
+   "name": "Ensayo mensual desde cada copia",
+   "description": "Cada mes, recuperar desde la copia local y desde cada copia externa un archivo y una base de datos incluidos en esa generación. Comparar el archivo con una huella registrada al respaldarlo e importar la base en una instancia aislada para ejecutar una consulta conocida. Registrar destino, fecha, resultado y tiempo empleado.",
+   "technique": "T4",
+   "chain_stage": "verificación y restauración",
+   "scale": "Cada destino de respaldo",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño"
+   ],
+   "who_benefits": [
+    "Dueño",
+    "Usuarios de ambos proyectos"
+   ],
+   "who_could_be_left_out": [
+    "Usuarios del proyecto que no se haya muestreado ese mes"
+   ],
+   "faces_affected": [
+    "Coherencia de bases de datos en Docker",
+    "Cifrado y custodia de claves",
+    "Dependencia del único administrador"
+   ],
+   "what_would_make_it_fail": "Restaurar accidentalmente desde el origen, usar una muestra ajena a la copia o importar sobre la base de producción.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Como un simulacro, la restauración desde cada destino pone a prueba pasos que la creación de la copia no recorre.",
+     "premises": [
+      "Recuperar exige acceder al destino, abrir la copia y extraer datos.",
+      "Importar en un entorno aislado permite comprobar el contenido de la base sin afectar la instancia activa."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O14",
+   "name": "Muestras alternadas de ambos proyectos",
+   "description": "En el ensayo mensual, alternar las muestras de los dos proyectos en cada destino que los contenga y priorizar el afectado cuando cambie el motor, el esquema o la configuración del respaldo. Mantener la restauración de un archivo y una base desde cada destino; comprobar las voces dentro del [país] mediante una huella registrada o una apertura local cuando haga falta.",
+   "technique": "T2",
+   "chain_stage": "verificación y restauración",
+   "scale": "Dos proyectos y todos sus destinos",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño"
+   ],
+   "who_benefits": [
+    "Usuarios de ambos proyectos",
+    "Colaboradores que aportaron grabaciones"
+   ],
+   "who_could_be_left_out": [
+    "Usuarios de conjuntos que nunca entren en la rotación"
+   ],
+   "faces_affected": [
+    "Coherencia de bases de datos en Docker",
+    "Privacidad y ubicación de las voces"
+   ],
+   "what_would_make_it_fail": "Repetir siempre la muestra más fácil o diseñar un destino externo parcial que carezca de una base recuperable para el ensayo.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Alternar muestras amplía la cobertura de una prueba mensual de tamaño fijo.",
+     "premises": [
+      "Los proyectos pueden tener dependencias o bases distintas.",
+      "Probar siempre el mismo elemento deja los demás sin ensayar."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O15",
+   "name": "Alerta por copia atrasada",
+   "description": "Registrar por separado la última generación válida local y externa. Revisar desde Windows su antigüedad y marcar una copia como vencida cuando supere el intervalo acordado, incluso si no llegó un aviso de error.",
+   "technique": "T3",
+   "chain_stage": "avisos y seguimiento",
+   "scale": "Dueño y destinos de respaldo",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño",
+    "PC con Windows"
+   ],
+   "who_benefits": [
+    "Dueño"
+   ],
+   "who_could_be_left_out": [
+    "Dueño si tampoco funciona el equipo desde el que se revisa el estado"
+   ],
+   "faces_affected": [
+    "Cortes eléctricos y pérdida física",
+    "Dependencia del único administrador"
+   ],
+   "what_would_make_it_fail": "Actualizar la fecha al iniciar una tarea o consultar solo el estado local mientras la copia externa se queda atrás.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La antigüedad de la última copia válida puede revelar ejecuciones omitidas.",
+     "premises": [
+      "Una tarea que no llega a arrancar puede no generar un error visible.",
+      "Una ejecución omitida no actualiza la fecha de la última generación válida."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O16",
+   "name": "Hitos mensuales ante una pérdida total",
+   "description": "Reconstruir en papel qué podría recuperar el dueño si mañana perdiera la vivienda, y repetir el ejercicio para un horizonte de 5–10 años sin cambios. Convertir las carencias identificadas en hitos mensuales, empezando por sacar del domicilio una generación cifrada de los datos únicos y demostrar que puede abrirla.",
+   "technique": "T7",
+   "chain_stage": "avisos y seguimiento",
+   "scale": "Vivienda y segunda ubicación",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño"
+   ],
+   "who_benefits": [
+    "Dueño",
+    "Colaboradores cuyos originales se identifiquen y respalden"
+   ],
+   "who_could_be_left_out": [
+    "Colaboradores cuyos datos no estén representados en el ejercicio"
+   ],
+   "faces_affected": [
+    "Cortes eléctricos y pérdida física",
+    "Privacidad y ubicación de las voces",
+    "Cifrado y custodia de claves"
+   ],
+   "what_would_make_it_fail": "Dar por cumplido un hito antes de verificar el acceso al destino externo y la apertura de la copia.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Una pérdida total simulada permite ordenar las tareas por las carencias de recuperación que resuelven.",
+     "premises": [
+      "Hoy no hay una copia fuera de casa.",
+      "Un incidente en la vivienda podría inutilizar el servidor y Windows a la vez.",
+      "Una copia externa cifrada y recuperable cubre ese escenario para los datos que contiene."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O17",
+   "name": "Hoja de recuperación accesible sin servidor",
+   "description": "Redactar una página con el inventario crítico, el orden de copia local y externa, la regla de ubicación de voces, la referencia a la custodia de claves y el ensayo mensual desde cada destino. Guardar una copia de la hoja accesible si fallan ambos equipos, usando descripciones genéricas para equipos, direcciones y rutas.",
+   "technique": "T6",
+   "chain_stage": "documentación",
+   "scale": "Único administrador",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño"
+   ],
+   "who_benefits": [
+    "Dueño"
+   ],
+   "who_could_be_left_out": [
+    "Dueño si las referencias genéricas resultan ambiguas durante una emergencia"
+   ],
+   "faces_affected": [
+    "Dependencia del único administrador",
+    "Cifrado y custodia de claves",
+    "Privacidad y ubicación de las voces"
+   ],
+   "what_would_make_it_fail": "Guardar la única hoja en el servidor o dejar sin identificar cómo localizar los medios y la vía de acceso.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La hoja de recuperación tiene valor operativo si puede consultarse al perder los equipos.",
+     "premises": [
+      "Las instrucciones hacen falta antes de poder restaurar archivos.",
+      "Una copia de la hoja fuera de los equipos afectados evita esa dependencia."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O18",
+   "name": "Constancia de custodia del medio",
+   "description": "Si otra persona custodia el medio externo, dejar acordados el modo de devolución, la fecha de rotación y el acceso en caso de ausencia. Mantener el acuerdo al alcance del dueño con una identificación genérica del medio y sin datos que permitan descifrarlo.",
+   "technique": "T1",
+   "chain_stage": "documentación",
+   "scale": "Dueño y custodio local",
+   "depends_on_ai": false,
+   "actors": [
+    "Dueño",
+    "Custodio del medio"
+   ],
+   "who_benefits": [
+    "Dueño",
+    "Colaboradores que aportaron grabaciones"
+   ],
+   "who_could_be_left_out": [
+    "Dueño si el acuerdo depende de una sola persona que queda ilocalizable"
+   ],
+   "faces_affected": [
+    "Dependencia del único administrador",
+    "Privacidad y ubicación de las voces",
+    "Cifrado y custodia de claves"
+   ],
+   "what_would_make_it_fail": "Que cambien el custodio o la ubicación y el acuerdo quede desactualizado.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La custodia externa también requiere una vía práctica de devolución.",
+     "premises": [
+      "Tener una copia fuera de casa solo permite restaurar si el dueño puede recuperarla.",
+      "Quien guarda físicamente el medio puede devolverlo sin poder abrirlo."
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,243 @@
+{
+ "C01": {
+  "name": "Clasificar datos y excluir lo re-descargable",
+  "members": [
+   "E1:O1",
+   "E1:O2",
+   "E2:O1",
+   "E3:O1"
+  ],
+  "baseline": true
+ },
+ "C02": {
+  "name": "Separar repositorios y claves para voces nacionales",
+  "members": [
+   "E1:O15",
+   "E2:O2"
+  ],
+  "baseline": false
+ },
+ "C03": {
+  "name": "Reducir retención y borrar voces innecesarias",
+  "members": [
+   "E1:O3"
+  ],
+  "baseline": false
+ },
+ "C04": {
+  "name": "Devolver originales para custodia por los colaboradores",
+  "members": [
+   "E1:O22"
+  ],
+  "baseline": false
+ },
+ "C05": {
+  "name": "Ejercicio teórico de reconstrucción ante pérdida total",
+  "members": [
+   "E3:O2",
+   "E3:O16"
+  ],
+  "baseline": false
+ },
+ "C06": {
+  "name": "Volcados lógicos coherentes de bases de datos",
+  "members": [
+   "E1:O4",
+   "E2:O3",
+   "E3:O10"
+  ],
+  "baseline": true
+ },
+ "C07": {
+  "name": "Instantáneas locales de solo lectura en disco",
+  "members": [
+   "E1:O5"
+  ],
+  "baseline": true
+ },
+ "C08": {
+  "name": "Copia local cifrada en disco USB externo",
+  "members": [
+   "E1:O6",
+   "E3:O4"
+  ],
+  "baseline": true
+ },
+ "C09": {
+  "name": "Convertir PC Windows en copia versionada inmutable",
+  "members": [
+   "E1:O7",
+   "E2:O4",
+   "E3:O3"
+  ],
+  "baseline": false
+ },
+ "C10": {
+  "name": "Conservar generación previa íntegra ante cortes eléctricos",
+  "members": [
+   "E2:O9",
+   "E3:O11"
+  ],
+  "baseline": false
+ },
+ "C11": {
+  "name": "Réplica cifrada por [VPN] en otro hogar [nacional]",
+  "members": [
+   "E1:O8",
+   "E1:O11",
+   "E2:O6",
+   "E3:O6"
+  ],
+  "baseline": false
+ },
+ "C12": {
+  "name": "Rotación física de discos cifrados en otro domicilio",
+  "members": [
+   "E1:O9",
+   "E2:O5",
+   "E3:O5"
+  ],
+  "baseline": true
+ },
+ "C13": {
+  "name": "Nube cifrada desde Windows excluyendo las voces",
+  "members": [
+   "E1:O10",
+   "E2:O7",
+   "E3:O7"
+  ],
+  "baseline": true
+ },
+ "C14": {
+  "name": "Portátil o tarjeta móvil como copia diaria",
+  "members": [
+   "E2:O8"
+  ],
+  "baseline": false
+ },
+ "C15": {
+  "name": "Extracción tipo pull iniciada desde el destino",
+  "members": [
+   "E1:O12",
+   "E2:O13"
+  ],
+  "baseline": false
+ },
+ "C16": {
+  "name": "Cifrado en el servidor antes de sincronizar",
+  "members": [
+   "E2:O11"
+  ],
+  "baseline": false
+ },
+ "C17": {
+  "name": "Guardar claves aparte en sobres o custodia externa",
+  "members": [
+   "E1:O13",
+   "E2:O12",
+   "E3:O8"
+  ],
+  "baseline": true
+ },
+ "C18": {
+  "name": "Fragmentación de clave maestra entre varios custodios",
+  "members": [
+   "E1:O14",
+   "E2:O10"
+  ],
+  "baseline": false
+ },
+ "C19": {
+  "name": "Automatización secuencial mediante temporizador del sistema",
+  "members": [
+   "E1:O16"
+  ],
+  "baseline": true
+ },
+ "C20": {
+  "name": "Disparo automático tras arranque eléctrico o conexión USB",
+  "members": [
+   "E2:O14"
+  ],
+  "baseline": false
+ },
+ "C21": {
+  "name": "Calendario manual de rotación y registro de fechas",
+  "members": [
+   "E3:O12"
+  ],
+  "baseline": false
+ },
+ "C22": {
+  "name": "Apagado limpio con SAI o pausa ante cortes",
+  "members": [
+   "E1:O17"
+  ],
+  "baseline": false
+ },
+ "C23": {
+  "name": "Alerta en Windows por antigüedad de archivo testigo",
+  "members": [
+   "E1:O18",
+   "E2:O17",
+   "E3:O15"
+  ],
+  "baseline": false
+ },
+ "C24": {
+  "name": "Ensayo mensual de restauración en entorno aislado",
+  "members": [
+   "E1:O19",
+   "E2:O15",
+   "E3:O13",
+   "E3:O14"
+  ],
+  "baseline": true
+ },
+ "C25": {
+  "name": "Simulacro anual de reconstrucción total desde cero",
+  "members": [
+   "E1:O20"
+  ],
+  "baseline": false
+ },
+ "C26": {
+  "name": "Comprobar descifrado en limpio y degradación física",
+  "members": [
+   "E2:O16",
+   "E3:O9"
+  ],
+  "baseline": false
+ },
+ "C27": {
+  "name": "Guía impresa de una página sin datos sensibles",
+  "members": [
+   "E1:O21",
+   "E2:O18",
+   "E3:O17"
+  ],
+  "baseline": true
+ },
+ "C28": {
+  "name": "Acuerdo escrito de entrega y rotación con custodio",
+  "members": [
+   "E3:O18"
+  ],
+  "baseline": false
+ },
+ "C29": {
+  "name": "Redacción asistida por IA con datos ficticios",
+  "members": [
+   "E1:O23"
+  ],
+  "baseline": false
+ },
+ "C30": {
+  "name": "Modelo de IA local para revisar registros mensuales",
+  "members": [
+   "E1:O24",
+   "E2:O19"
+  ],
+  "baseline": false
+ }
+}

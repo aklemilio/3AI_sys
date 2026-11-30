@@ -1,0 +1,29 @@
+{
+ "version": "v1",
+ "metodo_recuento": "Se sustituyen por espacios los símbolos | * # y la comilla invertida; se separa por espacios; se descartan las piezas formadas solo por guiones ASCII (viñetas y separadores de tabla). Las rayas tipográficas (—, –) cuentan como palabra.",
+ "recuento": {
+  "total": {
+   "palabras": 828,
+   "encabezados": 12,
+   "vinetas": 33,
+   "filas_tabla": 4,
+   "urls": 0
+  },
+  "cuerpo": {
+   "palabras": 625,
+   "limite": 600,
+   "excede": true
+  },
+  "anexo": {
+   "palabras": 203,
+   "limite": 300,
+   "excede": false
+  }
+ },
+ "fuentes_ausentes": [],
+ "fuentes_comprobadas_ahora": {},
+ "fuentes_por_estado": {},
+ "alertas": [
+  "«cuerpo» tiene 625 palabras; el límite es 600."
+ ]
+}

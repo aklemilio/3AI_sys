@@ -1,0 +1,111 @@
+{
+ "version": "v1.2",
+ "metodo_recuento": "Se sustituyen por espacios los símbolos | * # y la comilla invertida; se separa por espacios; se descartan las piezas formadas solo por guiones ASCII (viñetas y separadores de tabla). Las rayas tipográficas (—, –) cuentan como palabra.",
+ "recuento": {
+  "total": {
+   "palabras": 855,
+   "encabezados": 10,
+   "vinetas": 30,
+   "filas_tabla": 0,
+   "urls": 0
+  },
+  "cuerpo": {
+   "palabras": 567,
+   "limite": 600,
+   "excede": false
+  },
+  "anexo": {
+   "palabras": 288,
+   "limite": 300,
+   "excede": false
+  }
+ },
+ "comparacion": {
+  "secciones_perdidas": [
+   "1. Qué se protege (C01, A1)",
+   "2. Programa A: cadena nocturna (C19, C06, C08, C23, A8)",
+   "3. Programa B: PC y nube (C09, C16, A2–A5)",
+   "4. Programa C: disco rotado (C12)",
+   "5. Programa D: sobres (C17, C27, A7)",
+   "6. Rutina mensual (C24, A4, A6)",
+   "7. Advertencias honestas",
+   "Opciones aplazadas",
+   "Pendiente del dueño"
+  ],
+  "secciones_nuevas": [
+   "Qué se protege",
+   "A: cadena nocturna en el servidor",
+   "B: PC y nube",
+   "C: disco rotado",
+   "D: sobres",
+   "Rutina mensual",
+   "Advertencias honestas"
+  ],
+  "secciones_renombradas": [],
+  "registro_de_fuentes_perdido": [],
+  "urls_anteriores": 0,
+  "urls_nuevas": 0,
+  "urls_perdidas": [],
+  "palabras_anteriores": 839,
+  "palabras_nuevas": 855,
+  "recortes_declarados": [
+   {
+    "section": "Todo el cuerpo",
+    "addresses": "V1-A9, principle",
+    "change": "Redacción condensada para que quepan las correcciones dentro de 600 palabras. Se quitan los identificadores de opción de los títulos (la correspondencia está en «merges»), los ejemplos de re-descargables, «(solo añadir)» en las advertencias y «sin acceso local» (sustituido por «solo por la dirección remota»).",
+    "reduccion": -0.0191
+   },
+   {
+    "section": "Anexo §2",
+    "addresses": "V1-N3",
+    "change": "La afirmación queda condicionada a confirmar la ubicación. La lista blanca se presenta como algo que reduce el riesgo, no que lo elimina.",
+    "reduccion": -0.0191
+   }
+  ],
+  "recortes_no_producidos": [
+   {
+    "section": "Todo el cuerpo",
+    "addresses": "V1-A9, principle",
+    "change": "Redacción condensada para que quepan las correcciones dentro de 600 palabras. Se quitan los identificadores de opción de los títulos (la correspondencia está en «merges»), los ejemplos de re-descargables, «(solo añadir)» en las advertencias y «sin acceso local» (sustituido por «solo por la dirección remota»).",
+    "reduccion": -0.0191,
+    "motivo": "el documento pasó de 839 a 855 palabras (reducción del -1.9%; se esperaba al menos un 10%)."
+   },
+   {
+    "section": "Anexo §2",
+    "addresses": "V1-N3",
+    "change": "La afirmación queda condicionada a confirmar la ubicación. La lista blanca se presenta como algo que reduce el riesgo, no que lo elimina.",
+    "reduccion": -0.0191,
+    "motivo": "el documento pasó de 839 a 855 palabras (reducción del -1.9%; se esperaba al menos un 10%)."
+   }
+  ],
+  "alertas": [
+   "Sección perdida: 1. Qué se protege (C01, A1).",
+   "Sección perdida: 2. Programa A: cadena nocturna (C19, C06, C08, C23, A8).",
+   "Sección perdida: 3. Programa B: PC y nube (C09, C16, A2–A5).",
+   "Sección perdida: 4. Programa C: disco rotado (C12).",
+   "Sección perdida: 5. Programa D: sobres (C17, C27, A7).",
+   "Sección perdida: 6. Rutina mensual (C24, A4, A6).",
+   "Sección perdida: 7. Advertencias honestas.",
+   "Sección perdida: Opciones aplazadas.",
+   "Sección perdida: Pendiente del dueño.",
+   "Recorte declarado que no se produjo (V1-A9, principle): el documento pasó de 839 a 855 palabras (reducción del -1.9%; se esperaba al menos un 10%).",
+   "Recorte declarado que no se produjo (V1-N3): el documento pasó de 839 a 855 palabras (reducción del -1.9%; se esperaba al menos un 10%)."
+  ]
+ },
+ "fuentes_ausentes": [],
+ "fuentes_comprobadas_ahora": {},
+ "fuentes_por_estado": {},
+ "alertas": [
+  "Sección perdida: 1. Qué se protege (C01, A1).",
+  "Sección perdida: 2. Programa A: cadena nocturna (C19, C06, C08, C23, A8).",
+  "Sección perdida: 3. Programa B: PC y nube (C09, C16, A2–A5).",
+  "Sección perdida: 4. Programa C: disco rotado (C12).",
+  "Sección perdida: 5. Programa D: sobres (C17, C27, A7).",
+  "Sección perdida: 6. Rutina mensual (C24, A4, A6).",
+  "Sección perdida: 7. Advertencias honestas.",
+  "Sección perdida: Opciones aplazadas.",
+  "Sección perdida: Pendiente del dueño.",
+  "Recorte declarado que no se produjo (V1-A9, principle): el documento pasó de 839 a 855 palabras (reducción del -1.9%; se esperaba al menos un 10%).",
+  "Recorte declarado que no se produjo (V1-N3): el documento pasó de 839 a 855 palabras (reducción del -1.9%; se esperaba al menos un 10%)."
+ ]
+}

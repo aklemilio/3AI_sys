@@ -1,0 +1,1 @@
+Diseñar un plan de copias de seguridad para un servidor doméstico Linux que hoy no tiene ninguna copia externa. Entregable: un plan de una página con pasos y una rutina mensual de comprobación, que incluya restaurar un archivo y una base de datos desde cada copia.

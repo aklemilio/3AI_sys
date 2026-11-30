@@ -1,0 +1,190 @@
+{
+ "findings": [
+  {
+   "id": "A1",
+   "name": "La exclusión de voces llega tarde",
+   "severity": "critical",
+   "section": "§1, §3 y §6.4",
+   "face": "Privacidad: voces de terceros",
+   "problem": "La revisión mensual puede ocurrir después de que un servicio nuevo o modificado entre en la copia nocturna. La pregunta sobre voces dentro de bases sigue abierta y el programa permite subir cada generación cerrada sin resolverla.",
+   "fix": "Antes de la primera subida, autorizar una lista explícita de conjuntos y volcados aptos para nube. Revalidar antes de incluir servicios nuevos o modificados. Mantener las bases mixtas o sin clasificar en el repositorio completo.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La separación de repositorios solo protege si la clasificación precede a la inclusión.",
+     "premises": [
+      "La nube recibe cada generación cerrada del repositorio filtrado.",
+      "Una base puede incluir voces aunque su volcado figure como base de datos crítica.",
+      "La revisión expresa de nuevos servicios ocurre en la rutina mensual."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A2",
+   "name": "Tránsito del repositorio completo sin acreditar",
+   "severity": "high",
+   "section": "§3.1 y anexo, afirmación 2",
+   "face": "Privacidad: voces de terceros",
+   "problem": "La custodia física del disco en el [país] y la exclusión de la nube dejan sin resolver la ubicación del PC y el trayecto de los bloques del repositorio completo.",
+   "fix": "Confirmar que servidor, USB y PC están en el [país] y transferir el repositorio completo por la LAN doméstica sin rutas alternativas. Si la LAN no está disponible, aplazar esa transferencia y registrar el retraso.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La ubicación del disco rotado no determina dónde circula la copia al PC.",
+     "premises": [
+      "El repositorio completo contiene voces.",
+      "El plan no documenta la ubicación del PC ni limita la transferencia a la red doméstica."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A3",
+   "name": "Testigo local oculta copias externas atrasadas",
+   "severity": "high",
+   "section": "§2, §3 y §7",
+   "face": "Física: cortes de luz, fallo de disco, robo o incendio",
+   "problem": "Un USB al día deja el testigo en verde aunque fallen la entrega al PC o la subida a la nube. Encender el PC tampoco garantiza que encuentre la última generación si el envío quedó pendiente, y mientras está apagado no emite avisos.",
+   "fix": "Programar reintentos de la última generación cerrada y registrar por separado USB verificado, recepción confirmada en PC y publicación confirmada en nube. Al arrancar y en la revisión diaria, mostrar la antigüedad de cada destino con umbrales explícitos. Advertir que el PC apagado no avisa.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Cada destino requiere su propia confirmación y el PC solo puede avisar mientras funciona.",
+     "premises": [
+      "El testigo actual lo escribe el Programa A al terminar con el USB.",
+      "El Programa B no especifica cuándo reintentar ni cómo registrar una entrega correcta."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A4",
+   "name": "Carga remota sin generación recuperable demostrada",
+   "severity": "high",
+   "section": "§3.4 y §6.2",
+   "face": "Técnica: herramientas y coherencia de las bases de datos en Docker",
+   "problem": "Cerrar la copia en el PC no garantiza que la carga termine ni que el repositorio permanezca estable durante la transferencia. Una prueba ejecutada desde el PC puede usar datos locales y pasar aunque la copia remota sea incompleta.",
+   "fix": "Subir desde una vista estable del repositorio cifrado y marcar la generación como publicada al confirmar que está completa. Conservar la última generación remota válida durante la carga. En la prueba mensual, restaurar desde el proveedor con el repositorio local inaccesible para la prueba.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La recuperación remota depende de que el proveedor tenga un conjunto coherente y de que la prueba lea ese conjunto.",
+     "premises": [
+      "La carga puede interrumpirse y la poda local es manual.",
+      "El plan no vincula la publicación a una confirmación remota ni exige aislar la prueba de la copia local."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A5",
+   "name": "Solo añadir carece de control operativo",
+   "severity": "high",
+   "section": "§3.2–3.3 y §7",
+   "face": "Técnica: herramientas y coherencia de las bases de datos en Docker",
+   "problem": "No se especifica qué receptor impone el permiso ni qué carpeta sincroniza Syncthing. Si comparten la carpeta del repositorio, la sincronización sería una segunda vía de escritura fuera del control del receptor.",
+   "fix": "Elegir antes de activar el envío un receptor que imponga el permiso en el PC, con credenciales de mantenimiento separadas. Mantener los repositorios fuera de las carpetas de Syncthing y comprobar con la cuenta del servidor, en un repositorio de prueba, que puede añadir y que el receptor rechaza borrar o sustituir datos existentes.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El permiso de solo añadir debe cubrir todas las vías de escritura accesibles desde el servidor.",
+     "premises": [
+      "El programa menciona un destino de solo añadir y Syncthing sin delimitar sus carpetas.",
+      "Un permiso impuesto por el receptor solo gobierna operaciones que pasan por ese receptor."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A6",
+   "name": "Carga mensual sin presupuesto medido",
+   "severity": "high",
+   "section": "§3.2–3.4 y §6",
+   "face": "Coste: gasto bajo",
+   "problem": "La rutina promete 30–45 minutos mientras exige restaurar cada base desde cada destino, alternar proyectos y trasladar el disco. Tampoco se estima cuánto espacio ocuparán los dos repositorios del PC entre podas ni cuánto costará descargar las pruebas de nube.",
+   "fix": "Hacer una primera ronda completa y medir tiempo de trabajo, descarga, traslado y espacio en el PC. Con esas medidas, fijar un presupuesto de almacenamiento y descarga, un umbral de poda y un calendario que identifique qué destino y qué bases se prueban cada mes. Indicar el intervalo máximo real entre pruebas por base y destino.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El tiempo y el coste dependen del volumen, la retención, el proveedor y el traslado.",
+     "premises": [
+      "El plan fija tiempo, pero no aporta tamaños, caudal, tarifas ni duración del traslado.",
+      "La instrucción de alternar proyectos no aclara qué restauraciones pueden repartirse entre meses."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A7",
+   "name": "Cambio de claves se comprueba tarde",
+   "severity": "high",
+   "section": "§5 y §6.5",
+   "face": "Física: cortes de luz, fallo de disco, robo o incendio",
+   "problem": "La comprobación mensual deja una ventana en la que las frases de los sobres podrían no abrir una generación vigente. El problema afecta especialmente a la recuperación tras perder el equipo principal.",
+   "fix": "En cada cambio, probar la nueva frase desde un equipo de recuperación y actualizar ambos sobres antes de retirar el acceso anterior. Conservar las frases necesarias para los discos o generaciones que sigan vigentes.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La prueba y la actualización de sobres deben preceder a la retirada del acceso anterior.",
+     "premises": [
+      "Los sobres son el mecanismo de continuidad.",
+      "El único momento explícito para validar un cambio de frase es la rutina mensual."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A8",
+   "name": "Volcado aceptado sin comprobar coherencia",
+   "severity": "high",
+   "section": "§2.1 y anexo, afirmación 5",
+   "face": "Técnica: herramientas y coherencia de las bases de datos en Docker",
+   "problem": "El código de salida y el tamaño mínimo no comprueban la coherencia transaccional ni que el volcado contenga todos los objetos necesarios. El primer ensayo de restauración podría llegar después de publicar y podar.",
+   "fix": "Definir por motor el modo de volcado coherente y los objetos necesarios. Antes de activar la publicación y la poda automáticas, restaurar un volcado de cada base y ejecutar su consulta de control. Repetir esa prueba al cambiar el motor o el método de volcado.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Los criterios de éxito del proceso y tamaño no prueban que el contenido restaurado sea coherente.",
+     "premises": [
+      "La cadena nocturna publica usando solo esos criterios para el volcado.",
+      "La restauración se prevé en la rutina mensual y no como requisito de puesta en marcha."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "A9",
+   "name": "El cuerpo excede el límite",
+   "severity": "medium",
+   "section": "Cuerpo y registro de cambios",
+   "face": "Formato: plan de una página",
+   "problem": "El registro da por satisfecho el límite de 600 palabras, pero el recuento determinista del verificador da 625 antes de incorporar correcciones.",
+   "fix": "Condensar repeticiones entre programas y rutina, volver a contar el cuerpo con el mismo criterio y comprobar que cabe en una página con una maquetación legible.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El texto actual excede el máximo en 25 palabras.",
+     "premises": [
+      "El recuento determinista del cuerpo es 625 palabras.",
+      "El límite del cuerpo es 600 palabras."
+     ]
+    }
+   ]
+  }
+ ],
+ "additions": [
+  {
+   "name": "Puesta en servicio comprobable",
+   "description": "Registrar la primera generación externa restaurada, el estado de cada destino y la fecha de incorporación efectiva al plan.",
+   "why": "El servidor parte sin copia externa. Un calendario de rotación y una carga programada aún no acreditan una copia externa recuperable."
+  },
+  {
+   "name": "Referencia de integridad por generación",
+   "description": "Guardar al crear cada generación un manifiesto con los hashes de los archivos comprobables y conservarlo con la generación.",
+   "why": "La rutina pide comparar con una referencia de la generación, pero ningún programa indica cómo crearla ni dónde recuperarla tras perder el servidor."
+  }
+ ],
+ "verdict": "not ready",
+ "verdict_reason": "La primera subida puede incluir voces sin una autorización previa por conjunto de datos. Antes de iniciar, deben quedar definidos el tránsito del repositorio completo, la confirmación de cada destino, la recuperación desde nube y las pruebas iniciales de volcados y claves. El cuerpo también supera el límite."
+}

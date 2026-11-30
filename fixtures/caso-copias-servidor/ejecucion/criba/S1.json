@@ -1,0 +1,490 @@
+{
+ "assessments": [
+  {
+   "id": "C01",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Es la base de todo el plan. Hay que revisar la tabla en la rutina mensual cuando se añada un servicio."
+  },
+  {
+   "id": "C02",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 3,
+    "evidence": 3,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Protege bien a los terceros. Duplica claves y rutinas; conviene compartir el mismo temporizador y la misma rutina mensual."
+  },
+  {
+   "id": "C03",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 4,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Minimizar datos sensibles reduce el riesgo. Exige acuerdo previo con los colaboradores y un periodo de gracia antes de borrar."
+  },
+  {
+   "id": "C04",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 2,
+    "feasibility": 3,
+    "evidence": 2,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Complemento útil, pero no cubre las ediciones ni las BD. Depende de terceros sin garantía de conservación."
+  },
+  {
+   "id": "C05",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 3,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Barato y revela dependencias ocultas (credenciales, versiones fijadas). Alimenta C01 y C27."
+  },
+  {
+   "id": "C06",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Práctica estándar e imprescindible. Debe comprobar el código de salida y un tamaño mínimo del volcado."
+  },
+  {
+   "id": "C07",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 3,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Útil si el sistema de ficheros ya es btrfs o ZFS. Migrar solo para esto añade riesgo; es opcional."
+  },
+  {
+   "id": "C08",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Copia local rápida y barata. Hay que combinarla con una copia externa; no basta por sí sola."
+  },
+  {
+   "id": "C09",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Corrige el error de tomar la sincronización por una copia. Sigue estando bajo el mismo techo."
+  },
+  {
+   "id": "C10",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "restic y borg ya son tolerantes a interrupciones. Añadir check tras cortes y conservar varias generaciones."
+  },
+  {
+   "id": "C11",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 3,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Copia externa automática que respeta la ubicación de las voces. Depende de la luz y la conexión del anfitrión."
+  },
+  {
+   "id": "C12",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Opción externa más robusta sin internet. Enlazar el intercambio con la rutina mensual reduce el olvido."
+  },
+  {
+   "id": "C13",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 3,
+    "evidence": 4,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Aleja geográficamente las BD. El filtro de exclusión debe ser una lista blanca y verificarse cada mes."
+  },
+  {
+   "id": "C14",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 4,
+    "evidence": 2,
+    "safety": 2,
+    "inclusion": 4
+   },
+   "note": "Riesgo alto de pérdida o robo del dispositivo. Solo con cifrado completo y sin incluir las voces."
+  },
+  {
+   "id": "C15",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 3,
+    "evidence": 4,
+    "safety": 5,
+    "inclusion": 4
+   },
+   "note": "Buena defensa contra ransomware. Alternativa más sencilla: rest-server en modo append-only o borg con append-only."
+  },
+  {
+   "id": "C16",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "El repositorio restic ya va cifrado; basta sincronizarlo. Requiere versionado en el destino."
+  },
+  {
+   "id": "C17",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Evita copias imposibles de abrir. El sobre nunca debe estar junto al disco rotado."
+  },
+  {
+   "id": "C18",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 2,
+    "feasibility": 2,
+    "evidence": 3,
+    "safety": 3,
+    "inclusion": 3
+   },
+   "note": "Complejidad desproporcionada para un único administrador. Solo tendría sentido como variante de continuidad ante ausencia."
+  },
+  {
+   "id": "C19",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Columna vertebral del plan. Usar Persistent=true para recuperar ejecuciones perdidas por cortes."
+  },
+  {
+   "id": "C20",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 3,
+    "evidence": 3,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Persistent=true resuelve gran parte del problema. Es imprescindible una comprobación de salud antes de copiar tras un arranque."
+  },
+  {
+   "id": "C21",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 5,
+    "evidence": 3,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Hace visible la antigüedad de la copia externa. Se integra con C12 y C24."
+  },
+  {
+   "id": "C22",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 3,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Ataca la causa de la corrupción. Depende de que el SAI tenga puerto de datos."
+  },
+  {
+   "id": "C23",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 4,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Detecta fallos silenciosos. Complementar con una comprobación del testigo en la rutina mensual."
+  },
+  {
+   "id": "C24",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Es el núcleo de la rutina mensual pedida. Conviene rotar las muestras y ambos proyectos."
+  },
+  {
+   "id": "C25",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 4,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Valida el plan impreso y la clave. Anual es una frecuencia razonable para un único administrador."
+  },
+  {
+   "id": "C26",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 4,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "restic check --read-data-subset lo cubre. Escribir la frase a mano desde el papel detecta claves ilegibles."
+  },
+  {
+   "id": "C27",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Responde al formato pedido. Añadir fecha de revisión y actualizarla en la rutina mensual."
+  },
+  {
+   "id": "C28",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 5,
+    "evidence": 3,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Aclara responsabilidades del custodio sin exponer datos. Tiene poco coste."
+  },
+  {
+   "id": "C29",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 2,
+    "feasibility": 5,
+    "evidence": 3,
+    "safety": 3,
+    "inclusion": 3
+   },
+   "note": "Ahorra tiempo de redacción si se usan solo datos ficticios. Cada comando debe revisarse antes de usarlo."
+  },
+  {
+   "id": "C30",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 1,
+    "feasibility": 3,
+    "evidence": 2,
+    "safety": 3,
+    "inclusion": 3
+   },
+   "note": "Aporta poco frente a umbrales simples en un script. Riesgo de exceso de confianza."
+  }
+ ],
+ "new_options": [
+  {
+   "name": "Puerta de salud previa a la copia",
+   "description": "Antes de cada copia, un script comprueba que los contenedores de BD están sanos, que el volcado terminó sin errores y que su tamaño no cae más de un umbral respecto al anterior. Si algo falla, se aborta la copia y se escribe el error en el fichero testigo. Así se evita sobrescribir copias buenas con datos dañados tras un corte.",
+   "builds_on": [
+    "C06",
+    "C19",
+    "C20",
+    "C22",
+    "C23"
+   ],
+   "depends_on_ai": false
+  },
+  {
+   "name": "Esquema 3-2-1 con destinos por clase",
+   "description": "Se combinan tres capas: copia local en USB, rotación física mensual y réplica remota dentro del [país]. El destino de cada clase de datos se asigna según la tabla de clasificación. Las voces solo van a destinos nacionales con su propia clave. El plan de una página muestra una matriz de clase por destino.",
+   "builds_on": [
+    "C01",
+    "C02",
+    "C08",
+    "C11",
+    "C12"
+   ],
+   "depends_on_ai": false
+  },
+  {
+   "name": "Repositorio de solo añadir en PC",
+   "description": "El PC Windows ejecuta rest-server en modo append-only accesible por [VPN]. El servidor puede añadir copias, pero no borrarlas. La limpieza por retención se hace solo desde el PC durante la rutina mensual. Ofrece la protección del modelo pull sin su complejidad.",
+   "builds_on": [
+    "C09",
+    "C15",
+    "C16"
+   ],
+   "depends_on_ai": false
+  }
+ ]
+}

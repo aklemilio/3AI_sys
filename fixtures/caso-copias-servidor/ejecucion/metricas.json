@@ -1,0 +1,64 @@
+{
+ "fase_a": {
+  "opciones": 61,
+  "por_explorador": {
+   "E1": 24,
+   "E2": 19,
+   "E3": 18
+  },
+  "sin_ia": 58,
+  "fuentes_citadas": 0,
+  "fuentes_verificadas": 0,
+  "fuentes_no_verificadas": 0,
+  "avisos": 0
+ },
+ "fusion": {
+  "opciones": 61,
+  "opciones_por_explorador": {
+   "E1": 24,
+   "E2": 19,
+   "E3": 18
+  },
+  "grupos": 30,
+  "nuevos": 20,
+  "novedad": 0.6667,
+  "jaccard": {
+   "E1-E2": 0.52,
+   "E1-E3": 0.41,
+   "E2-E3": 0.52
+  },
+  "aportes_unicos": {
+   "E1": 7,
+   "E2": 3,
+   "E3": 3
+  },
+  "en_los_tres": 10,
+  "grupos_con_ia": 2,
+  "sin_asignar": [],
+  "repetidas": [],
+  "desconocidas": [],
+  "sin_nombre": [],
+  "nombres_largos": [],
+  "valido": true,
+  "errores": [],
+  "avisos": []
+ },
+ "agregacion": {
+  "opciones_evaluadas": 30,
+  "eliminadas": 0,
+  "votos_fatales": 0,
+  "con_desacuerdo": 5,
+  "opciones_nuevas_propuestas": 9,
+  "evaluaciones_incompletas": {}
+ },
+ "cartera": {
+  "seleccionadas": 11,
+  "por_origen": {
+   "corte": 6,
+   "etapa": 2,
+   "dueno": 3
+  },
+  "nuevas_frente_a_linea_base": 3,
+  "archivadas": 19
+ }
+}

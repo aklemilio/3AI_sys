@@ -1,0 +1,162 @@
+{
+ "changes": [
+  {
+   "section": "Título / cabecera",
+   "change": "Se sustituye «nada se ejecuta en el servidor» por un título que lo marca como plan «a implantar». En el título de A consta que la cadena corre en el servidor y en la rutina que las restauraciones de prueba se hacen «fuera del servidor».",
+   "addresses": "V1-N1, V2-N1"
+  },
+  {
+   "section": "Qué se protege",
+   "change": "Lo nuevo o modificado va como resto crítico hasta revalidarse.",
+   "addresses": "V2-N6"
+  },
+  {
+   "section": "A",
+   "change": "La poda escalonada queda inactiva en la primera ronda y la rutina fija la retención y el umbral antes de activarla. «Antes de activar publicación y poda» pasa a «Antes de publicar».",
+   "addresses": "V1-N5"
+  },
+  {
+   "section": "A",
+   "change": "Se prueba por separado el disparo omitido (también al arrancar dentro de la franja de cortes) y la cadena interrumpida, que se repite entera.",
+   "addresses": "V1-N6"
+  },
+  {
+   "section": "B.1",
+   "change": "La ubicación pasa a «premisa por confirmar». El envío incluye el testigo «USB». Sin LAN, se reintenta la noche siguiente.",
+   "addresses": "V1-A3, V2-N2, V2-A3, V1-N3"
+  },
+  {
+   "section": "B.3",
+   "change": "Queda «Repositorios fuera de toda carpeta de Syncthing». La configuración «solo recibir» con versionado de los demás datos sincronizados pasa al anexo §6.",
+   "addresses": "V2-N5"
+  },
+  {
+   "section": "B.4",
+   "change": "El PC sube el repositorio «nube» cifrado tal cual, al recibir, al arrancar y a diario hasta confirmar.",
+   "addresses": "V1-N2, V2-N3"
+  },
+  {
+   "section": "B.5",
+   "change": "Nuevo ensayo previo con el repositorio y el proveedor reales: una subida cortada no sustituye la generación válida, y desde el equipo de recuperación se accede a la cuenta, se descifra y se restaura.",
+   "addresses": "V1-A4, V1-N2, V1-N8"
+  },
+  {
+   "section": "B.6",
+   "change": "Nuevo aviso aparte tras 48 h sin noticias del servidor, que distingue la falta de LAN de un USB atrasado.",
+   "addresses": "V2-N2, V2-A3"
+  },
+  {
+   "section": "C",
+   "change": "Se anota la fecha de la generación que queda fuera.",
+   "addresses": "V1-N4"
+  },
+  {
+   "section": "D",
+   "change": "Credenciales del proveedor en sobres aparte de las frases. La guía incluye cómo recuperar la cuenta del proveedor.",
+   "addresses": "V1-N8"
+  },
+  {
+   "section": "Rutina mensual",
+   "change": "«cada volcado» pasa a «los volcados previstos ese mes en el calendario, indicando el destino probado».",
+   "addresses": "V2-N4, V2-A6"
+  },
+  {
+   "section": "Rutina mensual",
+   "change": "Primera ronda sin poda; en ella se fijan la retención y el umbral.",
+   "addresses": "V1-N5"
+  },
+  {
+   "section": "Advertencias",
+   "change": "El mes pasa a ser un objetivo; en el anexo §8 se explica que una actualización fallida o un retraso dejan fuera una generación más antigua.",
+   "addresses": "V1-N4, principle"
+  },
+  {
+   "section": "Todo el cuerpo",
+   "change": "Redacción condensada para que quepan las correcciones dentro de 600 palabras. Se quitan los identificadores de opción de los títulos (la correspondencia está en «merges»), los ejemplos de re-descargables, «(solo añadir)» en las advertencias y «sin acceso local» (sustituido por «solo por la dirección remota»).",
+   "addresses": "V1-A9, principle"
+  },
+  {
+   "section": "Anexo §1",
+   "change": "Las copias se cuentan por clase de datos. El tipo de soporte del PC queda por identificar y no se afirma que se cumplan los dos soportes en el resto crítico.",
+   "addresses": "V1-N7"
+  },
+  {
+   "section": "Anexo §2",
+   "change": "La afirmación queda condicionada a confirmar la ubicación. La lista blanca se presenta como algo que reduce el riesgo, no que lo elimina.",
+   "addresses": "V1-N3"
+  },
+  {
+   "section": "Anexo §4",
+   "change": "Persistent=true cubre el disparo omitido, no la cadena interrumpida; se prueban los dos casos.",
+   "addresses": "V1-N6"
+  },
+  {
+   "section": "Anexo §6–§10",
+   "change": "Se unen las antiguas afirmaciones 6 y 9. Nuevas afirmaciones: 7 (recuperación de la nube sin el PC), 9 (antigüedad del USB en el PC) y 10 (poda). La 8 se reescribe.",
+   "addresses": "V1-N2, V1-N8, V2-N2, V1-N5, V1-N4"
+  }
+ ],
+ "merges": [
+  {
+   "programme": "Qué se protege",
+   "options": [
+    "C01"
+   ]
+  },
+  {
+   "programme": "A: cadena nocturna",
+   "options": [
+    "C19",
+    "C06",
+    "C08",
+    "C23"
+   ]
+  },
+  {
+   "programme": "B: PC y nube",
+   "options": [
+    "C09",
+    "C16"
+   ]
+  },
+  {
+   "programme": "C: disco rotado",
+   "options": [
+    "C12"
+   ]
+  },
+  {
+   "programme": "D: sobres",
+   "options": [
+    "C17",
+    "C27"
+   ]
+  },
+  {
+   "programme": "Rutina mensual",
+   "options": [
+    "C24"
+   ]
+  }
+ ],
+ "deferred": [],
+ "builder_decisions_without_instruction": [
+  "Quité los identificadores de opción y de hallazgo de los títulos para no pasar del límite; la trazabilidad queda solo en este JSON.",
+  "No usé literalmente la frase de V2-N1 en la cabecera: el plan se marca como «a implantar» en el título y la restauración «fuera del servidor» se indica en la rutina.",
+  "Si no hay LAN, el envío se reintenta la noche siguiente, no varias veces en la misma noche.",
+  "Umbral de 48 h para el aviso de «sin noticias del servidor», igual al del USB.",
+  "La configuración «solo recibir» con versionado de los demás datos de Syncthing pasa del cuerpo al anexo §6.",
+  "Las credenciales del proveedor van en «sobres aparte»; no se dice quién los guarda ni dónde.",
+  "Para ahorrar espacio, la frase «más si la rotación falla» pasa de las advertencias al anexo §8, y «sin acceso local» pasa a «solo por la dirección remota».",
+  "Quité el apartado «Pendiente del dueño» del anexo; las preguntas están en este JSON.",
+  "Conté las palabras a mano: unas 596 en el cuerpo si se cuentan los marcadores Markdown (unas 568 sin ellos) y unas 288 en el anexo. Puede haber errores de unas pocas palabras; el verificador debe volver a contarlas."
+ ],
+ "open_questions_for_owner": [
+  "¿Confirma que el servidor, el USB y el PC están en el [país]? De eso depende el anexo §2.",
+  "¿Qué tipo de soporte tiene el PC (disco interno, SSD, etc.)? Hace falta para afirmar que el resto crítico está en dos soportes distintos.",
+  "¿Qué proveedor de nube se usará? El ensayo previo de B debe hacerse con ese proveedor y con el repositorio real.",
+  "¿Quién guarda los sobres con las credenciales del proveedor y dónde?",
+  "V1-A9: no he comprobado que el cuerpo quepa en una página impresa legible; hay que verificarlo con la maqueta final.",
+  "¿Le vale el umbral de 48 h sin noticias del servidor y el reintento solo la noche siguiente?"
+ ]
+}
