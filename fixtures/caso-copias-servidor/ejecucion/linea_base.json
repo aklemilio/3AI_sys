@@ -1,0 +1,53 @@
+{
+ "origen": "dueno",
+ "opciones": [
+  {
+   "id": "L01",
+   "name": "Regla 3-2-1: tres copias, dos soportes distintos, una fuera de casa."
+  },
+  {
+   "id": "L02",
+   "name": "Copia local con una herramienta de copias deduplicadas y cifradas (por ejemplo restic o Borg) a un disco externo."
+  },
+  {
+   "id": "L03",
+   "name": "Copia externa cifrada en la nube."
+  },
+  {
+   "id": "L04",
+   "name": "Disco externo en frío que se rota a otro lugar físico."
+  },
+  {
+   "id": "L05",
+   "name": "Volcados de las bases de datos ([gestor], Qdrant) antes de copiar, para que la copia sea coherente."
+  },
+  {
+   "id": "L06",
+   "name": "Instantáneas del sistema de archivos."
+  },
+  {
+   "id": "L07",
+   "name": "Guardar las claves de cifrado aparte, en más de un lugar."
+  },
+  {
+   "id": "L08",
+   "name": "Automatizar con tareas programadas."
+  },
+  {
+   "id": "L09",
+   "name": "Prueba de restauración periódica."
+  },
+  {
+   "id": "L10",
+   "name": "Avisos si una copia falla."
+  },
+  {
+   "id": "L11",
+   "name": "Excluir lo que se puede volver a descargar (modelos, imágenes de Docker)."
+  },
+  {
+   "id": "L12",
+   "name": "Documentar el procedimiento de restauración."
+  }
+ ]
+}

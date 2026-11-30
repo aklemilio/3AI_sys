@@ -1,0 +1,1 @@
+El servidor, en principio, no tiene acceso a internet. Se accede por [VPN], sin puertos expuestos.

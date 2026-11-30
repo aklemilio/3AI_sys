@@ -1,0 +1,37 @@
+{
+ "violations": [],
+ "silent_weakenings": [
+  {
+   "aspect": "Cifrado en la copia de nube",
+   "decision_text": "Copia externa cifrada en la nube.",
+   "plan_text": "Programa B: 'El PC sube el repositorio «nube» a un almacenamiento con versionado.' (El cifrado se realiza antes de enviar al PC, pero el traspaso del PC a la nube se describe como subida del repositorio. Aunque el repositorio esté cifrado por restic/borg, la decisión específica de 'copia externa cifrada' suele implicar cifrado de extremo a extremo o confirmación explícita de que los datos enviados a la nube están cifrados de forma independiente a la herramienta de copia local si el PC es un punto de fallo. Sin embargo, dado que el texto dice 'El servidor cifra antes de enviar', y la nube recibe el resultado, se asume que los datos están cifrados. No es una violación clara, pero hay una ambigüedad en si el 'almacenamiento' en sí mismo ofrece cifrado o si depende solo del cifrado de la app. La decisión pide 'copia externa cifrada'. El plan la cumple mediante cifrado de la herramienta. No se marca como violación, pero se observa que la seguridad recae enteramente en la herramienta de copia y no en el proveedor de nube (lo cual es estándar para restic/borg, así que es aceptable).",
+   "analysis": "El plan cumple la decisión de tener una copia en la nube y de que esté cifrada (vía restic/borg). No se detecta una debilitación silenciosa clara aquí, salvo la dependencia del PC activo."
+  },
+  {
+   "aspect": "Rotación de disco en frío",
+   "decision_text": "Disco externo en frío que se rota a otro lugar físico.",
+   "plan_text": "Programa C: 'Dos discos cifrados... Cada mes se actualiza y verifica el de casa, se lleva fuera y solo entonces se trae el otro'.",
+   "analysis": "Cumple la decisión. La rotación está prevista."
+  },
+  {
+   "aspect": "Volcados de bases de datos",
+   "decision_text": "Volcados de las bases de dat (anadir C08, C09, C17)",
+   "plan_text": "Programa A, paso 1: 'Volcado nativo de cada base dentro de su contenedor'.",
+   "analysis": "Cumple la decisión."
+  },
+  {
+   "aspect": "Herramienta deduplicada y cifrada",
+   "decision_text": "Copia local con una herramienta de copias deduplicadas y cifradas (por ejemplo restic o Borg)",
+   "plan_text": "Programa A, paso 2: 'Copia deduplicada y cifrada (restic o Borg) al USB local'.",
+   "analysis": "Cumple la decisión."
+  }
+ ],
+ "compliant_elements": [
+  "Regla 3-2-1 (3 copias, 2 soportes, 1 fuera de casa)",
+  "Uso de restic o Borg",
+  "Copia en la nube",
+  "Disco en frío rotado",
+  "Volcados de bases de datos"
+ ],
+ "notes": "El plan cumple todas las decisiones explícitas del dueño. La advertencia de que 'USB y PC están bajo el mismo techo' es una limitación de seguridad honesta, no una violación de las decisiones de copias. La decisión no especificaba que las copias locales debían estar en edificios diferentes, solo 'una fuera de casa', lo cual se cumple con el disco rotado y la nube."
+}

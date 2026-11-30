@@ -56,7 +56,7 @@ def verificar_version(
                 for k, v in notas["recuento"].items() if isinstance(v, dict) and v.get("excede")]
 
     if anterior is not None:
-        comp = comparar(anterior, texto)
+        comp = comparar(anterior, texto, partes=partes, limites=limites)
         notas["comparacion"] = comp.como_dict()
         alertas += comp.alertas
 

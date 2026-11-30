@@ -1,0 +1,42 @@
+[
+ {
+  "nombre": "Encargo: plan de copias de seguridad",
+  "archivo": "Encargo_plan_de_copias_de_seguridad.md",
+  "etiqueta": "objeto",
+  "descripcion": "El problema a resolver",
+  "palabras": 46,
+  "solo_fase_b": false
+ },
+ {
+  "nombre": "Descripción del servidor",
+  "archivo": "Descripción_del_servidor.md",
+  "etiqueta": "contexto",
+  "descripcion": "",
+  "palabras": 88,
+  "solo_fase_b": false
+ },
+ {
+  "nombre": "Situación Actual",
+  "archivo": "Situación_Actual.md",
+  "etiqueta": "evidencia",
+  "descripcion": "",
+  "palabras": 30,
+  "solo_fase_b": false
+ },
+ {
+  "nombre": "Servidor sin internet",
+  "archivo": "Servidor_sin_internet.md",
+  "etiqueta": "restriccion",
+  "descripcion": "",
+  "palabras": 16,
+  "solo_fase_b": false
+ },
+ {
+  "nombre": "Datos de voz de terceros",
+  "archivo": "Datos_de_voz_de_terceros.md",
+  "etiqueta": "restriccion",
+  "descripcion": "",
+  "palabras": 14,
+  "solo_fase_b": false
+ }
+]

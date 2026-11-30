@@ -1,0 +1,1 @@
+Hay grabaciones de voz de colaboradores que no deben salir del [país] sin necesidad.

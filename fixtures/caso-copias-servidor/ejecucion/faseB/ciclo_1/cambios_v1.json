@@ -1,0 +1,104 @@
+{
+ "changes": [
+  {
+   "section": "1. Qué se protege",
+   "change": "Tabla de tres clases con destinos; voces marcadas como crítico y sensible y excluidas de la nube",
+   "addresses": "portfolio C01; principle; materials: voces no deben salir del [país]"
+  },
+  {
+   "section": "2. Programa A",
+   "change": "Temporizador único con Persistent=true, secuencia volcado→copia USB→verificación→retención, parada ante fallo, testigo solo tras ejecución completa",
+   "addresses": "portfolio C19, C06, C08; owner (copia local deduplicada y cifrada, volcados)"
+  },
+  {
+   "section": "2. Programa A",
+   "change": "Aviso en el PC por antigüedad del testigo (48 h; umbral mayor para la nube)",
+   "addresses": "portfolio C23"
+  },
+  {
+   "section": "3. Programa B",
+   "change": "Cifrado en el servidor; dos repositorios en el PC; destino que solo acepta añadir; Syncthing en solo recibir con versionado escalonado",
+   "addresses": "portfolio C09, C16"
+  },
+  {
+   "section": "3. Programa B",
+   "change": "Copia cifrada en la nube subida desde el PC, sin voces",
+   "addresses": "owner (copia externa cifrada en la nube); principle"
+  },
+  {
+   "section": "4. Programa C",
+   "change": "Dos discos cifrados rotados mensualmente; orden de intercambio que mantiene siempre una generación fuera; registro de la fecha",
+   "addresses": "portfolio C12; owner (disco en frío rotado)"
+  },
+  {
+   "section": "5. Programa D",
+   "change": "Dos sobres con frases de paso separados del disco rotado; guía de una página fechada y sin datos sensibles",
+   "addresses": "portfolio C17, C27; forbidden_content"
+  },
+  {
+   "section": "6. Rutina mensual",
+   "change": "Restauración de un archivo (hash) y de cada base (contenedor aislado) desde cada copia; rotación; revisión de clasificación, claves y fecha de la guía",
+   "addresses": "portfolio C24, C01, C12, C17, C27; materials: encargo"
+  },
+  {
+   "section": "7. Advertencias honestas",
+   "change": "Riesgos residuales: mismo techo, USB conectado, dependencia del PC, sobre imprescindible",
+   "addresses": "principle"
+  },
+  {
+   "section": "Annex",
+   "change": "Soporte por razonamiento de cada afirmación; sin URL porque el registro de fuentes está vacío",
+   "addresses": "principle (rules: support)"
+  },
+  {
+   "section": "Todo el cuerpo",
+   "change": "Redacción condensada para respetar el límite de 600 palabras del cuerpo, sin quitar contenido ni opciones",
+   "addresses": "length_limits"
+  }
+ ],
+ "merges": [
+  {
+   "programme": "A: cadena nocturna (mecanismo compartido: la secuencia del temporizador y su fichero testigo)",
+   "options": [
+    "C19",
+    "C06",
+    "C08",
+    "C23"
+   ]
+  },
+  {
+   "programme": "B: segunda copia y nube a través del PC (mecanismo compartido: repositorio cifrado en el servidor y entregado al PC)",
+   "options": [
+    "C09",
+    "C16"
+   ]
+  },
+  {
+   "programme": "D: sobre de continuidad (mecanismo compartido: documentos en papel custodiados fuera del servidor)",
+   "options": [
+    "C17",
+    "C27"
+   ]
+  }
+ ],
+ "deferred": [],
+ "builder_decisions_without_instruction": [
+  "Como el servidor no tiene internet, la copia en la nube la sube el PC Windows.",
+  "Las voces de terceros se excluyen de la nube mediante un repositorio «nube» separado; siguen en el USB, el PC y el disco rotado.",
+  "El domicilio de custodia del disco rotado se sitúa dentro del [país].",
+  "El USB local queda conectado para las copias nocturnas, en lugar de desconectarse; el riesgo se declara en las advertencias y la copia desconectada es el disco en frío.",
+  "Hay tres discos en total: un USB local y dos discos de rotación.",
+  "El destino del PC solo acepta añadir datos y la poda es manual, para cumplir la condición de inmutabilidad de C09.",
+  "En la rutina mensual, la nube se prueba desde el PC y del disco rotado se prueba el que sale de casa.",
+  "La carpeta versionada de Syncthing no se cuenta como copia ni se prueba en la rutina mensual.",
+  "La guía impresa se guarda junto al disco rotado (C27) y los sobres de claves en otro lugar (C17)."
+ ],
+ "open_questions_for_owner": [
+  "¿Qué proveedor y región de nube se usarán? Backblaze B2 quedó solo como referencia.",
+  "¿Hay algún domicilio de confianza en el [país] para el disco rotado, distinto del que guardará el sobre de claves?",
+  "¿Alguna base de datos contiene grabaciones de voz o datos personales de colaboradores? Si es así, no puede ir a la nube.",
+  "¿Es aceptable que el PC Windows, conectado a internet, haga la subida a la nube, aunque solo maneje bloques cifrados?",
+  "¿Hay un patrón conocido de cortes de luz para fijar la hora del temporizador?",
+  "¿Se acepta una pérdida de hasta un mes para las voces si se pierde la casa?"
+ ]
+}

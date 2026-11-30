@@ -18,7 +18,7 @@ from tresia.calculo.fuentes import VERIFICADA
 from tresia.motor import manual
 from tresia.motor.encuadre import materiales_para_papeles
 from tresia.motor.ejecucion import Ejecucion
-from tresia.motor.llamadas import rotacion
+from tresia.motor.llamadas import _anotar_aviso, rotacion
 from tresia.motor.pasos import opciones_para_criba
 from tresia.motor.verificador import (aplicar_comprobacion_a_afirmaciones, comprobacion_activa, estado_de_fuentes,
                                       registrar_fuentes_de_salida, verificar_version)
@@ -132,12 +132,63 @@ def _notas_verificador(run: Ejecucion, ciclo: int, version: str) -> dict:
             "source_checks_by_engine": fuentes, **extra}
 
 
+def normalizar_ataque(datos: dict) -> tuple[dict, list[str]]:
+    """Cada hallazgo y cada propuesta nueva («additions») del atacante necesita un ID único
+    para que su tarjeta y su disposición lleguen al constructor. Los ID repetidos se
+    renumeran y las propuestas nuevas reciben el siguiente número libre, marcadas como
+    ``kind: addition`` (no llevan severidad: no son defectos). Devuelve (datos, avisos)."""
+    avisos, usados = [], set()
+
+    def siguiente() -> str:
+        n = 1
+        while f"A{n}" in usados:
+            n += 1
+        return f"A{n}"
+
+    hallazgos = []
+    for h in datos.get("findings", []):
+        h = dict(h)
+        if not h.get("id") or h["id"] in usados:
+            nuevo = siguiente()
+            avisos.append(f"Hallazgo «{h.get('name', '')}» sin ID o con ID repetido ({h.get('id') or 'vacío'}): pasa a {nuevo}.")
+            h["id"] = nuevo
+        if not h.get("severity"):
+            h["severity"] = "medium"
+            avisos.append(f"Hallazgo {h['id']} sin severidad: se toma «medium» por defecto.")
+        usados.add(h["id"])
+        hallazgos.append(h)
+    adiciones = []
+    for a in datos.get("additions", []):
+        a = dict(a)
+        if not a.get("id") or a["id"] in usados:
+            a["id"] = siguiente()
+        a["kind"] = "addition"
+        usados.add(a["id"])
+        adiciones.append(a)
+    return {**datos, "findings": hallazgos, "additions": adiciones}, avisos
+
+
+def normalizar_tarjetas(datos: dict, ataque: dict) -> dict:
+    """El árbitro a veces nombra una propuesta nueva por su nombre y no por su ID."""
+    por_nombre = {" ".join(str(x.get("name", "")).split()).lower(): x["id"]
+                  for x in ataque.get("findings", []) + ataque.get("additions", []) if x.get("id")}
+    for t in datos.get("cards", []):
+        clave = " ".join(str(t.get("finding", "")).split()).lower()
+        if clave in por_nombre:
+            t["finding"] = por_nombre[clave]
+    return datos
+
+
 def _hallazgos_con_disposiciones(run: Ejecucion, ciclo: int) -> list[dict]:
+    """Hallazgos y propuestas nuevas del atacante, cada uno con la disposición del dueño."""
     carpeta = _carpeta(ciclo)
     ataque = run.leer(f"{carpeta}/ataque.json") if run.existe(f"{carpeta}/ataque.json") else {"findings": []}
     disp = run.leer(f"{carpeta}/disposiciones.json") if run.existe(f"{carpeta}/disposiciones.json") else {}
-    return [{**h, "owner_disposition": disp.get(h["id"], {}).get("opcion", "not decided"),
-             "owner_note": disp.get(h["id"], {}).get("nota", "")} for h in ataque.get("findings", [])]
+    salida = []
+    for h in ataque.get("findings", []) + ataque.get("additions", []):
+        d = disp.get(h.get("id")) or disp.get(h.get("name"), {})    # ejecuciones antiguas: tarjeta por nombre
+        salida.append({**h, "owner_disposition": d.get("opcion", "not decided"), "owner_note": d.get("nota", "")})
+    return salida
 
 
 def _marcas_de_partes(ficha: dict) -> dict:
@@ -272,7 +323,14 @@ def _al_completar(run: Ejecucion, paso: str) -> None:
         _registrar_version(run, nombre, pend["destino_texto"], pend["destino"], paso)
         _verificar_determinista(run, ciclo)
     elif paso == "ataque":
-        registrar_fuentes_de_salida(run, run.leer(f"{carpeta}/ataque.json"), f"ataque_ciclo_{ciclo}")
+        datos, avisos = normalizar_ataque(run.leer(f"{carpeta}/ataque.json"))
+        run.escribir(f"{carpeta}/ataque.json", datos)
+        for a in avisos:
+            _anotar_aviso(run, f"Ataque del ciclo {ciclo}: {a}")
+        registrar_fuentes_de_salida(run, datos, f"ataque_ciclo_{ciclo}")
+    elif paso == "arbitraje":
+        ruta = f"{carpeta}/tarjetas.json"
+        run.escribir(ruta, normalizar_tarjetas(run.leer(ruta), run.leer(f"{carpeta}/ataque.json")))
     elif paso == "verificacion":
         nombre = version_actual(run)["nombre"]
         r = f"{carpeta}/verificador_claims_{nombre}.json"

@@ -15,7 +15,7 @@ import re
 from dataclasses import asdict, dataclass, field
 
 from tresia.calculo.limpieza_json import JSONIrrecuperable, extraer_json
-from tresia.calculo.recuento import palabras, urls
+from tresia.calculo.recuento import palabras, tramo, urls
 
 # Marcadores del registro de cambios que el constructor añade al final.
 _INICIO_REGISTRO = re.compile(r"^\s*#*\s*\**\s*(change register|registro de cambios)", re.IGNORECASE | re.MULTILINE)
@@ -31,12 +31,38 @@ _ETIQUETAS = re.compile(r"\s*\[[^\]]*\]")
 _PALABRAS_FUENTES = re.compile(r"\b(source|sources|fuente|fuentes|references|referencias)\b", re.IGNORECASE)
 
 UMBRAL_RECORTE = 0.10   # un recorte declarado debe reducir al menos un 10 %
+SEMEJANZA_TITULOS = 0.75  # parte de las palabras del título más corto que debe estar en el otro
+
+# Para comparar títulos: paréntesis (códigos como «(C01, A1)»), numeración inicial («1.», «A:»,
+# «Programa B:») y signos sueltos no cuentan.
+_PARENTESIS = re.compile(r"\([^)]*\)")
+_NUMERACION = re.compile(r"^(?:(?:programa|programme|program|anexo|annex)\s+)?(?:\d{1,2}|[a-z])\s*[.):]\s*", re.IGNORECASE)
+_PALABRA = re.compile(r"\w+", re.UNICODE)
 
 
 def _limpiar_titulo(t: str) -> str:
     t = t.replace("*", "").replace("`", "")
     t = _ETIQUETAS.sub("", t)
     return re.sub(r"\s+", " ", t).strip()
+
+
+def normalizar_titulo(t: str) -> str:
+    """Título sin paréntesis, sin numeración inicial, en minúsculas y con espacios simples."""
+    t = _PARENTESIS.sub(" ", t)
+    for _ in range(2):        # «2. Programa A: …» lleva dos numeraciones seguidas
+        t = _NUMERACION.sub("", t.strip())
+    return " ".join(_PALABRA.findall(t.lower()))
+
+
+def _semejantes(a: str, b: str) -> bool:
+    """Dos títulos normalizados se tienen por el mismo si comparten al menos dos palabras
+    y el 75 % de las del más corto (o si uno de una palabra está en el otro)."""
+    pa, pb = set(a.split()), set(b.split())
+    if not pa or not pb:
+        return False
+    comunes = len(pa & pb)
+    menor = min(len(pa), len(pb))
+    return comunes / menor >= SEMEJANZA_TITULOS and (comunes >= 2 or menor == 1)
 
 
 def separar_registro(texto: str) -> tuple[str, str]:
@@ -94,12 +120,14 @@ class Comparacion:
     secciones_perdidas: list[str] = field(default_factory=list)
     secciones_nuevas: list[str] = field(default_factory=list)
     secciones_renombradas: list[dict] = field(default_factory=list)
+    secciones_en_texto: list[str] = field(default_factory=list)   # el encabezado pasó a ser una línea de texto
     registro_de_fuentes_perdido: list[str] = field(default_factory=list)
     urls_anteriores: int = 0
     urls_nuevas: int = 0
     urls_perdidas: list[str] = field(default_factory=list)
     palabras_anteriores: int = 0
     palabras_nuevas: int = 0
+    medida_recorte: str = "documento"          # «cuerpo» si se conocen las partes
     recortes_declarados: list[dict] = field(default_factory=list)
     recortes_no_producidos: list[dict] = field(default_factory=list)
 
@@ -113,28 +141,73 @@ class Comparacion:
             a.append("Desapareció el registro de fuentes: " + "; ".join(self.registro_de_fuentes_perdido) + ".")
         for s in self.secciones_perdidas:
             a.append(f"Sección perdida: {s}.")
-        for r in self.recortes_no_producidos:
-            a.append(f"Recorte declarado que no se produjo ({r['addresses']}): {r['motivo']}")
+        if self.recortes_no_producidos:   # una sola alerta por versión, con todos los cambios que lo declaran
+            r = self.recortes_no_producidos[0]
+            donde = ", ".join(dict.fromkeys(f"{x['addresses']} en {x['section']}" if x.get("section") else str(x["addresses"])
+                                            for x in self.recortes_no_producidos))
+            a.append(f"Recorte declarado que no se produjo ({donde}): {r['motivo']}")
         return a
 
     def como_dict(self) -> dict:
         return asdict(self) | {"alertas": self.alertas}
 
 
-def comparar(anterior: str, nueva: str, umbral_recorte: float = UMBRAL_RECORTE) -> Comparacion:
+def emparejar_secciones(anteriores: list[dict], nuevas: list[dict]) -> tuple[list[tuple[dict, dict]], list[dict], list[dict]]:
+    """Empareja secciones de dos versiones: primero por clave (prefijo «1», «A»), después por
+    título normalizado y por último por semejanza de palabras. Devuelve (pares, perdidas, nuevas)."""
+    libres_a, libres_n = list(anteriores), list(nuevas)
+    pares: list[tuple[dict, dict]] = []
+    for clave in (lambda s: s["clave"], lambda s: normalizar_titulo(s["titulo"])):
+        for a in list(libres_a):
+            n = next((x for x in libres_n if clave(x) and clave(x) == clave(a)), None)
+            if n is not None:
+                pares.append((a, n))
+                libres_a.remove(a)
+                libres_n.remove(n)
+    for a in list(libres_a):
+        na = normalizar_titulo(a["titulo"])
+        n = next((x for x in libres_n if _semejantes(na, normalizar_titulo(x["titulo"]))), None)
+        if n is not None:
+            pares.append((a, n))
+            libres_a.remove(a)
+            libres_n.remove(n)
+    return pares, libres_a, libres_n
+
+
+def _en_texto(titulo: str, documento: str) -> bool:
+    """El encabezado desapareció pero su título abre una línea del texto («Opciones aplazadas: ninguna.»)."""
+    norm = normalizar_titulo(titulo)
+    return bool(norm) and any(normalizar_titulo(l).startswith(norm) for l in documento.splitlines())
+
+
+def _palabras_medidas(documento: str, partes: dict | None) -> tuple[int, str]:
+    """Palabras del cuerpo si se conocen las partes; si no, del documento entero."""
+    if partes and "cuerpo" in partes:
+        try:
+            return palabras(tramo(documento, *partes["cuerpo"])), "cuerpo"
+        except ValueError:
+            pass
+    return palabras(documento), "documento"
+
+
+def comparar(anterior: str, nueva: str, umbral_recorte: float = UMBRAL_RECORTE,
+             partes: dict[str, tuple[str | None, str | None]] | None = None,
+             limites: dict[str, int] | None = None) -> Comparacion:
+    """``partes`` y ``limites`` como en el recuento: con ellas el recorte se mide sobre el
+    cuerpo y no se exige si el cuerpo nuevo ya está dentro de su límite."""
     doc_a, reg_a = separar_registro(anterior)
     doc_n, reg_n = separar_registro(nueva)
     c = Comparacion()
 
-    sec_a = {s["clave"]: s["titulo"] for s in secciones(doc_a)}
-    sec_n = {s["clave"]: s["titulo"] for s in secciones(doc_n)}
-    c.secciones_perdidas = [sec_a[k] for k in sec_a if k not in sec_n]
-    c.secciones_nuevas = [sec_n[k] for k in sec_n if k not in sec_a]
-    for k in sec_a.keys() & sec_n.keys():
-        if sec_a[k].lower() != sec_n[k].lower():
-            c.secciones_renombradas.append({"antes": sec_a[k], "despues": sec_n[k]})
-            if _PALABRAS_FUENTES.search(sec_a[k]) and not _PALABRAS_FUENTES.search(sec_n[k]):
-                c.registro_de_fuentes_perdido.append(f"«{sec_a[k]}» pasó a «{sec_n[k]}»")
+    pares, perdidas, nuevas = emparejar_secciones(secciones(doc_a), secciones(doc_n))
+    c.secciones_en_texto = [s["titulo"] for s in perdidas if _en_texto(s["titulo"], doc_n)]
+    c.secciones_perdidas = [s["titulo"] for s in perdidas if s["titulo"] not in c.secciones_en_texto]
+    c.secciones_nuevas = [s["titulo"] for s in nuevas]
+    for a, n in pares:
+        if a["titulo"].lower() != n["titulo"].lower():
+            c.secciones_renombradas.append({"antes": a["titulo"], "despues": n["titulo"]})
+            if _PALABRAS_FUENTES.search(a["titulo"]) and not _PALABRAS_FUENTES.search(n["titulo"]):
+                c.registro_de_fuentes_perdido.append(f"«{a['titulo']}» pasó a «{n['titulo']}»")
     for t in c.secciones_perdidas:
         if _PALABRAS_FUENTES.search(t):
             c.registro_de_fuentes_perdido.append(f"«{t}» ya no existe")
@@ -145,18 +218,23 @@ def comparar(anterior: str, nueva: str, umbral_recorte: float = UMBRAL_RECORTE) 
     c.urls_anteriores, c.urls_nuevas = len(u_a), len(u_n)
     c.urls_perdidas = [u for u in u_a if u not in u_n]
 
-    c.palabras_anteriores, c.palabras_nuevas = palabras(doc_a), palabras(doc_n)
+    c.palabras_anteriores, c.medida_recorte = _palabras_medidas(doc_a, partes)
+    c.palabras_nuevas, medida_n = _palabras_medidas(doc_n, partes)
+    if medida_n != c.medida_recorte:      # una marca de partes falta en una de las dos: se compara el documento
+        c.palabras_anteriores, c.palabras_nuevas, c.medida_recorte = palabras(doc_a), palabras(doc_n), "documento"
+    limite = (limites or {}).get("cuerpo") if c.medida_recorte == "cuerpo" else None
+    dentro_del_limite = limite is not None and c.palabras_nuevas <= limite
+    reduccion = 1 - c.palabras_nuevas / c.palabras_anteriores if c.palabras_anteriores else 0
     for cambio in cambios_declarados(reg_n):
         texto = f"{cambio.get('change', '')}"
         if not _PALABRAS_RECORTE.search(texto):
             continue
-        reduccion = 1 - c.palabras_nuevas / c.palabras_anteriores if c.palabras_anteriores else 0
         r = {"section": cambio.get("section", ""), "addresses": cambio.get("addresses", ""),
              "change": texto, "reduccion": round(reduccion, 4)}
         c.recortes_declarados.append(r)
-        if reduccion < umbral_recorte:
+        if reduccion < umbral_recorte and not dentro_del_limite:
             r = dict(r, motivo=(
-                f"el documento pasó de {c.palabras_anteriores} a {c.palabras_nuevas} palabras "
+                f"el {c.medida_recorte} pasó de {c.palabras_anteriores} a {c.palabras_nuevas} palabras "
                 f"(reducción del {reduccion:.1%}; se esperaba al menos un {umbral_recorte:.0%})."
             ))
             c.recortes_no_producidos.append(r)

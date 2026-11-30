@@ -1,0 +1,209 @@
+{
+ "finding_status": [
+  {
+   "id": "A1",
+   "status": "resolved",
+   "why": "Exige autorizar la lista blanca antes de subir, revalidar cambios, excluir bases mixtas y advertir sobre cambios internos inadvertidos."
+  },
+  {
+   "id": "A2",
+   "status": "resolved",
+   "why": "Limita el envío a la LAN doméstica, registra los aplazamientos y declara la ubicación en el [país] como premisa pendiente de confirmación, conforme a la disposición."
+  },
+  {
+   "id": "A3",
+   "status": "partial",
+   "why": "Separa los testigos, fija umbrales y advierte que el PC apagado no avisa, pero deja indefinido cómo se reanuda el envío pendiente y cómo obtiene el PC el testigo USB."
+  },
+  {
+   "id": "A4",
+   "status": "partial",
+   "why": "Exige publicación transaccional, conservación de la generación anterior y restauración remota aislada, pero falta demostrar que el proveedor y el método elegidos cumplen esas condiciones con el repositorio real."
+  },
+  {
+   "id": "A5",
+   "status": "resolved",
+   "why": "Condiciona el primer envío a un receptor de solo añadir, credenciales de poda separadas y una prueba con la cuenta del servidor, y excluye los repositorios de Syncthing."
+  },
+  {
+   "id": "A6",
+   "status": "resolved",
+   "why": "Retira la estimación fija, separa el traslado y exige medir la primera ronda para fijar presupuesto, umbral de poda y calendario por base y destino."
+  },
+  {
+   "id": "A7",
+   "status": "resolved",
+   "why": "Exige probar la frase nueva desde un equipo de recuperación y actualizar ambos sobres antes de retirar el acceso anterior, conservando las frases que aún usan discos vigentes."
+  },
+  {
+   "id": "A8",
+   "status": "resolved",
+   "why": "Exige un modo transaccional nativo y un ensayo por base antes de activar publicación y poda, y advierte que un volcado posterior defectuoso puede pasar inadvertido."
+  },
+  {
+   "id": "A9",
+   "status": "partial",
+   "why": "El cuerpo tiene 586 palabras y queda por debajo de 600, pero falta verificar que cabe en una página legible. La alerta de reducción del total mide otro criterio."
+  }
+ ],
+ "new_problems": [
+  {
+   "id": "N1",
+   "name": "Ejecución en servidor contradictoria",
+   "severity": "medium",
+   "section": "Encabezado, §2 y §3.1",
+   "problem": "El encabezado afirma que nada se ejecuta en el servidor, pero los pasos requieren que el servidor ejecute volcados, cifre y envíe copias.",
+   "fix": "Aclarar que el documento describe pasos para una implantación futura y señalar dónde se ejecuta el temporizador.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El encabezado y los pasos describen lugares de ejecución incompatibles si se leen como instrucciones operativas.",
+     "premises": [
+      "El encabezado dice «nada se ejecuta en el servidor».",
+      "§3.1 asigna al servidor el cifrado y el envío, y §2 prevé ejecutar volcados en sus contenedores."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N2",
+   "name": "Cifrado remoto sin requisito explícito",
+   "severity": "high",
+   "section": "§3.1–3.4",
+   "problem": "Se exige cifrar el envío al PC, pero no se exige expresamente que la generación almacenada en la nube conserve el cifrado recuperable que decidió el dueño.",
+   "fix": "Exigir que el PC publique el repositorio cifrado y verificar en el ensayo inicial que puede descifrarse y restaurarse desde la copia remota.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El cifrado de la entrega al PC no establece por sí solo el cifrado de la copia persistida en la nube.",
+     "premises": [
+      "El dueño exige una copia externa cifrada en la nube.",
+      "§3.1 indica que el servidor cifra y envía al PC.",
+      "§3.4 exige versionado y publicación transaccional, sin precisar qué representación se almacena."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N3",
+   "name": "Afirmación territorial demasiado categórica",
+   "severity": "high",
+   "section": "Anexo, afirmación 2 y §7",
+   "problem": "El anexo afirma que las voces no salen del [país], aunque la ubicación sigue pendiente y el cuerpo admite que una base autorizada puede incorporar voces sin que se detecte.",
+   "fix": "Condicionar la afirmación a la ubicación confirmada y describir la lista blanca como una medida que reduce el riesgo de subida accidental.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Las premisas permiten describir los controles previstos, pero no garantizan el resultado territorial para todas las voces.",
+     "premises": [
+      "La ubicación del servidor, USB y PC está pendiente de confirmación.",
+      "§7 reconoce que una base autorizada puede incorporar voces inadvertidamente."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N4",
+   "name": "Antigüedad externa subestimada",
+   "severity": "medium",
+   "section": "§4, §7 y anexo, afirmación 8",
+   "problem": "La advertencia presenta un mes como máximo, aunque una actualización fallida, una rotación retrasada o una copia de origen atrasada pueden dejar fuera una generación más antigua.",
+   "fix": "Presentar el mes como objetivo si la rotación y la actualización se completan a tiempo, y registrar la fecha de la generación que queda fuera.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La frecuencia prevista de rotación no fija la antigüedad máxima de los datos recuperables.",
+     "premises": [
+      "El disco sale después de actualizarse y verificarse.",
+      "El plan contempla fallos y retrasos en la creación de copias.",
+      "La fecha de traslado puede ser posterior a la fecha de los datos copiados."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N5",
+   "name": "Poda previa a definir retención",
+   "severity": "high",
+   "section": "§2, §3.2 y §6",
+   "problem": "La cadena nocturna incluye poda, pero el umbral se fija tras la primera ronda. La retención escalonada tampoco establece qué generaciones deben sobrevivir antes de automatizar el borrado.",
+   "fix": "Hacer la primera ronda con la poda automática desactivada y activarla después de fijar la retención y el umbral.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El ensayo inicial de volcados y la definición de la política de poda son requisitos distintos.",
+     "premises": [
+      "§2 incluye poda en la cadena nocturna y la condiciona al ensayo de restauración de los volcados.",
+      "§6 sitúa la definición del umbral después de la primera ronda completa.",
+      "La poda puede retirar generaciones que la retención aún no ha identificado como prescindibles."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N6",
+   "name": "Reanudación tras cortes sobregeneralizada",
+   "severity": "medium",
+   "section": "§2 y anexo, afirmación 4",
+   "problem": "El anexo atribuye a Persistent=true la recuperación de ejecuciones perdidas por cortes, sin distinguir un disparo omitido de una cadena ya iniciada que quedó interrumpida. Tampoco aclara cómo se aplica la franja de cortes a un disparo recuperado.",
+   "fix": "Distinguir el disparo omitido del trabajo interrumpido y comprobar ambos escenarios, incluida la ejecución al arrancar dentro de la franja de cortes.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Recuperar un disparo del temporizador no demuestra que se reanude el trabajo interrumpido ni que el disparo recuperado respete la franja prevista.",
+     "premises": [
+      "§2 describe una cadena que se detiene al primer fallo.",
+      "El plan especifica un temporizador persistente y una franja de ejecución, pero no un mecanismo de reanudación para la cadena interrumpida."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N7",
+   "name": "Segunda clase de soporte sin acreditar",
+   "severity": "medium",
+   "section": "Encabezado y anexo, afirmación 1",
+   "problem": "El anexo declara cuatro copias adicionales para todo lo protegido y da por demostrados dos soportes distintos. El conjunto crítico excluido de la nube tiene tres copias adicionales y el soporte del PC no se identifica.",
+   "fix": "Contar las copias por clase de datos e identificar los dos tipos de soporte que cumplen la regla para cada clase crítica antes de afirmar su cumplimiento.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El cumplimiento de 3-2-1 debe justificarse por clase de datos y por tipo de soporte.",
+     "premises": [
+      "§1 asigna cuatro destinos a la lista blanca y tres al resto crítico.",
+      "Para el resto crítico, dos destinos son discos externos y el soporte del PC queda sin especificar."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N8",
+   "name": "Acceso a nube tras perder PC",
+   "severity": "high",
+   "section": "§5–§7",
+   "problem": "La guía y los sobres cubren la ubicación y las frases de cifrado, pero no establecen cómo autenticar el acceso al proveedor tras perder el PC.",
+   "fix": "Incluir en la guía la referencia al mecanismo de recuperación de la cuenta, custodiar sus credenciales por separado y probar el acceso remoto desde el equipo de recuperación.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La restauración requiere obtener la generación remota y disponer de su frase de descifrado.",
+     "premises": [
+      "§7 cuenta con la nube tras un incendio o robo.",
+      "§5 especifica la custodia de frases y una guía sin claves, pero no el acceso al proveedor desde otro equipo."
+     ]
+    }
+   ]
+  }
+ ],
+ "open_items": {
+  "assessment": "Las cinco preguntas son útiles. La ubicación, la lista blanca, el proveedor y el receptor condicionan la puesta en marcha. Los umbrales sirven como valores iniciales si el dueño los acepta y los contrasta con la antigüedad tolerable por destino.",
+  "missing": [
+   "Identificar conjuntos y volcados autorizados, quién revalida los cambios y cuándo se bloquea una subida pendiente de revisión.",
+   "Elegir una combinación de herramienta, receptor y proveedor, y ensayar solo añadir, publicación interrumpida, confirmación remota y restauración cifrada desde un equipo de recuperación.",
+   "Definir cómo reintentar la última generación cerrada y cómo lee el PC el testigo USB, incluida la conducta ante un testigo ausente.",
+   "Identificar los dos tipos de soporte por clase crítica, fijar la retención antes de activar la poda y verificar la maquetación de una página."
+  ]
+ },
+ "verdict": "not ready",
+ "verdict_reason": "El cuerpo cumple el límite de palabras y la mayoría de las disposiciones están incorporadas. La adopción requiere resolver la contradicción de ejecución, confirmar la ubicación y la lista blanca, verificar que una generación cifrada se recupera desde la nube tras perder el PC y fijar la retención antes de activar la poda."
+}

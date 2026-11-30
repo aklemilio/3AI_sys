@@ -1,0 +1,887 @@
+{
+ "no_intervention_scenario": {
+  "summary": "Si nadie actúa, en 5–10 años lo más probable es al menos un fallo de disco, un apagón que corrompa una base de datos o un borrado que Syncthing propague al PC. La única 'copia' sería el PC Windows sincronizado, que replica también errores, borrados y cifrados de ransomware. Lo re-descargable se recupera con tiempo. Las grabaciones de voz de terceros y las bases de datos de los dos proyectos se pierden sin remedio o quedan en un estado incoherente.",
+  "what_is_lost": [
+   "Grabaciones de voz de colaboradores, que no se pueden volver a grabar y cuya pérdida afecta a terceros",
+   "Estado coherente de las bases de datos en Docker de los dos proyectos",
+   "Configuración del servidor (compose, variables, cron), que habría que reconstruir de memoria",
+   "Confianza de los colaboradores, si sus voces se pierden o se filtran"
+  ],
+  "what_value_remains": [
+   "El PC Windows ya recibe datos por Syncthing: es un segundo equipo físico, utilizable como destino de copia",
+   "[VPN] ya da un canal privado sin puertos expuestos para llevar copias a otros equipos",
+   "Gran parte de los datos (imágenes Docker, medios, paquetes) se puede volver a descargar, así que el volumen crítico puede ser pequeño",
+   "La opción de Backblaze B2 ya se estudió y sirve de referencia para los datos no sensibles"
+  ],
+  "support": [
+   {
+    "type": "reasoning",
+    "claim": "Syncthing no es una copia de seguridad: replica borrados y corrupciones.",
+    "premises": [
+     "Syncthing es una herramienta de sincronización bidireccional por defecto",
+     "Un borrado o un cifrado en un extremo se propaga al otro, salvo que haya versionado o carpetas de solo recepción"
+    ]
+   },
+   {
+    "type": "reasoning",
+    "claim": "Un apagón sin aviso del SAI puede dejar una base de datos incoherente si se copian sus ficheros en caliente.",
+    "premises": [
+     "Los motores de base de datos escriben de forma no atómica a nivel de ficheros",
+     "Copiar ficheros de datos en uso sin volcado lógico ni snapshot no garantiza coherencia"
+    ]
+   },
+   {
+    "type": "reasoning",
+    "claim": "En un horizonte de 5–10 años es probable que falle al menos un disco.",
+    "premises": [
+     "Los discos domésticos tienen una vida útil finita",
+     "Un solo servidor sin redundancia externa concentra el riesgo"
+    ]
+   }
+  ]
+ },
+ "faces_found": [
+  {
+   "face": "Técnica: coherencia de las BD en Docker",
+   "what_it_requires": "Hacer volcados lógicos o detener o hacer snapshot de los contenedores antes de copiar, y probar la restauración en un contenedor temporal."
+  },
+  {
+   "face": "Coste: gasto casi cero",
+   "what_it_requires": "Reutilizar el PC, discos USB existentes y herramientas libres (restic, borg); limitar el volumen copiado a lo crítico."
+  },
+  {
+   "face": "Física: apagón, fallo de disco, robo, incendio",
+   "what_it_requires": "Al menos una copia fuera de la vivienda y protección o aviso ante cortes de luz."
+  },
+  {
+   "face": "Privacidad y soberanía de las voces",
+   "what_it_requires": "Separar los datos por clase; las voces quedan en destinos dentro del [país] y siempre cifradas."
+  },
+  {
+   "face": "Conectividad: el servidor no tiene internet",
+   "what_it_requires": "Que las copias externas salgan por [VPN] hacia otro nodo o por soporte físico, no con un push directo a la nube."
+  },
+  {
+   "face": "Humana: un único administrador (bus factor)",
+   "what_it_requires": "Documentación y custodia de claves que permitan restaurar sin el dueño y sin que este olvide la frase de paso."
+  },
+  {
+   "face": "Ransomware y borrado accidental",
+   "what_it_requires": "Copias versionadas, inmutables o de tipo pull, que el servidor comprometido no pueda borrar."
+  },
+  {
+   "face": "Ética y consentimiento de terceros",
+   "what_it_requires": "Saber qué se prometió a los colaboradores sobre conservación y ubicación de sus voces."
+  }
+ ],
+ "options": [
+  {
+   "id": "O1",
+   "name": "Inventario por clases: crítico, sensible, re-descargable",
+   "description": "Tabla de una página que clasifica cada volumen y carpeta en tres clases: crítico e irrepetible (BD, voces, configuración), sensible (voces de terceros) y re-descargable (imágenes, medios, paquetes). Cada clase tiene destino, retención y cifrado distintos. Así se reduce el volumen y el coste de todo lo demás.",
+   "technique": "T6",
+   "chain_stage": "identificar datos",
+   "scale": "hogar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño",
+    "colaboradores"
+   ],
+   "who_could_be_left_out": [
+    "datos olvidados fuera del inventario, como volúmenes Docker anónimos"
+   ],
+   "faces_affected": [
+    "Coste",
+    "Privacidad",
+    "Técnica"
+   ],
+   "what_would_make_it_fail": "Que el inventario no se actualice cuando se añade un servicio nuevo.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Separar lo re-descargable reduce el volumen que hay que proteger.",
+     "premises": [
+      "Las imágenes y los medios públicos se pueden recuperar de su origen",
+      "El coste y el tiempo de una copia crecen con el volumen"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O2",
+   "name": "Minimalismo: proteger solo lo irrepetible",
+   "description": "Se acepta de forma explícita perder lo re-descargable y se copia solo un núcleo pequeño (BD, voces, configuración). Ese núcleo cabe en un USB o en un destino gratuito, lo que vuelve viable el plan con inversión cero.",
+   "technique": "T7",
+   "chain_stage": "identificar datos",
+   "scale": "hogar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "el propio dueño, que asume horas de reconstrucción tras un desastre"
+   ],
+   "faces_affected": [
+    "Coste",
+    "Física"
+   ],
+   "what_would_make_it_fail": "Subestimar cuánto cuesta reconstruir lo 're-descargable', como configuraciones a medida.",
+   "support": [
+    {
+     "type": "position",
+     "claim": "Es aceptable perder tiempo de reconstrucción a cambio de no gastar dinero.",
+     "premises": [
+      "Prioridad declarada: inversión cero o casi cero"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O3",
+   "name": "Reducir retención de voces de terceros",
+   "description": "Se revisa qué grabaciones siguen siendo necesarias y se borran o devuelven las demás, de acuerdo con lo pactado con los colaboradores. Menos datos sensibles conservados significa menos riesgo que copiar y custodiar.",
+   "technique": "T3",
+   "chain_stage": "identificar datos",
+   "scale": "proyecto",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño",
+    "colaboradores"
+   ],
+   "who_benefits": [
+    "colaboradores",
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "proyectos futuros que habrían reutilizado grabaciones"
+   ],
+   "faces_affected": [
+    "Privacidad",
+    "Ética y consentimiento"
+   ],
+   "what_would_make_it_fail": "Borrar algo que un proyecto necesitaba sin haberlo acordado.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un dato que no se conserva no se puede filtrar ni perder.",
+     "premises": [
+      "El riesgo de privacidad es proporcional a lo que se retiene"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O4",
+   "name": "Volcados lógicos de BD antes de copiar",
+   "description": "Antes de cada copia, un script ejecuta el volcado nativo de cada motor dentro de su contenedor (por ejemplo pg_dump o mysqldump) y lo deja en una carpeta que luego se copia. Se evita copiar ficheros de datos en caliente. El volcado se puede restaurar en cualquier versión compatible del motor.",
+   "technique": "T5",
+   "chain_stage": "copia local",
+   "scale": "servidor",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño",
+    "proyectos"
+   ],
+   "who_could_be_left_out": [
+    "BD sin herramienta de volcado o de tipo SQLite embebido, si no se detectan"
+   ],
+   "faces_affected": [
+    "Técnica"
+   ],
+   "what_would_make_it_fail": "Que el volcado falle en silencio y se copie un fichero vacío.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un volcado lógico es coherente aunque el motor siga en marcha.",
+     "premises": [
+      "Las herramientas nativas de volcado leen dentro de una transacción coherente",
+      "Copiar ficheros en uso no ofrece esa garantía"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O5",
+   "name": "Snapshots del sistema de ficheros",
+   "description": "Si el disco usa btrfs o ZFS, o se migra a uno de ellos, se toman snapshots horarios o diarios de solo lectura. Protegen contra borrados y ransomware a nivel local y dan un punto coherente desde el que copiar. No sustituyen a la copia externa.",
+   "technique": "T5",
+   "chain_stage": "copia local",
+   "scale": "servidor",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "nadie en especial"
+   ],
+   "faces_affected": [
+    "Técnica",
+    "Ransomware"
+   ],
+   "what_would_make_it_fail": "Confundir snapshot con copia: si muere el disco, mueren también los snapshots.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un snapshot vive en el mismo disco que los datos.",
+     "premises": [
+      "Los snapshots copy-on-write comparten bloques con los datos originales"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O6",
+   "name": "Disco USB local con copia deduplicada cifrada",
+   "description": "Un disco USB reutilizado recibe cada noche un repositorio restic o borg cifrado, con retención diaria, semanal y mensual. Es la copia rápida para restauraciones frecuentes.",
+   "technique": "T2",
+   "chain_stage": "copia local",
+   "scale": "hogar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Coste",
+    "Física (fallo de disco)"
+   ],
+   "what_would_make_it_fail": "Que el USB se quede siempre conectado y caiga con el mismo apagón, robo o incendio.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un segundo soporte local cubre el fallo del disco principal, pero no el robo ni el incendio.",
+     "premises": [
+      "Ambos soportes están en la misma vivienda"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O7",
+   "name": "PC Windows como copia versionada, no espejo",
+   "description": "Se cuestiona la idea de que Syncthing ya es una copia: se pone la carpeta del PC como 'solo recibir' con versionado escalonado. Además, el PC recibe un repositorio restic cifrado por [VPN]. Así el PC deja de replicar borrados y se convierte en una segunda copia real.",
+   "technique": "T3",
+   "chain_stage": "copia local",
+   "scale": "hogar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Técnica",
+    "Ransomware",
+    "Coste"
+   ],
+   "what_would_make_it_fail": "Que el PC esté en la misma casa y solo cubra el fallo de disco, no el incendio ni el robo.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Una carpeta de solo recepción con versionado conserva las versiones anteriores tras un borrado en el origen.",
+     "premises": [
+      "Syncthing ofrece tipos de carpeta y modos de versionado configurables",
+      "El versionado guarda los ficheros sustituidos o borrados"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O8",
+   "name": "Nodo de copia en casa de un familiar",
+   "description": "Un mini-PC o Raspberry Pi viejo con un disco, en casa de un familiar o amigo dentro del [país], unido a la red de [VPN]. Recibe repositorios cifrados en el cliente, de modo que el anfitrión no puede leerlos. Las voces nunca salen del país.",
+   "technique": "T1",
+   "chain_stage": "copia fuera de casa",
+   "scale": "familia/barrio",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño",
+    "familiar o amigo anfitrión"
+   ],
+   "who_benefits": [
+    "dueño",
+    "colaboradores"
+   ],
+   "who_could_be_left_out": [
+    "el anfitrión, que asume consumo eléctrico y molestias"
+   ],
+   "faces_affected": [
+    "Física",
+    "Privacidad",
+    "Coste"
+   ],
+   "what_would_make_it_fail": "Cortes de luz o de internet prolongados en casa del anfitrión, o que el anfitrión desconecte el equipo.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un nodo fuera de casa dentro del país cubre el incendio y el robo sin sacar las voces del [país].",
+     "premises": [
+      "La ubicación física es distinta",
+      "[VPN] permite llegar al nodo sin abrir puertos",
+      "El cifrado en el cliente impide la lectura por parte del anfitrión"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O9",
+   "name": "Rotación de discos físicos fuera de casa",
+   "description": "Dos discos USB cifrados se alternan: uno en casa recibe las copias y el otro está en el trabajo o en casa de un familiar. Se intercambian cada mes durante la rutina de comprobación. No requiere internet y es analógico a la rotación de cintas offsite de las empresas.",
+   "technique": "T4",
+   "chain_stage": "copia fuera de casa",
+   "scale": "hogar/familia",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño",
+    "persona de confianza"
+   ],
+   "who_benefits": [
+    "dueño",
+    "colaboradores"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Física",
+    "Privacidad",
+    "Coste",
+    "Conectividad"
+   ],
+   "what_would_make_it_fail": "Olvidar el intercambio: la copia externa puede envejecer meses.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La rotación física da una copia offline e inmune al ransomware.",
+     "premises": [
+      "Un disco desconectado no se puede cifrar a distancia",
+      "El intercambio mensual limita la pérdida máxima a un mes"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O10",
+   "name": "Nube cifrada solo para datos no sensibles",
+   "description": "B2 u otro almacenamiento barato o gratuito recibe solo las BD y la configuración, cifradas en el cliente. Las voces quedan excluidas por política. Como el servidor no tiene internet, el envío lo hace el PC Windows a partir de su copia local cifrada.",
+   "technique": "T2",
+   "chain_stage": "copia fuera de casa",
+   "scale": "global",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño",
+    "proveedor de nube"
+   ],
+   "who_benefits": [
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "colaboradores, si por error se incluyen sus voces"
+   ],
+   "faces_affected": [
+    "Física",
+    "Privacidad",
+    "Coste",
+    "Conectividad"
+   ],
+   "what_would_make_it_fail": "Un filtro de exclusión mal escrito que suba las voces, o un coste que supere el nivel gratuito.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Si los datos llegan ya cifrados, el proveedor no puede leerlos, pero siguen saliendo físicamente del país.",
+     "premises": [
+      "El cifrado en el cliente protege la confidencialidad, no la ubicación",
+      "La restricción sobre las voces se refiere a su ubicación"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O11",
+   "name": "Copia recíproca con otro autoalojado",
+   "description": "Se intercambia espacio con otra persona en el [país] que también tiene un servidor doméstico: cada uno guarda la copia cifrada del otro. El coste es cero y ambos ganan una copia externa.",
+   "technique": "T2",
+   "chain_stage": "copia fuera de casa",
+   "scale": "comunidad",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño",
+    "otro autoalojado"
+   ],
+   "who_benefits": [
+    "ambas partes"
+   ],
+   "who_could_be_left_out": [
+    "quien no tenga a nadie de confianza con quien intercambiar"
+   ],
+   "faces_affected": [
+    "Coste",
+    "Física",
+    "Privacidad"
+   ],
+   "what_would_make_it_fail": "Que la relación se rompa o el otro servidor desaparezca sin aviso.",
+   "support": [
+    {
+     "type": "position",
+     "claim": "La reciprocidad entre pares es una forma legítima de conseguir una copia externa sin gasto.",
+     "premises": [
+      "Valor declarado: gasto casi cero"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O12",
+   "name": "Copias tipo pull: el destino tira",
+   "description": "El nodo externo o el PC inicia la copia y lee del servidor con permisos de solo lectura, o el repositorio es de solo añadir. Si el servidor se ve comprometido, no puede borrar ni cifrar sus copias. Es un patrón aprendido de los incidentes de ransomware que destruyeron copias accesibles desde la máquina atacada.",
+   "technique": "T4",
+   "chain_stage": "copia fuera de casa",
+   "scale": "servidor/red",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño",
+    "colaboradores"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Ransomware",
+    "Técnica"
+   ],
+   "what_would_make_it_fail": "Dar al destino credenciales de escritura amplias, lo que anula la separación.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Si quien tiene acceso de borrado no es el equipo atacado, la copia sobrevive.",
+     "premises": [
+      "El ransomware actúa con los permisos de la máquina comprometida"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O13",
+   "name": "Frase de paso en papel, dos sobres",
+   "description": "La frase de paso del repositorio se escribe en papel y se guarda en dos sobres sellados: uno en casa y otro con una persona de confianza o en el lugar del disco rotado. Nunca va en el mismo soporte que la copia. Evita el error más común: una copia cifrada perfecta que nadie puede abrir.",
+   "technique": "T5",
+   "chain_stage": "cifrado y claves",
+   "scale": "hogar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño",
+    "persona de confianza"
+   ],
+   "who_benefits": [
+    "dueño",
+    "colaboradores"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Humana",
+    "Privacidad"
+   ],
+   "what_would_make_it_fail": "Que el sobre esté junto al disco y se robe todo junto, o que la frase se cambie y no se actualice el papel.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Perder la clave equivale a perder la copia.",
+     "premises": [
+      "El cifrado fuerte no tiene puerta trasera"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O14",
+   "name": "Clave repartida entre personas (Shamir)",
+   "description": "La clave maestra se divide en, por ejemplo, 3 partes de las que bastan 2, y se reparte entre el dueño y dos personas de confianza. Nadie por separado puede abrir las copias, pero el conjunto puede restaurar si el dueño falta. Es análogo a la custodia de claves de los monederos de criptomonedas.",
+   "technique": "T4",
+   "chain_stage": "cifrado y claves",
+   "scale": "familia",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño",
+    "dos custodios"
+   ],
+   "who_benefits": [
+    "dueño",
+    "proyectos ante bus factor"
+   ],
+   "who_could_be_left_out": [
+    "custodios sin conocimientos técnicos, que no sabrían qué hacer"
+   ],
+   "faces_affected": [
+    "Humana",
+    "Privacidad"
+   ],
+   "what_would_make_it_fail": "Una complejidad que el dueño no mantenga, o una herramienta de reparto que desaparezca.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un umbral k-de-n elimina el punto único de fallo y el punto único de compromiso.",
+     "premises": [
+      "El esquema de Shamir requiere k partes para reconstruir el secreto"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O15",
+   "name": "Cifrado separado para la clase 'voces'",
+   "description": "Las voces van en un repositorio aparte, con su propia clave y solo hacia destinos dentro del [país]. Una fuga de la clave general no expone a terceros, y la política de ubicación es verificable por repositorio.",
+   "technique": "T6",
+   "chain_stage": "cifrado y claves",
+   "scale": "proyecto",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "colaboradores"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Privacidad",
+    "Técnica"
+   ],
+   "what_would_make_it_fail": "La duplicación de claves y rutinas aumenta la carga y el riesgo de olvido.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Separar repositorios permite aplicar a cada clase de datos una política de destino distinta.",
+     "premises": [
+      "Cada repositorio tiene su propio destino y su propia clave"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O16",
+   "name": "Temporizador systemd con volcado y copia",
+   "description": "Un único temporizador systemd ejecuta en orden el volcado de BD, la copia local, la verificación rápida y la limpieza por retención. Registra el código de salida en un fichero de estado. Se programa después de la hora habitual de cortes de luz, si existe un patrón conocido.",
+   "technique": "T5",
+   "chain_stage": "automatización",
+   "scale": "servidor",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Técnica",
+    "Física"
+   ],
+   "what_would_make_it_fail": "Un error que nadie lee: la automatización sin aviso falla en silencio.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Programar las copias fuera de las franjas de cortes reduce la probabilidad de copias interrumpidas.",
+     "premises": [
+      "En el [país] los cortes de red y los cambios de generador suelen seguir horarios"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O17",
+   "name": "La energía como parte del problema",
+   "description": "Se resuelve que el SAI no avise: se conecta por USB y se monitoriza con NUT para un apagado limpio, o, si no tiene puerto de datos, se programa un apagado o una pausa de las BD antes de los cortes previsibles. Reduce la corrupción que ninguna copia evita si se copia lo ya corrupto.",
+   "technique": "T3",
+   "chain_stage": "avisos y seguimiento",
+   "scale": "hogar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño",
+    "proveedor de generador del barrio"
+   ],
+   "who_benefits": [
+    "dueño",
+    "proyectos"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Física",
+    "Técnica"
+   ],
+   "what_would_make_it_fail": "Un SAI sin interfaz de datos y cortes sin patrón.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un apagado limpio evita corrupción que luego se copiaría y se versionaría.",
+     "premises": [
+      "La copia replica el estado del origen, corrupto o no"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O18",
+   "name": "Aviso de 'silencio' en el PC",
+   "description": "Como el servidor no sale a internet, el PC Windows comprueba por [VPN] la fecha del último fichero de estado. Si tiene más de 48 h, muestra una notificación local o envía un correo desde el propio PC. Es un 'dead man's switch' casero que avisa de que no ha llegado nada, no solo de errores.",
+   "technique": "T5",
+   "chain_stage": "avisos y seguimiento",
+   "scale": "hogar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Técnica",
+    "Conectividad"
+   ],
+   "what_would_make_it_fail": "Que el PC esté apagado muchos días.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Avisar de la ausencia de éxito detecta también los fallos en que el script ni siquiera arranca.",
+     "premises": [
+      "Un script que no se ejecuta no puede enviar un error"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O19",
+   "name": "Rutina mensual: restaurar archivo y BD",
+   "description": "Lista de control de 30 minutos, el mismo día cada mes. Desde cada copia se restaura un archivo al azar y se compara su hash. Se restaura el último volcado de cada BD en un contenedor temporal y se hace una consulta de control. Se anota la fecha y el resultado en una hoja de papel o un fichero de registro.",
+   "technique": "T6",
+   "chain_stage": "verificación y restauración",
+   "scale": "hogar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño",
+    "colaboradores"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Técnica",
+    "Humana"
+   ],
+   "what_would_make_it_fail": "Saltarse meses; restaurar siempre el mismo archivo.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Una copia no probada no garantiza nada.",
+     "premises": [
+      "Los fallos de copia se suelen descubrir al restaurar",
+      "El encargo exige restaurar un archivo y una BD desde cada copia"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O20",
+   "name": "Simulacro anual de desastre total",
+   "description": "Una vez al año se finge que el servidor ha ardido. Solo con el plan impreso, un sobre con la clave y una copia externa, se levantan los servicios en el PC (WSL o una VM). Se cronometra el tiempo. Es una práctica tomada de los simulacros de incendio y de los ejercicios de recuperación ante desastres de las empresas.",
+   "technique": "T4",
+   "chain_stage": "verificación y restauración",
+   "scale": "hogar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño",
+    "proyectos"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Física",
+    "Humana",
+    "Técnica"
+   ],
+   "what_would_make_it_fail": "Hacerlo con el servidor delante y usar conocimientos que no están en el plan.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Solo una restauración completa revela dependencias olvidadas, como configuración, secretos o versiones.",
+     "premises": [
+      "Las restauraciones parciales no ejercitan el arranque de los servicios"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O21",
+   "name": "Plan de una página y sobre de emergencia",
+   "description": "Una sola hoja impresa con qué se copia, dónde, cómo restaurar y dónde está la clave (sin la clave, sin IPs ni rutas reales en la versión compartida). Se guarda en el sobre de emergencia junto a la copia externa. Cualquier persona técnica podría restaurar sin el dueño.",
+   "technique": "T6",
+   "chain_stage": "documentación",
+   "scale": "hogar",
+   "depends_on_ai": false,
+   "actors": [
+    "dueño",
+    "posible sustituto técnico"
+   ],
+   "who_benefits": [
+    "proyectos",
+    "colaboradores"
+   ],
+   "who_could_be_left_out": [
+    "sustitutos no técnicos"
+   ],
+   "faces_affected": [
+    "Humana"
+   ],
+   "what_would_make_it_fail": "Que el documento envejezca y no coincida con el sistema real.",
+   "support": [
+    {
+     "type": "position",
+     "claim": "Los proyectos con datos de terceros no deberían depender de la memoria de una sola persona.",
+     "premises": [
+      "Responsabilidad hacia los colaboradores"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O22",
+   "name": "Colaboradores conservan sus originales",
+   "description": "Se pide a cada colaborador que conserve una copia de sus propias grabaciones, o se le devuelve una al grabar. El dato existe en más de un lugar, dentro del [país] y bajo control de su dueño legítimo, y el servidor deja de ser el único custodio.",
+   "technique": "T1",
+   "chain_stage": "identificar datos",
+   "scale": "comunidad de colaboradores",
+   "depends_on_ai": false,
+   "actors": [
+    "colaboradores",
+    "dueño"
+   ],
+   "who_benefits": [
+    "colaboradores",
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "colaboradores sin medios para guardar archivos"
+   ],
+   "faces_affected": [
+    "Privacidad",
+    "Física",
+    "Ética y consentimiento"
+   ],
+   "what_would_make_it_fail": "Que los colaboradores pierdan o difundan sus copias; las versiones editadas en el servidor no estarían cubiertas.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Distribuir el original entre sus dueños añade redundancia sin coste.",
+     "premises": [
+      "Las grabaciones ya existen en el dispositivo de origen en el momento de grabar"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O23",
+   "name": "LLM para redactar el runbook sin datos reales",
+   "description": "Se usa un asistente de IA para convertir notas en el plan de una página y en scripts de ejemplo, siempre con nombres, rutas e IPs ficticios. El dueño adapta el resultado y lo revisa. Ahorra tiempo de redacción.",
+   "technique": "T1",
+   "chain_stage": "documentación",
+   "scale": "hogar",
+   "depends_on_ai": true,
+   "actors": [
+    "dueño",
+    "asistente de IA"
+   ],
+   "who_benefits": [
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Humana",
+    "Privacidad"
+   ],
+   "what_would_make_it_fail": "Pegar configuraciones reales con secretos, o aceptar comandos sin entenderlos.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Sustituir los identificadores reales por ficticios evita filtrar datos al servicio externo.",
+     "premises": [
+      "El prompt sale del equipo hacia un tercero"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "O24",
+   "name": "Modelo local que resume el registro mensual",
+   "description": "Un modelo de lenguaje pequeño, ejecutado en el PC y sin salida a internet, lee los registros de copia del mes y produce un resumen de anomalías (tamaños que caen, errores repetidos) antes de la rutina manual. Es opcional y no sustituye la restauración.",
+   "technique": "T5",
+   "chain_stage": "avisos y seguimiento",
+   "scale": "hogar",
+   "depends_on_ai": true,
+   "actors": [
+    "dueño"
+   ],
+   "who_benefits": [
+    "dueño"
+   ],
+   "who_could_be_left_out": [
+    "nadie"
+   ],
+   "faces_affected": [
+    "Técnica",
+    "Privacidad"
+   ],
+   "what_would_make_it_fail": "Falsos negativos que generen exceso de confianza; el consumo de recursos del PC.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un modelo local no envía los registros fuera de casa.",
+     "premises": [
+      "La inferencia ocurre en el propio PC"
+     ]
+    }
+   ]
+  }
+ ]
+}

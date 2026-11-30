@@ -1,0 +1,486 @@
+{
+ "assessments": [
+  {
+   "id": "C01",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Base esencial para el plan de una página: reduce volumen, costes y separa correctamente datos sensibles de terceros."
+  },
+  {
+   "id": "C02",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Protege muy bien las voces de terceros mediante aislamiento criptográfico y territorial, aunque añade algo de gestión operativa."
+  },
+  {
+   "id": "C03",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Minimizar datos sensibles reduce riesgo y tamaño de copia, siempre que se acuerde previamente con los proyectos."
+  },
+  {
+   "id": "C04",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 2,
+    "feasibility": 4,
+    "evidence": 3,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Distribuye custodia de originales, pero no protege versiones editadas ni bases de datos ni automatiza la recuperación."
+  },
+  {
+   "id": "C05",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Excelente ejercicio de diseño sin coste para descubrir dependencias ocultas y referencias a secretos antes de un desastre."
+  },
+  {
+   "id": "C06",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Imprescindible para evitar copias corruptas de bases de datos vivas; requiere comprobar códigos de salida para evitar volcados vacíos."
+  },
+  {
+   "id": "C07",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 3,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 4
+   },
+   "note": "Útil como defensa local rápida y fuente coherente, aunque migrar sistema de archivos entraña esfuerzo y no reemplaza copia externa."
+  },
+  {
+   "id": "C08",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Primera línea práctica para restauración rápida con hardware ya disponible; conviene desconectarlo o complementarlo con copia externa."
+  },
+  {
+   "id": "C09",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Corrige el falso respaldo actual de Syncthing usando historial inmutable; sigue siendo copia local bajo el mismo techo."
+  },
+  {
+   "id": "C10",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Muy adaptado al contexto eléctrico: repositorios transaccionales garantizan que un corte a mitad de copia no destruya la previa."
+  },
+  {
+   "id": "C11",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 3,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Solución externa sólida y privada dentro del país, aunque depende de conseguir un nodo anfitrión estable con red y luz."
+  },
+  {
+   "id": "C12",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Copia externa offline robusta, barata y sin dependencia de internet; encaja perfectamente con la rutina de comprobación mensual."
+  },
+  {
+   "id": "C13",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 4,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Aporta copia externa automatizada para datos no sensibles, pero exige disciplina estricta en filtros para no filtrar voces."
+  },
+  {
+   "id": "C14",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 5,
+    "evidence": 3,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Capa intermedia útil sin coste adicional mientras se sale de casa, aunque más frágil ante robo o extravío cotidiano."
+  },
+  {
+   "id": "C15",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 4
+   },
+   "note": "Patrón sólido contra ransomware al impedir que el servidor borre sus copias, aunque requiere configurar permisos en pull o append-only."
+  },
+  {
+   "id": "C16",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Reduce drásticamente la exposición de datos sensibles si el PC Windows conectado a internet sufre compromiso."
+  },
+  {
+   "id": "C17",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Práctica crítica y sencilla para evitar quedarse fuera de copias cifradas tras un fallo total de equipos."
+  },
+  {
+   "id": "C18",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 2,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 3
+   },
+   "note": "Aumenta resiliencia ante ausencia del dueño, pero añade complejidad innecesaria para un único administrador doméstico si basta un sobre."
+  },
+  {
+   "id": "C19",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Orquesta de forma limpia y reproducible todo el flujo diario en Linux; necesita combinarse con alertas para no fallar silenciosamente."
+  },
+  {
+   "id": "C20",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 4,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Muy útil ante cortes impredecibles y conexión USB, pero requiere validar integridad de bases de datos antes de respaldar."
+  },
+  {
+   "id": "C21",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 4,
+    "inclusion": 5
+   },
+   "note": "Sencillo y viable para sostener rotaciones físicas, dando visibilidad clara sobre la ventana máxima de pérdida de datos."
+  },
+  {
+   "id": "C22",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Ataca la raíz de la corrupción previa a la copia; su viabilidad depende de si el SAI actual tiene interfaz USB."
+  },
+  {
+   "id": "C23",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Resuelve con ingenio el aislamiento de red del servidor detectando fallos silenciosos desde el PC Windows sin exponer el servidor."
+  },
+  {
+   "id": "C24",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Responde directamente al objetivo de rutina mensual comprobando tanto archivos como restauración real de bases de datos."
+  },
+  {
+   "id": "C25",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 4,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Prueba definitiva de que el plan impreso y las copias realmente permiten levantar ambos proyectos desde cero."
+  },
+  {
+   "id": "C26",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 4,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Previene la degradación silenciosa de soportes en frío y claves en papel con un esfuerzo mínimo dentro del chequeo mensual."
+  },
+  {
+   "id": "C27",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 5,
+    "feasibility": 5,
+    "evidence": 5,
+    "safety": 5,
+    "inclusion": 5
+   },
+   "note": "Materializa exactamente el plan de una página sin exponer secretos y sirve de guía rápida en situaciones de estrés."
+  },
+  {
+   "id": "C28",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 3,
+    "feasibility": 5,
+    "evidence": 4,
+    "safety": 5,
+    "inclusion": 4
+   },
+   "note": "Buena práctica organizativa si hay custodia externa en casa ajena, evitando malentendidos sin revelar detalles sensibles del servidor."
+  },
+  {
+   "id": "C29",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 2,
+    "feasibility": 5,
+    "evidence": 3,
+    "safety": 3,
+    "inclusion": 4
+   },
+   "note": "Acelera la redacción inicial si se evita pegar secretos, pero exige comprensión total del dueño para mantenerlo después."
+  },
+  {
+   "id": "C30",
+   "fatal": false,
+   "fatal_reason": "",
+   "support": [],
+   "rescue": "",
+   "scores": {
+    "impact": 2,
+    "feasibility": 2,
+    "evidence": 2,
+    "safety": 3,
+    "inclusion": 3
+   },
+   "note": "Complejidad innecesaria para revisar unos pocos registros mensuales que un script determinista resume con mucha mayor fiabilidad."
+  }
+ ],
+ "new_options": [
+  {
+   "name": "Verificación automática de salud previa al volcado",
+   "description": "Antes de ejecutar volcados o copias tras un corte eléctrico, un script comprueba que los contenedores y motores de bases de datos respondan sin errores de integridad. Si detecta un fallo de arranque o corrupción, aborta la generación nueva para no contaminar las copias buenas y registra el fallo en el archivo testigo.",
+   "builds_on": [
+    "C06",
+    "C19",
+    "C20"
+   ],
+   "depends_on_ai": false
+  },
+  {
+   "name": "Paquete portátil de recuperación en entorno aislado",
+   "description": "Incluir junto al repositorio cifrado las definiciones de servicios sin secretos (como Docker Compose) y un script único de comprobación en entorno efímero. Esto permite ejecutar el ensayo mensual o la reconstrucción anual en WSL o máquina virtual con un solo comando reproducible desde la hoja impresa.",
+   "builds_on": [
+    "C05",
+    "C24",
+    "C27"
+   ],
+   "depends_on_ai": false
+  },
+  {
+   "name": "Auditoría periódica de carpetas nuevas y exclusiones",
+   "description": "Añadir a la rutina de comprobación un paso rápido que liste las carpetas de proyectos reales frente al inventario y las reglas de exclusión vigentes. Así se evita que un servicio recién añadido quede fuera de respaldo o que nuevas grabaciones de terceros entren por error en copias externas no autorizadas.",
+   "builds_on": [
+    "C01",
+    "C02",
+    "C13"
+   ],
+   "depends_on_ai": false
+  }
+ ]
+}

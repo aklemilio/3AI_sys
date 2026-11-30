@@ -1,0 +1,1 @@
+No existe copia de seguridad externa. Se consideró una copia en la nube (Backblaze B2) y quedó solo como referencia. El servidor se sincroniza con un PC Windows mediante Syncthing.

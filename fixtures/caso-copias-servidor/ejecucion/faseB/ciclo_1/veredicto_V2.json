@@ -1,0 +1,173 @@
+{
+ "finding_status": [
+  {
+   "id": "A1",
+   "status": "resolved",
+   "why": "Exige lista blanca autorizada antes de la primera subida, revalidación de lo nuevo o modificado (§1, §3.1) y aviso honesto sobre cambios internos con voces (§7)."
+  },
+  {
+   "id": "A2",
+   "status": "resolved",
+   "why": "Declara como premisa la ubicación en el [país], restringe el envío al PC a la LAN doméstica (§3.1) y retira [VPN] del anexo (afirmaciones 2 y 3)."
+  },
+  {
+   "id": "A3",
+   "status": "partial",
+   "why": "Separa testigos por destino, añade reintentos y advierte que el PC apagado no avisa (§3.5, §7), pero traslada al PC la alerta del testigo «USB» sin definir cómo le llega desde el servidor."
+  },
+  {
+   "id": "A4",
+   "status": "resolved",
+   "why": "Establece subida transaccional nativa conservando la última generación remota válida (§3.4) y restauración mensual directa desde la dirección remota sin acceso local (§6.2)."
+  },
+  {
+   "id": "A5",
+   "status": "resolved",
+   "why": "Exige receptor nativo de solo añadir, credenciales de poda separadas, prueba previa con cuenta del servidor en repositorio de prueba (§3.2) y exclusión de Syncthing (§3.3)."
+  },
+  {
+   "id": "A6",
+   "status": "partial",
+   "why": "Retira los 30–45 min, separa la rotación del disco y ajusta presupuesto y calendario tras la primera ronda (§6), pero §6.2 sigue ordenando restaurar «cada volcado» cada mes."
+  },
+  {
+   "id": "A7",
+   "status": "resolved",
+   "why": "Ordena probar la frase nueva desde un equipo de recuperación y actualizar ambos sobres antes de retirar la anterior, conservando las vigentes para discos activos (§5)."
+  },
+  {
+   "id": "A8",
+   "status": "resolved",
+   "why": "Pide volcado transaccional nativo, definición previa de modo y objetos por motor con ensayo de restauración antes de publicar y podar (§2), más aviso en §7."
+  },
+  {
+   "id": "A9",
+   "status": "resolved",
+   "why": "El verificador confirma 586 palabras en el cuerpo (límite 600) y 253 en el anexo (límite 300), aunque el total subió de 828 a 839 por las adiciones del anexo."
+  }
+ ],
+ "new_problems": [
+  {
+   "id": "N1",
+   "name": "Cabecera contradice ejecución en el servidor",
+   "severity": "high",
+   "section": "Cabecera, §2 y §3.1",
+   "problem": "La cabecera afirma «nada se ejecuta en el servidor», contradiciendo directamente el Programa A (§2: temporizador systemd, volcados y copia al USB) y el Programa B (§3.1: cifrado y envío al PC), que se ejecutan en el servidor.",
+   "fix": "Sustituir «nada se ejecuta en el servidor» por «las restauraciones de prueba no se ejecutan en el servidor».",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La afirmación literal de la cabecera niega la operativa definida en §2 y §3.1.",
+     "premises": [
+      "La cabecera dice «Regla 3-2-1 y comprobación mensual; nada se ejecuta en el servidor».",
+      "§2 ejecuta en el servidor un temporizador systemd, volcados de contenedores y copia al USB.",
+      "§3.1 ejecuta en el servidor el cifrado y envío al PC por la LAN."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N2",
+   "name": "Testigo USB sin vía hasta el PC",
+   "severity": "high",
+   "section": "§2.2, §3.1 y §3.5",
+   "problem": "El testigo «USB» se genera en el servidor (§2.2), pero §3.1 solo envía al PC «completo» y «nube». No se define cómo conoce el PC la antigüedad del USB para alertar a las 48 h (§3.5) ni cómo distingue un USB atrasado de una falta de LAN.",
+   "fix": "Incluir un testigo o marca temporal del «USB» en el envío LAN al PC (diferenciando falta de LAN y atraso de USB), o dejar la alerta local del USB en el servidor.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El PC no puede vigilar el umbral de 48 h del USB sin recibir su testigo desde el servidor.",
+     "premises": [
+      "§2.2 crea el testigo «USB» al terminar la copia en el servidor.",
+      "§3.1 solo transfiere al PC «completo» y «nube».",
+      "§3.5 encarga al PC avisar si el USB supera 48 h."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N3",
+   "name": "Subida a nube sin disparador ni reintentos",
+   "severity": "medium",
+   "section": "§3.4 y §3.5",
+   "problem": "Mientras §2 define un temporizador systemd en el servidor, §3.4 y §3.5 no indican qué evento o tarea programada en el PC inicia la subida de «nube» al proveedor ni cuándo se ejecutan los reintentos si falla o el PC se apaga.",
+   "fix": "Especificar en §3.4 que el PC dispara y reintenta la subida a la nube al recibir una generación nueva, al arrancar y a diario hasta confirmarla.",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Un envío de solo añadir desde el servidor no ejecuta por sí mismo la carga posterior del PC a la nube.",
+     "premises": [
+      "§3.2 limita la acción del servidor al receptor de solo añadir en el PC.",
+      "§3.4 atribuye la subida al PC pero no indica temporizador ni disparador.",
+      "§3.5 exige reintentos hasta confirmar y §7 advierte que con el PC apagado la nube no avanza."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N4",
+   "name": "Rutina exige cada volcado pese a calendario",
+   "severity": "medium",
+   "section": "§6.2 y §6",
+   "problem": "§6.2 ordena restaurar «según el calendario un archivo al azar [...] y cada volcado», lo que obliga a probar todos los volcados cada mes y contradice el calendario rotatorio con intervalo máximo por base y destino fijado al final de §6.",
+   "fix": "Cambiar en §6.2 «y cada volcado» por «y los volcados previstos ese mes en el calendario, indicando el destino probado».",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "Restaurar cada volcado mensualmente anula el muestreo rotatorio acordado en A6.",
+     "premises": [
+      "§6.2 escribe «y cada volcado en un contenedor aislado» sin limitarlo por base ni destino.",
+      "El párrafo final de §6 establece un «calendario con intervalo máximo por base y destino»."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N5",
+   "name": "Referencia ambigua a Syncthing en §3.3",
+   "severity": "medium",
+   "section": "§3.3",
+   "problem": "La frase condensada «Repositorios fuera de Syncthing («solo recibir», con versionado)» permite interpretar que el paréntesis describe la configuración de los repositorios en lugar de otros datos sincronizados, contradiciendo su exclusión.",
+   "fix": "Redactar §3.3 como «Repositorios fuera de toda carpeta de Syncthing» (y si Syncthing sincroniza otros datos, indicarlo aparte).",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "El paréntesis contiguo a «Syncthing» carece de antecedente claro tras el recorte del cuerpo.",
+     "premises": [
+      "§3.3 no explica qué carpetas usarían «solo recibir» con versionado.",
+      "La afirmación 9 del anexo solo indica que Syncthing replica borrados si no tiene versionado."
+     ]
+    }
+   ]
+  },
+  {
+   "id": "N6",
+   "name": "Ambigüedad sobre lo nuevo antes de revalidar",
+   "severity": "low",
+   "section": "§1",
+   "problem": "§1 indica que «lo nuevo o modificado espera revalidación» justo después de tratar la lista blanca, sin aclarar si entretanto se incluye en «resto crítico» (USB, PC y disco rotado) o queda temporalmente sin copia.",
+   "fix": "Precisar en §1: «lo nuevo o modificado se copia como resto crítico mientras espera revalidación».",
+   "support": [
+    {
+     "type": "reasoning",
+     "claim": "La redacción actual admite interpretar que un servicio nuevo queda sin copia hasta revalidarse.",
+     "premises": [
+      "§1 separa los datos en lista blanca y resto crítico.",
+      "La última frase de §1 no indica en qué clase entra lo nuevo o modificado antes de autorizarse."
+     ]
+    }
+   ]
+  }
+ ],
+ "open_items": {
+  "assessment": "Las cinco preguntas abiertas son útiles y pertinentes: cubren la premisa física en el [país] (A2), la lista blanca inicial (A1), los umbrales de 72 h y 7 días introducidos sin instrucción (A3), el proveedor con versionado y subida transaccional (A4) y el receptor nativo de solo añadir (A5).",
+  "missing": [
+   "Elegir entre restic y Borg (§2 sigue dejando ambas opciones abiertas, y esa elección condiciona qué receptor de solo añadir y qué subida transaccional a la nube son compatibles).",
+   "Definir el modo coherente y los objetos necesarios por cada motor de base de datos antes de activar §2.",
+   "Fijar la política concreta de «retención escalonada» inicial en USB (§2) y un tope de gasto/espacio inicial antes de completar la primera ronda mensual (§6).",
+   "Confirmar el domicilio de confianza en el [país] (§4), el custodio del segundo sobre (§5) y el equipo aislado de recuperación para ensayos (§5, §6.2)."
+  ]
+ },
+ "verdict": "not ready",
+ "verdict_reason": "Aún no está listo para adoptarse: la cabecera contradice el resto del plan al afirmar que nada se ejecuta en el servidor, el PC no recibe el testigo «USB» para alertar a las 48 h, falta disparador de subida a la nube y siguen abiertas decisiones clave de herramientas y lista blanca."
+}

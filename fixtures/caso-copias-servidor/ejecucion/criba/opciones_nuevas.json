@@ -1,0 +1,105 @@
+[
+ {
+  "name": "Puerta de salud previa a la copia",
+  "description": "Antes de cada copia, un script comprueba que los contenedores de BD están sanos, que el volcado terminó sin errores y que su tamaño no cae más de un umbral respecto al anterior. Si algo falla, se aborta la copia y se escribe el error en el fichero testigo. Así se evita sobrescribir copias buenas con datos dañados tras un corte.",
+  "builds_on": [
+   "C06",
+   "C19",
+   "C20",
+   "C22",
+   "C23"
+  ],
+  "depends_on_ai": false,
+  "propuesta_por": "S1"
+ },
+ {
+  "name": "Esquema 3-2-1 con destinos por clase",
+  "description": "Se combinan tres capas: copia local en USB, rotación física mensual y réplica remota dentro del [país]. El destino de cada clase de datos se asigna según la tabla de clasificación. Las voces solo van a destinos nacionales con su propia clave. El plan de una página muestra una matriz de clase por destino.",
+  "builds_on": [
+   "C01",
+   "C02",
+   "C08",
+   "C11",
+   "C12"
+  ],
+  "depends_on_ai": false,
+  "propuesta_por": "S1"
+ },
+ {
+  "name": "Repositorio de solo añadir en PC",
+  "description": "El PC Windows ejecuta rest-server en modo append-only accesible por [VPN]. El servidor puede añadir copias, pero no borrarlas. La limpieza por retención se hace solo desde el PC durante la rutina mensual. Ofrece la protección del modelo pull sin su complejidad.",
+  "builds_on": [
+   "C09",
+   "C15",
+   "C16"
+  ],
+  "depends_on_ai": false,
+  "propuesta_por": "S1"
+ },
+ {
+  "name": "Lista de inclusión verificada antes de subir",
+  "description": "Preparar la copia en nube a partir de una lista positiva de exportaciones autorizadas por proyecto. Si aparece un archivo ajeno a la lista o falta una exportación esperada, detener el envío y registrar el motivo.",
+  "builds_on": [
+   "C01",
+   "C06",
+   "C13"
+  ],
+  "depends_on_ai": false,
+  "propuesta_por": "S2"
+ },
+ {
+  "name": "Restauración válida antes de purgar",
+  "description": "Conservar la última generación con restauración comprobada hasta que otra la sustituya. Si falla el ensayo mensual, suspender la purga del repositorio afectado y registrar qué falló.",
+  "builds_on": [
+   "C10",
+   "C19",
+   "C24"
+  ],
+  "depends_on_ai": false,
+  "propuesta_por": "S2"
+ },
+ {
+  "name": "Disco de relevo para rotación sin solapamiento",
+  "description": "Si se dispone de un tercer disco, entregar una copia recién verificada antes de retirar el disco que ya está fuera de casa. Registrar ambas entregas y mantener el disco de relevo disponible para sustituir un medio degradado.",
+  "builds_on": [
+   "C12",
+   "C24",
+   "C28"
+  ],
+  "depends_on_ai": false,
+  "propuesta_por": "S2"
+ },
+ {
+  "name": "Verificación automática de salud previa al volcado",
+  "description": "Antes de ejecutar volcados o copias tras un corte eléctrico, un script comprueba que los contenedores y motores de bases de datos respondan sin errores de integridad. Si detecta un fallo de arranque o corrupción, aborta la generación nueva para no contaminar las copias buenas y registra el fallo en el archivo testigo.",
+  "builds_on": [
+   "C06",
+   "C19",
+   "C20"
+  ],
+  "depends_on_ai": false,
+  "propuesta_por": "S3"
+ },
+ {
+  "name": "Paquete portátil de recuperación en entorno aislado",
+  "description": "Incluir junto al repositorio cifrado las definiciones de servicios sin secretos (como Docker Compose) y un script único de comprobación en entorno efímero. Esto permite ejecutar el ensayo mensual o la reconstrucción anual en WSL o máquina virtual con un solo comando reproducible desde la hoja impresa.",
+  "builds_on": [
+   "C05",
+   "C24",
+   "C27"
+  ],
+  "depends_on_ai": false,
+  "propuesta_por": "S3"
+ },
+ {
+  "name": "Auditoría periódica de carpetas nuevas y exclusiones",
+  "description": "Añadir a la rutina de comprobación un paso rápido que liste las carpetas de proyectos reales frente al inventario y las reglas de exclusión vigentes. Así se evita que un servicio recién añadido quede fuera de respaldo o que nuevas grabaciones de terceros entren por error en copias externas no autorizadas.",
+  "builds_on": [
+   "C01",
+   "C02",
+   "C13"
+  ],
+  "depends_on_ai": false,
+  "propuesta_por": "S3"
+ }
+]

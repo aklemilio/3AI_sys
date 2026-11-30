@@ -1,0 +1,494 @@
+[
+ {
+  "id": "C06",
+  "name": "Volcados lógicos coherentes de bases de datos",
+  "tot": 25,
+  "med": {
+   "impact": 5,
+   "feasibility": 5,
+   "evidence": 5,
+   "safety": 5,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "copia local",
+  "new": false,
+  "ai": false
+ },
+ {
+  "id": "C12",
+  "name": "Rotación física de discos cifrados en otro domicilio",
+  "tot": 25,
+  "med": {
+   "impact": 5,
+   "feasibility": 5,
+   "evidence": 5,
+   "safety": 5,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "copia fuera de casa",
+  "new": false,
+  "ai": false
+ },
+ {
+  "id": "C24",
+  "name": "Ensayo mensual de restauración en entorno aislado",
+  "tot": 25,
+  "med": {
+   "impact": 5,
+   "feasibility": 5,
+   "evidence": 5,
+   "safety": 5,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "verificación y restauración",
+  "new": false,
+  "ai": false
+ },
+ {
+  "id": "C27",
+  "name": "Guía impresa de una página sin datos sensibles",
+  "tot": 24,
+  "med": {
+   "impact": 5,
+   "feasibility": 5,
+   "evidence": 4,
+   "safety": 5,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "documentación",
+  "new": false,
+  "ai": false
+ },
+ {
+  "id": "C16",
+  "name": "Cifrado en el servidor antes de sincronizar",
+  "tot": 24,
+  "med": {
+   "impact": 4,
+   "feasibility": 5,
+   "evidence": 5,
+   "safety": 5,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "cifrado y claves",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C01",
+  "name": "Clasificar datos y excluir lo re-descargable",
+  "tot": 23,
+  "med": {
+   "impact": 5,
+   "feasibility": 5,
+   "evidence": 4,
+   "safety": 4,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "identificar datos",
+  "new": false,
+  "ai": false
+ },
+ {
+  "id": "C08",
+  "name": "Copia local cifrada en disco USB externo",
+  "tot": 23,
+  "med": {
+   "impact": 4,
+   "feasibility": 5,
+   "evidence": 5,
+   "safety": 4,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "copia local",
+  "new": false,
+  "ai": false
+ },
+ {
+  "id": "C19",
+  "name": "Automatización secuencial mediante temporizador del sistema",
+  "tot": 23,
+  "med": {
+   "impact": 4,
+   "feasibility": 5,
+   "evidence": 5,
+   "safety": 4,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "automatización",
+  "new": false,
+  "ai": false
+ },
+ {
+  "id": "C25",
+  "name": "Simulacro anual de reconstrucción total desde cero",
+  "tot": 23,
+  "med": {
+   "impact": 4,
+   "feasibility": 4,
+   "evidence": 5,
+   "safety": 5,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "verificación y restauración",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C26",
+  "name": "Comprobar descifrado en limpio y degradación física",
+  "tot": 23,
+  "med": {
+   "impact": 4,
+   "feasibility": 4,
+   "evidence": 5,
+   "safety": 5,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "verificación y restauración",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C05",
+  "name": "Ejercicio teórico de reconstrucción ante pérdida total",
+  "tot": 22,
+  "med": {
+   "impact": 4,
+   "feasibility": 5,
+   "evidence": 3,
+   "safety": 5,
+   "inclusion": 5
+  },
+  "dis": [
+   "evidence"
+  ],
+  "stage": "identificar datos",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C09",
+  "name": "Convertir PC Windows en copia versionada inmutable",
+  "tot": 22,
+  "med": {
+   "impact": 4,
+   "feasibility": 5,
+   "evidence": 4,
+   "safety": 4,
+   "inclusion": 5
+  },
+  "dis": [
+   "evidence"
+  ],
+  "stage": "copia local",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C17",
+  "name": "Guardar claves aparte en sobres o custodia externa",
+  "tot": 22,
+  "med": {
+   "impact": 4,
+   "feasibility": 5,
+   "evidence": 4,
+   "safety": 4,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "cifrado y claves",
+  "new": false,
+  "ai": false
+ },
+ {
+  "id": "C23",
+  "name": "Alerta en Windows por antigüedad de archivo testigo",
+  "tot": 22,
+  "med": {
+   "impact": 4,
+   "feasibility": 4,
+   "evidence": 4,
+   "safety": 5,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "avisos y seguimiento",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C11",
+  "name": "Réplica cifrada por [VPN] en otro hogar [nacional]",
+  "tot": 21,
+  "med": {
+   "impact": 5,
+   "feasibility": 3,
+   "evidence": 4,
+   "safety": 4,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "copia fuera de casa",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C02",
+  "name": "Separar repositorios y claves para voces nacionales",
+  "tot": 21,
+  "med": {
+   "impact": 4,
+   "feasibility": 3,
+   "evidence": 4,
+   "safety": 5,
+   "inclusion": 5
+  },
+  "dis": [
+   "evidence"
+  ],
+  "stage": "cifrado y claves",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C15",
+  "name": "Extracción tipo pull iniciada desde el destino",
+  "tot": 21,
+  "med": {
+   "impact": 4,
+   "feasibility": 3,
+   "evidence": 5,
+   "safety": 5,
+   "inclusion": 4
+  },
+  "dis": [],
+  "stage": "copia fuera de casa",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C21",
+  "name": "Calendario manual de rotación y registro de fechas",
+  "tot": 21,
+  "med": {
+   "impact": 3,
+   "feasibility": 5,
+   "evidence": 4,
+   "safety": 4,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "automatización",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C28",
+  "name": "Acuerdo escrito de entrega y rotación con custodio",
+  "tot": 21,
+  "med": {
+   "impact": 3,
+   "feasibility": 5,
+   "evidence": 4,
+   "safety": 5,
+   "inclusion": 4
+  },
+  "dis": [],
+  "stage": "documentación",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C10",
+  "name": "Conservar generación previa íntegra ante cortes eléctricos",
+  "tot": 20,
+  "med": {
+   "impact": 4,
+   "feasibility": 4,
+   "evidence": 4,
+   "safety": 4,
+   "inclusion": 4
+  },
+  "dis": [
+   "impact",
+   "feasibility"
+  ],
+  "stage": "copia local",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C03",
+  "name": "Reducir retención y borrar voces innecesarias",
+  "tot": 20,
+  "med": {
+   "impact": 3,
+   "feasibility": 4,
+   "evidence": 4,
+   "safety": 4,
+   "inclusion": 5
+  },
+  "dis": [],
+  "stage": "identificar datos",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C22",
+  "name": "Apagado limpio con SAI o pausa ante cortes",
+  "tot": 19,
+  "med": {
+   "impact": 4,
+   "feasibility": 3,
+   "evidence": 4,
+   "safety": 4,
+   "inclusion": 4
+  },
+  "dis": [
+   "impact",
+   "feasibility"
+  ],
+  "stage": "avisos y seguimiento",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C13",
+  "name": "Nube cifrada desde Windows excluyendo las voces",
+  "tot": 18,
+  "med": {
+   "impact": 4,
+   "feasibility": 3,
+   "evidence": 4,
+   "safety": 3,
+   "inclusion": 4
+  },
+  "dis": [],
+  "stage": "copia fuera de casa",
+  "new": false,
+  "ai": false
+ },
+ {
+  "id": "C20",
+  "name": "Disparo automático tras arranque eléctrico o conexión USB",
+  "tot": 18,
+  "med": {
+   "impact": 4,
+   "feasibility": 3,
+   "evidence": 4,
+   "safety": 3,
+   "inclusion": 4
+  },
+  "dis": [],
+  "stage": "automatización",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C07",
+  "name": "Instantáneas locales de solo lectura en disco",
+  "tot": 18,
+  "med": {
+   "impact": 3,
+   "feasibility": 3,
+   "evidence": 4,
+   "safety": 4,
+   "inclusion": 4
+  },
+  "dis": [],
+  "stage": "copia local",
+  "new": false,
+  "ai": false
+ },
+ {
+  "id": "C14",
+  "name": "Portátil o tarjeta móvil como copia diaria",
+  "tot": 17,
+  "med": {
+   "impact": 3,
+   "feasibility": 4,
+   "evidence": 3,
+   "safety": 3,
+   "inclusion": 4
+  },
+  "dis": [],
+  "stage": "copia fuera de casa",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C29",
+  "name": "Redacción asistida por IA con datos ficticios",
+  "tot": 17,
+  "med": {
+   "impact": 2,
+   "feasibility": 5,
+   "evidence": 3,
+   "safety": 3,
+   "inclusion": 4
+  },
+  "dis": [],
+  "stage": "documentación",
+  "new": true,
+  "ai": true
+ },
+ {
+  "id": "C18",
+  "name": "Fragmentación de clave maestra entre varios custodios",
+  "tot": 16,
+  "med": {
+   "impact": 3,
+   "feasibility": 2,
+   "evidence": 4,
+   "safety": 4,
+   "inclusion": 3
+  },
+  "dis": [],
+  "stage": "cifrado y claves",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C04",
+  "name": "Devolver originales para custodia por los colaboradores",
+  "tot": 15,
+  "med": {
+   "impact": 2,
+   "feasibility": 3,
+   "evidence": 3,
+   "safety": 3,
+   "inclusion": 4
+  },
+  "dis": [],
+  "stage": "identificar datos",
+  "new": true,
+  "ai": false
+ },
+ {
+  "id": "C30",
+  "name": "Modelo de IA local para revisar registros mensuales",
+  "tot": 13,
+  "med": {
+   "impact": 2,
+   "feasibility": 3,
+   "evidence": 2,
+   "safety": 3,
+   "inclusion": 3
+  },
+  "dis": [],
+  "stage": "avisos y seguimiento",
+  "new": true,
+  "ai": true
+ }
+]

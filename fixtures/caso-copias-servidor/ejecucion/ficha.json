@@ -1,0 +1,106 @@
+{
+ "materiales": [
+  {
+   "nombre": "Encargo: plan de copias de seguridad",
+   "etiqueta": "objeto"
+  },
+  {
+   "nombre": "Descripción del servidor",
+   "etiqueta": "contexto"
+  },
+  {
+   "nombre": "Situación Actual",
+   "etiqueta": "evidencia"
+  },
+  {
+   "nombre": "Servidor sin internet",
+   "etiqueta": "restriccion"
+  },
+  {
+   "nombre": "Datos de voz de terceros",
+   "etiqueta": "restriccion"
+  }
+ ],
+ "decision": "ambas",
+ "fijo_y_cuestionable": "Fijo: el servidor, el PC con Windows, [VPN] y Syncthing. Se puede cuestionar todo lo demás, incluida la premisa de que el problema es solo de copias (por ejemplo, si la energía forma parte del problema).",
+ "prohibiciones": "Claves, direcciones IP, nombres de equipos y rutas reales. Nada se ejecuta en el servidor: el resultado es un plan.",
+ "destinatarios": "Para el dueño, único administrador. Afecta a los datos de dos proyectos que viven en el servidor, incluidas grabaciones de voz de terceros. Nadie más lo opera.",
+ "exposicion": "Uso interno; no se publica nada sin aprobación.",
+ "criterios_prueba": "Restaurar un archivo de prueba y una base de datos desde cada copia, en un equipo distinto. Además, fuentes con fragmento verificado y razonamientos con premisas.",
+ "criticos": "Crítico: cualquier copia accesible desde internet sin cifrar. Inversión ninguna, servicio gratuito o casi cero",
+ "cobertura_obligatoria": "Qué datos son críticos y cuáles se pueden volver a descargar; copia local; copia fuera de casa; cifrado y custodia de claves; restauración probada; rutina mensual.",
+ "caras": [
+  "Técnica: herramientas y coherencia de las bases de datos en Docker",
+  "Coste: gasto bajo",
+  "Física: cortes de luz sin aviso del SAI, fallo de disco, robo o incendio",
+  "Privacidad: las voces de terceros no salen del [país] sin necesidad; esta cara obliga para esos datos"
+ ],
+ "sin_intervencion": "Lo explora la fase A con la técnica T7.",
+ "objetivo": "Diseñar un plan de copias de seguridad para un servidor doméstico Linux que hoy no tiene copia externa: un plan de una página con pasos y una rutina mensual de comprobación.",
+ "fuentes_aceptadas": [
+  "source",
+  "reasoning",
+  "owner",
+  "position"
+ ],
+ "principios": [
+  "Proportionality: protect what can really be protected; give an honest warning about the rest."
+ ],
+ "criterios_criba": {
+  "impact": "effect on the objective",
+  "feasibility": "doable now with the means described",
+  "evidence": "strength of precedent or reasoning",
+  "safety": "low risk to the people involved",
+  "inclusion": "reaches the priority groups"
+ },
+ "criterios_prioritarios": [
+  "impact",
+  "inclusion"
+ ],
+ "etapas": [
+  "identificar datos",
+  "copia local",
+  "copia fuera de casa",
+  "cifrado y claves",
+  "automatización",
+  "verificación y restauración",
+  "avisos y seguimiento",
+  "documentación"
+ ],
+ "cuotas_fase_a": {
+  "opciones_min": 15,
+  "opciones_max": 25,
+  "min_sin_ia": 0.3333333333333333,
+  "una_por_etapa": true
+ },
+ "limites": {
+  "cuerpo": 600,
+  "anexo": 300
+ },
+ "partes": {
+  "cuerpo": [
+   null,
+   "# Annex"
+  ],
+  "anexo": [
+   "# Annex",
+   null
+  ]
+ },
+ "cartera_n": 6,
+ "foco_ataque": [],
+ "ciclos_max": 3,
+ "valores_por_defecto": [
+  "materiales",
+  "decision",
+  "exposicion",
+  "sin_intervencion",
+  "fuentes_aceptadas",
+  "principios",
+  "criterios_criba",
+  "criterios_prioritarios",
+  "cuotas_fase_a",
+  "foco_ataque",
+  "ciclos_max"
+ ]
+}

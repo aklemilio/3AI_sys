@@ -1,0 +1,100 @@
+{
+  "groups": [
+    {
+      "id": "C01",
+      "name": "Inventario y Clasificación de Datos por Recuperabilidad",
+      "members": ["E0:O1"],
+      "matches_baseline": false
+    },
+    {
+      "id": "C02",
+      "name": "Volcados Coherentes de Bases de Datos",
+      "members": ["E0:O2", "E0:O10"],
+      "matches_baseline": true
+    },
+    {
+      "id": "C03",
+      "name": "Copia Local Deduplicada y Cifrada",
+      "members": ["E0:O2"],
+      "matches_baseline": true
+    },
+    {
+      "id": "C04",
+      "name": "Copias Externas, Nube y Custodia Física",
+      "members": ["E0:O3"],
+      "matches_baseline": true
+    },
+    {
+      "id": "C05",
+      "name": "Custodia y Protección de Claves de Cifrado",
+      "members": ["E0:O4"],
+      "matches_baseline": true
+    },
+    {
+      "id": "C06",
+      "name": "Cifrado Selectivo y Aislamiento de Datos",
+      "members": ["E0:O5"],
+      "matches_baseline": false
+    },
+    {
+      "id": "C07",
+      "name": "Plan de Continuidad ante Emergencias",
+      "members": ["E0:O6"],
+      "matches_baseline": false
+    },
+    {
+      "id": "C08",
+      "name": "Verificación de Descifrado y Accesibilidad",
+      "members": ["E0:O7"],
+      "matches_baseline": false
+    },
+    {
+      "id": "C09",
+      "name": "Automatización de Tareas de Respaldo",
+      "members": ["E0:O8", "E0:O9"],
+      "matches_baseline": true
+    },
+    {
+      "id": "C10",
+      "name": "Estabilidad Energética y Resistencia a Fallos",
+      "members": ["E0:O11"],
+      "matches_baseline": false
+    },
+    {
+      "id": "C11",
+      "name": "Detección de Fallos y Alertas de Copia",
+      "members": ["E0:O12"],
+      "matches_baseline": true
+    },
+    {
+      "id": "C12",
+      "name": "Análisis Inteligente de Registros de Respaldo",
+      "members": ["E0:O13"],
+      "matches_baseline": false
+    },
+    {
+      "id": "C13",
+      "name": "Evaluación de Impacto ante Pérdida Total",
+      "members": ["E0:O14"],
+      "matches_baseline": false
+    },
+    {
+      "id": "C14",
+      "name": "Verificación y Pruebas de Restauración Periódicas",
+      "members": ["E0:O15"],
+      "matches_baseline": true
+    },
+    {
+      "id": "C15",
+      "name": "Documentación de Recuperación y Procedimientos de Emergencia",
+      "members": ["E0:O16", "E0:O18"],
+      "matches_baseline": true
+    },
+    {
+      "id": "C16",
+      "name": "Documentación de Custodia y Rotación de Medios",
+      "members": ["E0:O17"],
+      "matches_baseline": false
+    }
+  ]
+}

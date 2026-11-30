@@ -1,0 +1,194 @@
+{
+ "changes": [
+  {
+   "section": "§1",
+   "change": "Clases redefinidas como «apto para nube (lista blanca autorizada)» y «resto crítico (voces, bases mixtas, sin clasificar)»; lista blanca autorizada antes de la primera subida; lo nuevo o modificado espera revalidación.",
+   "addresses": "A1"
+  },
+  {
+   "section": "§1",
+   "change": "Tabla convertida en lista para reducir palabras.",
+   "addresses": "A9"
+  },
+  {
+   "section": "§2",
+   "change": "El volcado pasa a «transaccional nativo». Se añade la puesta en marcha: modo coherente y objetos por motor, y restauración de un volcado por base antes de activar publicación y poda; se repite si cambia el método.",
+   "addresses": "A8"
+  },
+  {
+   "section": "§2",
+   "change": "El testigo único pasa a testigo «USB»; el aviso del PC se traslada a §3.5 por destino.",
+   "addresses": "A3"
+  },
+  {
+   "section": "§2",
+   "change": "Pasos 3 y 4 fusionados («parando al primer fallo»); «retención diaria, semanal y mensual» condensada en «retención escalonada».",
+   "addresses": "A9"
+  },
+  {
+   "section": "§3.1",
+   "change": "Ubicación de servidor, USB y PC declarada como premisa; envío solo por la LAN doméstica; aplazar y anotar si falta la LAN; «nube» limitado a la lista blanca.",
+   "addresses": "A2"
+  },
+  {
+   "section": "§3.1",
+   "change": "«Nube» contiene solo la lista blanca, en lugar de «sin voces».",
+   "addresses": "A1"
+  },
+  {
+   "section": "§3.2",
+   "change": "Receptor nativo de solo añadir, credenciales de poda separadas y prueba de alta con la cuenta del servidor en un repositorio de prueba.",
+   "addresses": "A5"
+  },
+  {
+   "section": "§3.3",
+   "change": "Repositorios fuera de las carpetas de Syncthing. La frase «sincronizar no es copiar» se retira del cuerpo y se mantiene en la afirmación 9 del anexo.",
+   "addresses": "A5"
+  },
+  {
+   "section": "§3.4",
+   "change": "Subida transaccional nativa que conserva la última generación remota válida.",
+   "addresses": "A4"
+  },
+  {
+   "section": "§3.5",
+   "change": "Reintentos hasta confirmar, testigos separados para PC y nube, y umbrales explícitos por destino al arrancar y a diario.",
+   "addresses": "A3"
+  },
+  {
+   "section": "§4",
+   "change": "Condensado y título acortado; se mantiene el orden de rotación (sale antes de que vuelva el otro).",
+   "addresses": "A9"
+  },
+  {
+   "section": "§5",
+   "change": "La frase nueva se prueba desde un equipo de recuperación y se actualizan ambos sobres antes de retirar la anterior; se conservan las frases vigentes.",
+   "addresses": "A7"
+  },
+  {
+   "section": "§6",
+   "change": "Se retira la promesa de 30–45 min. Muestreo rotatorio según calendario, rotación del disco como tarea aparte y registro de tiempo y espacio. La primera ronda completa fija presupuesto, umbral de poda e intervalo máximo por base y destino.",
+   "addresses": "A6"
+  },
+  {
+   "section": "§6.2",
+   "change": "La nube se restaura desde la dirección remota sin acceso al repositorio local.",
+   "addresses": "A4"
+  },
+  {
+   "section": "§6",
+   "change": "Se eliminan los pasos «revisar la clasificación» y «comprobar la frase si cambió», cubiertos ahora por §1 y §5.",
+   "addresses": "A9"
+  },
+  {
+   "section": "§7",
+   "change": "El aviso del PC apagado indica que nadie avisa.",
+   "addresses": "A3"
+  },
+  {
+   "section": "§7",
+   "change": "Nueva advertencia: puede pasar inadvertido un cambio interno que meta voces en una base de la lista blanca.",
+   "addresses": "A1"
+  },
+  {
+   "section": "§7",
+   "change": "En la misma advertencia se añade que puede pasar inadvertido un volcado posterior defectuoso.",
+   "addresses": "A8"
+  },
+  {
+   "section": "§7",
+   "change": "Advertencias condensadas; se mantienen las cuatro previas.",
+   "addresses": "A9"
+  },
+  {
+   "section": "Anexo, afirmación 2",
+   "change": "Premisas actualizadas: ubicación declarada pendiente de confirmar, envío solo por LAN y lista blanca.",
+   "addresses": "A2"
+  },
+  {
+   "section": "Anexo, afirmación 3",
+   "change": "Se retira la mención a [VPN] para no contradecir la restricción a la LAN.",
+   "addresses": "A2"
+  },
+  {
+   "section": "Anexo, afirmación 5",
+   "change": "Premisas actualizadas: modo transaccional nativo y ensayo previo a publicar y podar.",
+   "addresses": "A8"
+  },
+  {
+   "section": "Anexo, afirmación 6",
+   "change": "Premisas actualizadas: receptor probado en el alta, credenciales separadas y repositorios fuera de Syncthing.",
+   "addresses": "A5"
+  },
+  {
+   "section": "Anexo, afirmación 10",
+   "change": "Nueva afirmación de razonamiento: antigüedad por destino.",
+   "addresses": "A3"
+  },
+  {
+   "section": "Anexo, afirmación 11",
+   "change": "Nueva afirmación de razonamiento: validez de la prueba remota.",
+   "addresses": "A4"
+  }
+ ],
+ "merges": [
+  {
+   "programme": "Programa A: cadena nocturna (mecanismo: un único temporizador encadenado)",
+   "options": [
+    "C19",
+    "C06",
+    "C08",
+    "C23"
+   ]
+  },
+  {
+   "programme": "Programa B: PC y nube (mecanismo: envío cifrado del servidor al PC, que publica en la nube)",
+   "options": [
+    "C09",
+    "C16"
+   ]
+  },
+  {
+   "programme": "Programa C: disco rotado",
+   "options": [
+    "C12"
+   ]
+  },
+  {
+   "programme": "Programa D: sobres de continuidad (mecanismo: custodia física de frases y guía)",
+   "options": [
+    "C17",
+    "C27"
+   ]
+  },
+  {
+   "programme": "Rutina mensual",
+   "options": [
+    "C24"
+   ]
+  },
+  {
+   "programme": "Clasificación de datos",
+   "options": [
+    "C01"
+   ]
+  }
+ ],
+ "deferred": [],
+ "builder_decisions_without_instruction": [
+  "Umbrales de antigüedad: 72 h para el PC y 7 días para la nube. El original solo fijaba 48 h y un umbral «mayor» para la nube.",
+  "Se retiró la cifra de 30–45 min de la rutina sin sustituirla, a la espera de medir la primera ronda (A6).",
+  "Se eliminó la mención a [VPN] del cuerpo y del anexo para que no contradiga la restricción del envío a la LAN (A2).",
+  "Se cambió «retención diaria, semanal y mensual» por «retención escalonada» y se acortaron los títulos de §4 y §5 para cumplir el límite (A9).",
+  "La frase «sincronizar no es copiar» solo se mantiene en el anexo (afirmación 9).",
+  "La ubicación del PC se declara premisa «pendiente de confirmar», no confirmada.",
+  "No se informa ningún recuento de palabras. El texto se recortó con una estimación manual sin verificar; el verificador debe recontar cuerpo y anexo."
+ ],
+ "open_questions_for_owner": [
+  "¿Confirma que servidor, USB y PC están físicamente en el [país] (premisa de A2)?",
+  "¿Qué conjuntos y volcados forman la lista blanca apta para nube?",
+  "¿Acepta los umbrales iniciales de 48 h (USB), 72 h (PC) y 7 días (nube)?",
+  "¿Qué proveedor de nube con versionado y subida transaccional se usará?",
+  "¿Qué receptor nativo de solo añadir se instalará en el PC?"
+ ]
+}

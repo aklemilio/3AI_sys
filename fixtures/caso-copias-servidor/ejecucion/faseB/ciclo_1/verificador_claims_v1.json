@@ -1,0 +1,217 @@
+{
+ "claims": [
+  {
+   "text": "Es un plan documental y nada se ejecuta directamente en el servidor.",
+   "type": "position",
+   "url": "",
+   "fragment": "",
+   "premises": [],
+   "strength": "strong",
+   "note": "Alcance declarado explícitamente al inicio del documento."
+  },
+  {
+   "text": "Las voces de colaboradores nunca se envían a la nube y los datos re-descargables no se incluyen en las copias.",
+   "type": "position",
+   "url": "",
+   "fragment": "",
+   "premises": [],
+   "strength": "strong",
+   "note": "Política de clasificación y protección declarada por diseño en la tabla de datos y en el programa de segunda copia."
+  },
+  {
+   "text": "La segunda copia y la subida a la nube se canalizan a través del PC, quedando pendiente la elección del proveedor de almacenamiento en la nube.",
+   "type": "position",
+   "url": "",
+   "fragment": "",
+   "premises": [],
+   "strength": "strong",
+   "note": "Etiquetado expresamente en el texto como decisión del dueño y punto pendiente."
+  },
+  {
+   "text": "El servidor carece de salida a internet, sufre una franja habitual de cortes de luz, comparte techo con el USB y el PC Windows conectados por [VPN], y cuenta con un domicilio de confianza en el [país].",
+   "type": "owner",
+   "url": "",
+   "fragment": "",
+   "premises": [],
+   "strength": "weak",
+   "note": "Conocimiento fáctico sobre el entorno físico y de red del dueño usado en el texto y el anexo, pero sin etiquetar explícitamente como dato aportado por el dueño y sin aclarar cómo opera [VPN] sin salida a internet."
+  },
+  {
+   "text": "El plan cumple la regla 3-2-1.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "Además del original existen cuatro copias para los datos críticos generales (USB, PC, nube y disco rotado) y tres copias para las voces sensibles (USB, PC y disco rotado)",
+    "Las copias residen en soportes distintos (unidad USB, almacenamiento del PC, nube y disco externo en frío)",
+    "Al menos una copia permanece fuera de casa (el disco rotado y, para datos no sensibles, la nube)"
+   ],
+   "strength": "strong",
+   "note": "Recuento verificado sobre los programas del plan: incluso para las voces excluidas de la nube se mantienen el original más tres copias en soportes distintos con una fuera del domicilio."
+  },
+  {
+   "text": "Las voces de colaboradores no salen del [país].",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "Existe una restricción de custodia sobre los materiales de voces",
+    "El repositorio destinado a la nube excluye las voces",
+    "El disco externo rotado se custodia físicamente en un domicilio de confianza en el [país]"
+   ],
+   "strength": "weak",
+   "note": "Depende de la premisa implícita no declarada de que el domicilio principal (donde están el servidor, el USB y el PC con el repositorio completo) también se encuentra en el [país], y de que la comunicación por [VPN] entre servidor y PC no enrute bloques por relés fuera del país."
+  },
+  {
+   "text": "La copia a la nube debe subirse desde el PC.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "El servidor no tiene conexión a internet y se accede a él mediante [VPN]",
+    "El PC recibe el repositorio cifrado sin voces y dispone de salida para subirlo"
+   ],
+   "strength": "strong",
+   "note": "Se sigue lógicamente si se acepta la premisa del entorno de que el servidor no tiene acceso directo a internet y el PC sí."
+  },
+  {
+   "text": "La opción Persistent=true de un temporizador systemd recupera las ejecuciones nocturnas perdidas durante cortes de luz.",
+   "type": "source",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "Condición atribuida al cribado previo de la opción de temporizador nocturno"
+   ],
+   "strength": "unsupported",
+   "note": "El anexo lo presenta como razonamiento apoyado en un código interno de opción, pero es una afirmación técnica sobre el comportamiento de systemd que carece de URL y fragmento de documentación oficial. Engine check: no URL given.",
+   "engine_check": "inaccesible"
+  },
+  {
+   "text": "Los volcados nativos previos de cada base de datos dentro de su contenedor evitan copias corruptas de bases vivas.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "Se ejecuta un volcado nativo de cada base antes de copiar ficheros",
+    "El volcado solo se publica si termina con código de salida 0 y supera un tamaño mínimo",
+    "Condición atribuida al cribado previo de la opción de volcado de bases de datos"
+   ],
+   "strength": "weak",
+   "note": "Aunque evitar la copia directa de ficheros abiertos reduce la corrupción, la garantía real depende del motor de base de datos y de los parámetros transaccionales del volcado, extremos no documentados con ninguna fuente."
+  },
+  {
+   "text": "Las herramientas restic o Borg generan copias deduplicadas y cifradas en origen de modo que el PC solo maneja bloques cifrados.",
+   "type": "source",
+   "url": "",
+   "fragment": "",
+   "premises": [],
+   "strength": "unsupported",
+   "note": "Afirmación técnica sobre las propiedades criptográficas y de almacenamiento de restic y Borg sin URL ni fragmento de fuente. Engine check: no URL given.",
+   "engine_check": "inaccesible"
+  },
+  {
+   "text": "Un servidor comprometido no puede borrar el historial almacenado en el PC.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "El destino en el PC está configurado para aceptar únicamente añadidos",
+    "La poda del historial la realiza exclusivamente el dueño a mano"
+   ],
+   "strength": "weak",
+   "note": "La conclusión se sigue si existe un servicio receptor en Windows que imponga estrictamente el modo de solo añadir frente a credenciales robadas en el servidor, pero el plan no especifica el software servidor en Windows ni aporta fuente técnica que lo respalde."
+  },
+  {
+   "text": "Syncthing no equivale a una copia de seguridad porque replica los borrados, permitiendo recuperarlos únicamente mediante el versionado.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "La sincronización propaga los borrados entre dispositivos",
+    "En el PC se configura en modo solo recibir con versionado escalonado"
+   ],
+   "strength": "weak",
+   "note": "El argumento conceptual es coherente, pero el comportamiento exacto del modo solo recibir y del versionado escalonado de Syncthing carece de URL y fragmento de documentación."
+  },
+  {
+   "text": "Siempre permanece al menos una generación en frío fuera de casa.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "Se emplean dos discos cifrados desconectados",
+    "Cada mes se actualiza y verifica primero el disco que está en casa, se traslada al domicilio externo y solo después regresa el otro disco"
+   ],
+   "strength": "strong",
+   "note": "Se deduce de forma directa del orden estricto de traslado definido en el programa de rotación."
+  },
+  {
+   "text": "Ante un incendio o robo en la vivienda, sobreviven el disco rotado y la nube, pero la pérdida de voces sensibles puede alcanzar hasta un mes de antigüedad.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "El USB y el PC se encuentran bajo el mismo techo que el servidor",
+    "Las voces se excluyen de la nube y fuera de casa dependen únicamente del disco en frío",
+    "La rotación del disco externo se realiza una vez al mes"
+   ],
+   "strength": "strong",
+   "note": "Deducción válida a partir de la ubicación física de los equipos, la exclusión de la nube y la periodicidad mensual (asumiendo que no haya retrasos en la rotación mensual)."
+  },
+  {
+   "text": "Como el USB permanece conectado al servidor, un ataque al servidor puede alcanzar y comprometer esa copia local.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "La unidad USB queda conectada de forma permanente para la cadena nocturna automatizada"
+   ],
+   "strength": "strong",
+   "note": "Consecuencia directa de mantener el soporte accesible desde el propio sistema expuesto al compromiso."
+  },
+  {
+   "text": "Con el PC apagado no avanzan ni la segunda copia ni la subida a la nube, y el sistema de aviso lo detecta al superar las 48 horas.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "Los repositorios secundarios residen en el PC y la subida a la nube se ejecuta desde el PC",
+    "El PC Windows lee el fichero testigo al arrancar y a diario y emite un aviso si supera las 48 horas"
+   ],
+   "strength": "weak",
+   "note": "La primera parte es cierta, pero la detección presenta dos lagunas lógicas: mientras el PC está apagado no puede ejecutar la comprobación ni avisar, y el fichero testigo descrito en la cadena nocturna se actualiza al completarse la copia local al USB, no la copia hacia el PC."
+  },
+  {
+   "text": "Una copia cifrada sin su sobre con la frase de paso es una copia perdida.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "Todos los repositorios y discos externos están cifrados",
+    "Las frases de paso impresas se guardan en los dos sobres sellados de continuidad"
+   ],
+   "strength": "strong",
+   "note": "Consecuencia directa del cifrado si se pierden ambos sobres y no existe copia memorizada o gestor accesible."
+  },
+  {
+   "text": "La rutina mensual completa de verificación, restauración de bases en contenedores y rotación física del disco lleva entre 30 y 45 minutos.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [],
+   "strength": "unsupported",
+   "note": "Estimación de duración sin mediciones, tamaños de datos, tiempos de descarga desde la nube ni tiempo de desplazamiento al domicilio de confianza para rotar el disco."
+  },
+  {
+   "text": "Las once opciones seleccionadas están integradas en el plan y ninguna queda aplazada.",
+   "type": "reasoning",
+   "url": "",
+   "fragment": "",
+   "premises": [
+    "Recuento de las opciones referenciadas en las seis secciones operativas del documento"
+   ],
+   "strength": "weak",
+   "note": "El recuento aritmético de referencias en los encabezados suma efectivamente once opciones distintas, pero el documento no incluye el catálogo original de opciones para comprobar que no se omitió ninguna ni que su integración sea íntegra."
+  }
+ ]
+}

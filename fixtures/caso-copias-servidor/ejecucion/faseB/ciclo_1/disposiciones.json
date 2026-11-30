@@ -1,0 +1,57 @@
+{
+ "A1": {
+  "opcion": "Aplicar con cambios: lista blanca previa y aviso sobre cambios internos",
+  "nota": "",
+  "origen": "por_defecto"
+ },
+ "A2": {
+  "opcion": "Aplicar con cambios: restringir envío a red local y declarar ubicación como premisa",
+  "nota": "",
+  "origen": "por_defecto"
+ },
+ "A3": {
+  "opcion": "Aplicar: separar antigüedad por destino con reintentos y advertencia de equipo apagado",
+  "nota": "",
+  "origen": "por_defecto"
+ },
+ "A4": {
+  "opcion": "Aplicar con cambios: subida transaccional nativa y restauración directa desde la dirección remota",
+  "nota": "",
+  "origen": "por_defecto"
+ },
+ "A5": {
+  "opcion": "Aplicar: receptor nativo de solo añadir, exclusión de sincronización y prueba en el alta",
+  "nota": "",
+  "origen": "por_defecto"
+ },
+ "A6": {
+  "opcion": "Aplicar con cambios: muestreo rotatorio mensual, traslado separado y ajuste tras la primera copia",
+  "nota": "",
+  "origen": "por_defecto"
+ },
+ "A7": {
+  "opcion": "Aplicar: probar la frase nueva y actualizar ambos sobres antes de retirar el acceso anterior",
+  "nota": "",
+  "origen": "por_defecto"
+ },
+ "A8": {
+  "opcion": "Aplicar con cambios: volcado transaccional nativo, ensayo inicial antes de podar y aviso honesto",
+  "nota": "",
+  "origen": "por_defecto"
+ },
+ "A9": {
+  "opcion": "Aplicar: eliminar repeticiones entre los pasos diarios y la rutina mensual hasta bajar de 600 palabras",
+  "nota": "",
+  "origen": "por_defecto"
+ },
+ "Puesta en servicio comprobable": {
+  "opcion": "Aplicar con cambios: condición única de alta en tres hitos verificados",
+  "nota": "",
+  "origen": "por_defecto"
+ },
+ "Referencia de integridad por generación": {
+  "opcion": "Rechazar: usar la verificación criptográfica integrada en la propia herramienta de copias",
+  "nota": "",
+  "origen": "por_defecto"
+ }
+}
