@@ -13,7 +13,9 @@ Output: {"groups": [{"id": "C01", "name": "...", "members": ["E1:O3"], "matches_
 
 ### claims
 Extract the factual claims of a text and classify their support: "source" (URL plus exact fragment), "reasoning" (premises), "owner" (owner knowledge, labelled), "position" (declared value). You assign the strength of a source; whoever cites it does not. What a model says about its own training is weak evidence.
-Output: {"claims": [{"text": "...", "type": "source|reasoning|owner|position", "url": "...", "fragment": "...", "premises": ["..."], "strength": "strong|weak|unsupported", "note": "..."}]}
+For each claim, "quote" is the sentence of the text where the claim is made, copied word for word: no paraphrase, no translation, no ellipsis, one continuous passage. The engine rejects a quote it cannot find in the text. "text" is the claim in your own short words.
+A claim is "source" only if the text gives a URL and an exact fragment of that page; the engine then checks the page. Without both, use "reasoning" with its premises, or mark it "unsupported".
+Output: {"claims": [{"quote": "...", "text": "...", "type": "source|reasoning|owner|position", "url": "...", "fragment": "...", "premises": ["..."], "strength": "strong|weak|unsupported", "note": "..."}]}
 
 ### premises
 For reasoning claims, check each premise according to its type and say whether the conclusion follows. Flag the weakest premise.

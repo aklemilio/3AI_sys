@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import os
 import ssl
 import urllib.error
@@ -107,16 +108,34 @@ class AdaptadorOllama(Adaptador):
         self.url_base = definicion.get("url_base", "").rstrip("/")
         self.contexto = int(definicion.get("contexto", 8192))
         self.num_predict = int(definicion.get("num_predict", 2000))
-        self.max_prompt = int(definicion.get("max_tokens_prompt", self.contexto - self.num_predict - 200))
+        # La salida cuenta dentro del mismo contexto: las tareas de respuesta larga
+        # (claims, arbitrate, merge) piden más num_predict y dejan menos sitio a la ficha.
+        self.num_predict_por_tarea = {k: int(v) for k, v in (definicion.get("num_predict_por_tarea") or {}).items()}
+        self._max_explicito = definicion.get("max_tokens_prompt")
+        self.max_prompt = self.max_prompt_tarea(None)
         # Los modelos que razonan (qwen3.x) gastan num_predict pensando y la respuesta
         # llega vacía o cortada. Por defecto no se les deja razonar.
         self.pensar = bool(definicion.get("pensar", False))
 
+    def num_predict_tarea(self, tarea: str | None) -> int:
+        return self.num_predict_por_tarea.get(tarea or "", self.num_predict)
+
+    def max_prompt_tarea(self, tarea: str | None) -> int:
+        """Tokens de ficha que caben con la salida reservada para esa tarea."""
+        maximo = self.contexto - self.num_predict_tarea(tarea) - 200
+        return min(maximo, int(self._max_explicito)) if self._max_explicito else maximo
+
+    @staticmethod
+    def tarea_de(prompt: str) -> str | None:
+        m = re.search(r"Run ONLY the task «([\w-]+)»", prompt)
+        return m.group(1) if m else None
+
     def cabe(self, prompt: str) -> tuple[bool, str]:
         estimados = estimar_tokens(prompt)
-        if estimados > self.max_prompt:
+        maximo = self.max_prompt_tarea(self.tarea_de(prompt))
+        if estimados > maximo:
             return False, (f"El prompt (≈{estimados} tokens) no cabe en el contexto del verificador del servidor "
-                           f"(máximo {self.max_prompt}). Hay que trocear la tarea o usar el respaldo.")
+                           f"(máximo {maximo}). Hay que trocear la tarea o usar el respaldo.")
         return True, ""
 
     def disponible(self) -> tuple[bool, str]:
@@ -139,14 +158,15 @@ class AdaptadorOllama(Adaptador):
             raise AdaptadorError(motivo)
         cuerpo = {"model": self.modelo, "stream": False, "format": "json", "think": self.pensar,
                   "messages": [{"role": "user", "content": prompt}],
-                  "options": {"num_predict": self.num_predict}}
+                  "options": {"num_predict": self.num_predict_tarea(self.tarea_de(prompt))}}
         datos = _post_json(f"{self.url_base}/api/chat", cuerpo, {}, self.tiempo_maximo)
         mensaje = datos.get("message") or {}
         texto = mensaje.get("content", "")
         if not texto:
             if mensaje.get("thinking"):
                 raise AdaptadorError("Ollama devolvió solo razonamiento, sin respuesta: el razonamiento agotó "
-                                     f"num_predict ({self.num_predict}). Revisa «pensar» en el perfil.")
+                                     f"num_predict ({self.num_predict_tarea(self.tarea_de(prompt))}). "
+                                     "Revisa «pensar» en el perfil.")
             raise AdaptadorError(f"Ollama no devolvió texto: {str(datos)[:300]}")
         # Detección de recorte: entrada truncada por el contexto o salida cortada por num_predict.
         evaluados = datos.get("prompt_eval_count")

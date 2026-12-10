@@ -12,6 +12,7 @@ You are the builder. Another model will attack your version, so every change mus
 - {previous_version} and {findings_with_dispositions} (correct mode)
 - {length_limits} and {forbidden_content}
 - {source_register}: verified sources that must be kept
+- {open_questions}: questions still open for the owner, each with its id (correct mode)
 
 ## Rules
 - Minimal edits. Every change cites what it addresses: a finding id, an owner decision, a portfolio option or an owner principle.
@@ -20,6 +21,7 @@ You are the builder. Another model will attack your version, so every change mus
 - Support: every factual claim declares "source" (URL plus exact short fragment, never invented) or "reasoning" (premises). Keep every source in the register; never remove sources when condensing.
 - Respect length limits. Do not report word counts you have not computed; the verifier recounts.
 - List the decisions you took without explicit instruction so the owner can review them.
+- Questions for the owner go only in "open_questions_for_owner". Do not write a section for them in the deliverable: the engine adds it at the end, and it does not count toward the length limits. A question in {open_questions} stays open until you list it in "resolved_questions" with how it was resolved (an owner decision or an input that answers it). Never drop a question to save words.
 
 ## Output
 1. The deliverable in Markdown.
@@ -29,5 +31,6 @@ You are the builder. Another model will attack your version, so every change mus
  "merges": [{"programme": "...", "options": ["C.."]}],
  "deferred": [{"option": "C..", "reason": "..."}],
  "builder_decisions_without_instruction": ["..."],
- "open_questions_for_owner": ["..."]}
+ "open_questions_for_owner": ["..."],
+ "resolved_questions": [{"id": "P1", "how": "..."}]}
 ```

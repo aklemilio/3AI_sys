@@ -261,3 +261,23 @@ def test_criba_en_paralelo_con_reintento_y_caida(tmp_path):
     # La ranura caída se completa pegando a mano.
     assert manual.recibir_respuesta(run, "criba", "S3", json.dumps(VALIDO)).ok
     assert manual.paso_completo(run, "criba")
+
+
+def test_ollama_num_predict_por_tarea(servidor):
+    """La puerta pasa num_predict tal cual y la salida cuenta en los 8192 del contexto
+    (coordinacion/2026-12-10_servidor_respuesta-num-predict.md)."""
+    o = _ollama(servidor, num_predict=2000, num_predict_por_tarea={"claims": 4000}, max_tokens_prompt=6000)
+    assert o.max_prompt_tarea("claims") == 8192 - 4000 - 200
+    assert o.max_prompt_tarea("timeline") == 5992
+    ficha = "## Task for this call\nRun ONLY the task «claims» described above.\n" + "x" * 15_000   # ≈5000 tokens
+    assert not o.cabe(ficha)[0] and o.cabe(ficha.replace("«claims»", "«timeline»"))[0]
+    o.llamar(ficha[:9000])
+    assert _Manejador.recibido[-1]["body"]["options"] == {"num_predict": 4000}
+    o.llamar("Run ONLY the task «compliance» described above.")
+    assert _Manejador.recibido[-1]["body"]["options"] == {"num_predict": 2000}
+
+
+def test_el_perfil_del_pc_reserva_4000_para_las_tareas_largas():
+    from tresia import perfiles
+    v = perfiles.cargar("pc")["verificador"]
+    assert v["contexto"] == 8192 and v["num_predict_por_tarea"] == {"claims": 4000, "arbitrate": 4000, "merge": 4000}

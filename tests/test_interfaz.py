@@ -182,7 +182,8 @@ def test_recorrido_completo_por_la_interfaz(entorno):
     assert disp["A2"]["origen"] == "por_defecto"
 
     _, prop, _ = cliente.get(f"/e/{ident}/propuesta")
-    assert "Law 75/1999" in prop and "Fuente con fragmento" in prop
+    # La fuente del verificador falso no se pudo comprobar (no hay red): 🧠, nunca 🔗.
+    assert "Law 75/1999" in prop and "Fuente sin comprobar" in prop and "🔗 Law" not in prop
 
     pagina = accion(app, cliente, ident, "cierre", {"accion": "adoptar", "motivo": "Suficiente para el piloto"})
     assert "¿Apruebas el informe?" in pagina

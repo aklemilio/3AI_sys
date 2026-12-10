@@ -12,6 +12,7 @@ import json
 from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html
 from tresia.motor import Ejecucion, encuadre, fase_b, pasos
 from tresia.motor.flujo import corregir_fusion
+from tresia.motor.informe import aviso_respaldo, origen_version
 
 MARCA_ANEXO = "# Annex"
 
@@ -75,7 +76,9 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                                        "pendientes": [f for f in v.get("finding_status", []) if f.get("status") != "resolved"]})
             return {"tipo": "adopcion", "ciclo": b["ciclo"], "version": actual["nombre"],
                     "alertas": run.leer(notas_ruta).get("alertas", []) if run.existe(notas_ruta) else [],
-                    "veredictos": veredictos, "acciones": ACCION_CIERRE}
+                    "veredictos": veredictos, "acciones": ACCION_CIERRE,
+                    "preguntas": fase_b.preguntas_abiertas(run), "respaldo": aviso_respaldo(run),
+                    "origen": origen_version(actual)}
     if fase == "informe":
         return {"tipo": "informe", "html": md_a_html(run.leer("informe.md")) if run.existe("informe.md") else ""}
     return {"tipo": "otra", "detalle": estado.get("detalle", "")}

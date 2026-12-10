@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field
 
+from tresia.calculo import pendientes
 from tresia.calculo.limpieza_json import JSONIrrecuperable, extraer_json
 from tresia.calculo.recuento import palabras, tramo, urls
 
@@ -218,10 +219,12 @@ def comparar(anterior: str, nueva: str, umbral_recorte: float = UMBRAL_RECORTE,
     c.urls_anteriores, c.urls_nuevas = len(u_a), len(u_n)
     c.urls_perdidas = [u for u in u_a if u not in u_n]
 
-    c.palabras_anteriores, c.medida_recorte = _palabras_medidas(doc_a, partes)
-    c.palabras_nuevas, medida_n = _palabras_medidas(doc_n, partes)
+    # «Pendiente del dueño» no cuenta en los límites: la escribe el motor.
+    cuenta_a, cuenta_n = pendientes.quitar(doc_a), pendientes.quitar(doc_n)
+    c.palabras_anteriores, c.medida_recorte = _palabras_medidas(cuenta_a, partes)
+    c.palabras_nuevas, medida_n = _palabras_medidas(cuenta_n, partes)
     if medida_n != c.medida_recorte:      # una marca de partes falta en una de las dos: se compara el documento
-        c.palabras_anteriores, c.palabras_nuevas, c.medida_recorte = palabras(doc_a), palabras(doc_n), "documento"
+        c.palabras_anteriores, c.palabras_nuevas, c.medida_recorte = palabras(cuenta_a), palabras(cuenta_n), "documento"
     limite = (limites or {}).get("cuerpo") if c.medida_recorte == "cuerpo" else None
     dentro_del_limite = limite is not None and c.palabras_nuevas <= limite
     reduccion = 1 - c.palabras_nuevas / c.palabras_anteriores if c.palabras_anteriores else 0

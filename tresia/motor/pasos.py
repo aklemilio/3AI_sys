@@ -127,6 +127,13 @@ def proponer_cartera(run: Ejecucion, n: int | None = None, combinaciones: list[d
     anadir = [i for d in decisiones if d["tipo"] == "anadir" for i in d["ids"]]
     quitar = [i for d in decisiones if d["tipo"] == "quitar" for i in d["ids"]]
     cartera = cartera_por_regla(run.leer("ranking.json"), n, etapas, prioritarios, combinaciones, anadir, quitar)
+    # El motivo del dueño acompaña a cada opción que añadió o quitó, completo (addendum §2).
+    motivos = {(d["tipo"], i): d.get("motivo", "") for d in decisiones if d["tipo"] in ("anadir", "quitar")
+               for i in d["ids"]}
+    for lista, tipo in ((cartera["seleccion"], "anadir"), (cartera["archivo"], "quitar")):
+        for x in lista:
+            if x["origen"] == "dueno" and motivos.get((tipo, x["id"])):
+                x["motivo"] = f"{x['motivo']}: {motivos[(tipo, x['id'])]}"
     run.escribir("cartera.json", cartera)
     sel = cartera["seleccion"]
     ranking = {f["id"]: f for f in run.leer("ranking.json")}

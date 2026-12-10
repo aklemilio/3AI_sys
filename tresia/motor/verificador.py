@@ -2,11 +2,13 @@
 
 Recuenta, compara con la versión anterior y lleva el registro de fuentes. Escribe
 ``faseB/ciclo_N/notas_verificador_<version>.json`` y ``fuentes.json``. La parte
-con modelo (afirmaciones, premisas, orden temporal, cumplimiento) llega en el hito 3.
+con modelo (afirmaciones, premisas, orden temporal, cumplimiento) la hace el papel
+verifier; aquí se comprueban sus fuentes y sus citas literales.
 """
 
 from __future__ import annotations
 
+from tresia.calculo import citas, pendientes
 from tresia.calculo import fuentes as F
 from tresia.calculo.recuento import METODO, elementos, palabras, tramo
 from tresia.calculo.versiones import comparar, separar_registro
@@ -32,6 +34,7 @@ def verificar_version(
     partes, p. ej. {"cuerpo": (None, "# **Annex"), "anexo": ("# **Annex", "## **G.")}.
     ``comprobar_fuentes`` descarga las URL (necesita red)."""
     documento, _ = separar_registro(texto)
+    documento = pendientes.quitar(documento)     # «Pendiente del dueño» no cuenta en los límites
     notas: dict = {"version": version, "metodo_recuento": METODO}
 
     e = elementos(documento)
@@ -132,6 +135,15 @@ def aplicar_comprobacion_a_afirmaciones(run: Ejecucion, ruta: str) -> int:
         c["note"] = (c.get("note", "") + " " if c.get("note") else "") + f"Engine check: {motivo}."
     run.escribir(ruta, datos)
     return rebajadas
+
+
+def anotar_citas(run: Ejecucion, ruta: str, texto: str) -> int:
+    """Localiza en ``texto`` (la versión) la cita literal de cada afirmación y guarda
+    dónde está (``engine_quote``). Devuelve cuántas no se localizaron."""
+    datos = run.leer(ruta)
+    faltan = citas.anotar(datos.get("claims", []), texto)
+    run.escribir(ruta, datos)
+    return faltan
 
 
 def fuentes_no_verificadas(registro: dict) -> list[dict]:

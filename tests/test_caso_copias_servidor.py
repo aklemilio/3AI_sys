@@ -137,3 +137,163 @@ def test_fusion_repara_referencias_desconocidas_y_ausentes():
     assert [g["members"] for g in reparados] == [["X1"], ["X2"]]
     assert reparados[1]["name"] == "Opción dos"
     assert len(avisos) == 2
+
+
+# --- afirmaciones sobre la versión adoptada (addendum §2 y §3.2, hito 7) ----------------------------
+def _hasta_la_verificacion_final(run):
+    """La ejecución real se cerró sin afirmaciones de v1.2. Se vuelve al paso que ahora
+    existe tras la última pasada: el verificador extrae las afirmaciones de v1.2."""
+    with run.cerrojo:
+        b = run.estado["fase_b"]
+        b["paso"] = "verificacion_final"
+        b.pop("version_adoptada", None)
+        run.estado["fases"]["fase_b"] = "en_curso"
+        run.estado["fase_actual"] = "fase_b"
+        run.guardar()
+    e = fase_b.avanzar_fase_b(run)
+    assert e.espera == "respuestas" and e.paso == "verificacion_final"
+
+
+AFIRMACIONES_V1_2 = [
+    {"quote": "Dos discos cifrados: uno desconectado en casa, otro en domicilio de confianza en el [país].",
+     "text": "A second encrypted disk is kept off-site.", "type": "position", "strength": "strong"},
+    # Con viñeta, negrita o saltos de línea en el original: la cita se localiza igual.
+    {"quote": "Repositorios fuera de toda carpeta de Syncthing.",
+     "text": "Repositories stay outside Syncthing.", "type": "reasoning", "premises": ["Sync propagates deletions."],
+     "strength": "weak"},
+    # Una «fuente» que el motor no pudo comprobar (sin red): nunca 🔗.
+    {"quote": "Temporizador systemd (Persistent=true, fuera de la franja de cortes)",
+     "text": "systemd timers with Persistent=true run missed jobs.", "type": "source",
+     "url": "https://www.freedesktop.org/software/systemd/man/systemd.timer.html",
+     "fragment": "Persistent=", "strength": "strong"},
+]
+
+
+def _respuesta(afirmaciones):
+    return "```json\n" + json.dumps({"claims": afirmaciones}, ensure_ascii=False) + "\n```"
+
+
+def test_sin_afirmaciones_de_la_version_adoptada_hay_aviso_destacado(run):
+    from tresia.interfaz import vistas
+    p = vistas.propuesta(run)
+    assert p["version"] == "v1.2" and p["afirmaciones_de"] == "v1"
+    assert "no de la v1.2" in p["aviso"]
+
+
+def test_afirmaciones_de_v1_2_con_cita_localizada_y_sin_enlaces_falsos(run):
+    from tresia.interfaz import vistas
+    from tresia.motor import manual
+    _hasta_la_verificacion_final(run)
+    ficha = run.leer("prompts/b1_verificacion_final/claims.md")
+    assert "### claims" in ficha and "### merge" not in ficha     # solo la tarea pedida
+    assert "Programa A" not in ficha and "Dos discos cifrados" in ficha   # el texto es el de v1.2
+
+    # Una paráfrasis no pasa: el motor pide el JSON otra vez con la cita exacta.
+    parafrasis = [{**AFIRMACIONES_V1_2[0], "quote": "Hay dos discos cifrados, uno en casa y otro fuera."}]
+    r = manual.recibir_respuesta(run, "b1_verificacion_final", "claims", _respuesta(parafrasis))
+    assert not r.ok and "word for word" in r.ficha_reintento
+    r = manual.recibir_respuesta(run, "b1_verificacion_final", "claims", _respuesta(AFIRMACIONES_V1_2))
+    assert r.ok
+
+    e = fase_b.avanzar_fase_b(run)
+    assert e.paso == "adopcion"
+    datos = run.leer(f"{CICLO.relative_to(CASO).as_posix()}/verificador_claims_v1.2.json")["claims"]
+    assert all(c["engine_quote"]["located"] for c in datos)
+    texto = (CICLO / "version_v1.2.md").read_text(encoding="utf-8")
+    c = datos[0]
+    assert texto[c["engine_quote"]["start"]:c["engine_quote"]["end"]].startswith("Dos discos cifrados")
+    assert datos[2]["strength"] == "unsupported" and datos[2]["model_strength"] == "strong"
+
+    fase_b.decidir_cierre_ciclo(run, "adoptar", "Plan suficiente")
+    p = vistas.propuesta(run)
+    assert p["afirmaciones_de"] == "v1.2" and p["aviso"] is None and p["sin_localizar"] == 0
+    assert all(a["localizada"] and a["marcada"] for a in p["afirmaciones"])
+    assert [a["icono"] for a in p["afirmaciones"]] == ["⚖️", "🧠", "🧠"]       # ninguna 🔗 sin fragmento verificado
+    assert p["afirmaciones"][2]["solidez"] == "sin respaldo"
+    assert p["html"].count("<mark id=\"af") == 3
+
+
+def test_tras_el_reintento_una_cita_ausente_se_acepta_marcada(run):
+    from tresia.interfaz import vistas
+    from tresia.motor import manual
+    _hasta_la_verificacion_final(run)
+    mala = AFIRMACIONES_V1_2[:1] + [{**AFIRMACIONES_V1_2[1], "quote": "Los repositorios nunca se sincronizan."}]
+    assert not manual.recibir_respuesta(run, "b1_verificacion_final", "claims", _respuesta(mala)).ok
+    assert manual.recibir_respuesta(run, "b1_verificacion_final", "claims", _respuesta(mala)).ok
+    fase_b.avanzar_fase_b(run)
+    assert any("1 citas no están literalmente" in a["texto"] for a in run.estado["avisos"])
+    p = vistas.propuesta(run)
+    assert p["sin_localizar"] == 1 and not p["afirmaciones"][1]["localizada"]
+    assert p["afirmaciones"][1]["origen"] == "la cita no está en ninguna versión"
+
+
+# --- «Pendiente del dueño» no se puede borrar (addendum §2 y §3.1, hito 7) -------------------------
+def _ultima_pasada_de_nuevo(run, cambios: dict, texto: str | None = None):
+    """Repite la última pasada de la prueba 2 con una salida nueva del constructor."""
+    from tresia.motor import manual
+    with run.cerrojo:
+        b = run.estado["fase_b"]
+        b["versiones"] = b["versiones"][:2]          # v1 y v1.1
+        b["paso"] = "ultima_pasada"
+        b.pop("version_adoptada", None)
+        run.estado["pendientes"].pop("b1_ultima_pasada", None)
+        run.estado["fases"]["fase_b"] = "en_curso"
+        run.estado["fase_actual"] = "fase_b"
+        run.guardar()
+    fase_b.avanzar_fase_b(run)
+    texto = texto if texto is not None else (CICLO / "version_v1.2.md").read_text(encoding="utf-8")
+    respuesta = texto + "\n\n```json\n" + json.dumps(cambios, ensure_ascii=False) + "\n```\n"
+    assert manual.recibir_respuesta(run, "b1_ultima_pasada", "constructor", respuesta).ok
+    e = fase_b.avanzar_fase_b(run)
+    assert e.paso == "verificacion_final"
+
+
+def test_el_constructor_no_puede_borrar_las_preguntas_abiertas(run):
+    """La v1.2 real borró «Pendiente del dueño». La misma salida, pasada por el motor
+    actual, conserva la sección con las 6 preguntas, fuera del límite de palabras."""
+    from tresia.motor.informe import generar_informe
+    cambios = json.loads((CICLO / "cambios_v1.2.json").read_text(encoding="utf-8"))
+    _ultima_pasada_de_nuevo(run, cambios)
+
+    texto = run.leer("faseB/ciclo_1/version_v1.2.md")
+    seccion = texto.split("## Pendiente del dueño", 1)[1]
+    assert all(q in seccion for q in cambios["open_questions_for_owner"])
+    notas = run.leer("faseB/ciclo_1/notas_verificador_v1.2.json")
+    assert notas["comparacion"]["secciones_perdidas"] == []          # ni pérdida real ni falsa alarma
+    assert notas["recuento"]["cuerpo"]["palabras"] == 567              # la sección no cuenta
+    assert not [a for a in notas["alertas"] if a.startswith("Recorte")]
+
+    assert len(fase_b.preguntas_abiertas(run)) == 6
+    informe = generar_informe(run)
+    bloque = informe.split("## Preguntas abiertas para el dueño", 1)[1].split("\n## ", 1)[0]
+    assert sum(l[:2] in {f"{i}." for i in range(1, 10)} for l in bloque.splitlines()) == 6
+
+
+def test_una_pregunta_solo_se_cierra_si_se_resuelve_explicitamente(run):
+    cambios = json.loads((CICLO / "cambios_v1.2.json").read_text(encoding="utf-8"))
+    _ultima_pasada_de_nuevo(run, cambios)
+    p1, p2 = fase_b.preguntas_abiertas(run)[:2]
+    # Otra pasada: el constructor omite todas las preguntas y resuelve solo una.
+    version = {"nombre": "v1.3", "ruta": "faseB/ciclo_1/version_v1.3.md", "cambios": "faseB/ciclo_1/cambios_v1.3.json"}
+    run.escribir(version["ruta"], (CICLO / "version_v1.2.md").read_text(encoding="utf-8"))
+    run.escribir(version["cambios"], {"changes": [], "open_questions_for_owner": [],
+                                      "resolved_questions": [{"id": p1["id"], "how": "Owner decision: all in [país]."}]})
+    fase_b._actualizar_preguntas(run, version)
+    abiertas = fase_b.preguntas_abiertas(run)
+    assert len(abiertas) == 5 and p1["id"] not in {p["id"] for p in abiertas} and p2 in abiertas
+    assert p2["texto"] in run.leer(version["ruta"]) and p1["texto"] not in run.leer(version["ruta"])
+
+
+def test_la_adopcion_exige_motivo_y_muestra_las_preguntas(run):
+    from tresia.interfaz import tarjetas
+    cambios = json.loads((CICLO / "cambios_v1.2.json").read_text(encoding="utf-8"))
+    _ultima_pasada_de_nuevo(run, cambios)
+    from tresia.motor import manual
+    respuesta = "```json\n" + json.dumps({"claims": AFIRMACIONES_V1_2[:2]}, ensure_ascii=False) + "\n```"
+    assert manual.recibir_respuesta(run, "b1_verificacion_final", "claims", respuesta).ok
+    e = fase_b.avanzar_fase_b(run)
+    t = tarjetas.tarjeta(run, {"espera": e.espera})
+    assert t["tipo"] == "adopcion" and len(t["preguntas"]) == 6
+    with pytest.raises(ValueError, match="motivo"):
+        fase_b.decidir_cierre_ciclo(run, "adoptar", "   ")
+    fase_b.decidir_cierre_ciclo(run, "adoptar", "Plan suficiente")

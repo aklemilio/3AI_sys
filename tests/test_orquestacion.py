@@ -60,6 +60,12 @@ class ModeloFalso(Adaptador):
         return texto, texto
 
 
+def _primera_frase(prompt: str) -> str:
+    """Primera frase larga del texto que recibe el verificador: una cita literal válida."""
+    texto = re.search(r"### text\n(.*?)(?:\n\n### |\n\nAnswer with|\Z)", prompt, re.S).group(1)
+    return next(f.strip() for f in re.split(r"(?<=[.!?])\s+|\n+", texto) if len(f.strip()) > 30)
+
+
 class VerificadorFalso(Adaptador):
     def __init__(self):
         super().__init__({"proveedor": "falso"})
@@ -71,7 +77,8 @@ class VerificadorFalso(Adaptador):
         if tarea == "merge":
             datos = grupos_formato_verificador()
         elif tarea == "claims":
-            datos = {"claims": [{"text": "Law 75/1999 limits broadcaster rights to 50 years.", "type": "source",
+            datos = {"claims": [{"quote": _primera_frase(prompt),
+                                 "text": "Law 75/1999 limits broadcaster rights to 50 years.", "type": "source",
                                  "strength": "weak", "note": "No fragment in this version."}]}
         elif tarea == "timeline":
             datos = {"timeline_issues": []}

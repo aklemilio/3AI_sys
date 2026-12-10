@@ -29,18 +29,57 @@ def _origen_legible(origen: str) -> str:
     return f"versión {origen}"
 
 
+PASO_VERSION = {"constructor": "construcción", "correccion": "corrección", "ultima_pasada": "última pasada"}
+
+
+def origen_version(v: dict) -> str:
+    """De dónde salió cada versión (addendum §2): llamada al modelo, reintento o modo manual."""
+    o = v.get("origen") or {}
+    if not o:
+        return "origen no registrado"
+    if o.get("via") == "manual":
+        return "pegada a mano en modo manual"
+    return "entregada por el modelo" + (" tras un reintento" if o.get("intentos", 1) > 1 else "")
+
+
+def aviso_respaldo(run: Ejecucion) -> str | None:
+    """Aviso destacado si alguna tarea del verificador la hizo el modelo de respaldo."""
+    from tresia.interfaz.vistas import nombre_ranura
+    from tresia.motor.llamadas import usos_del_respaldo
+    usos = usos_del_respaldo(run)
+    if not usos:
+        return None
+    tareas = ", ".join(dict.fromkeys(nombre_ranura(p, r) for p, r in usos))
+    return (f"el verificador del servidor no hizo {len(usos)} tareas y las hizo el modelo de respaldo, fuera de la "
+            f"rotación: {tareas}. Revisa los avisos del proceso para saber por qué.")
+
+
 def generar_informe(run: Ejecucion) -> str:
     ficha = run.leer("ficha.json") if run.existe("ficha.json") else {}
     metricas = run.leer("metricas.json") if run.existe("metricas.json") else {}
     b = run.estado.get("fase_b", {})
     partes = [f"# Informe: {run.estado['nombre']}", ""]
     partes += [f"**Objetivo:** {ficha.get('objetivo', '')}", ""]
+    if aviso := aviso_respaldo(run):
+        partes += [f"> **Atención:** {aviso}", ""]
 
     adoptada = b.get("version_adoptada")
     ruta = next((v["ruta"] for v in b.get("versiones", []) if v["nombre"] == adoptada), None)
     partes += ["## Propuesta final", "",
                f"Versión adoptada: **{adoptada}** (`{ruta}`), tras {b.get('ciclo', 0)} ciclo(s) de validación."
                if adoptada else "Todavía no hay versión adoptada.", ""]
+
+    if b.get("versiones"):
+        from tresia.motor.fase_b import preguntas
+        lista = preguntas(run)
+        abiertas = [p for p in lista if not p.get("resuelta_en")]
+        partes += ["## Preguntas abiertas para el dueño", ""]
+        partes += [f"{i}. {p['texto']}" for i, p in enumerate(abiertas, 1)] or ["Ninguna."]
+        resueltas = [p for p in lista if p.get("resuelta_en")]
+        if resueltas:
+            partes += ["", "Resueltas durante la validación:", ""]
+            partes += [f"- {p['texto']} — resuelta en {p['resuelta_en']}: {p['como']}" for p in resueltas]
+        partes.append("")
 
     partes += ["## Métricas por fase", ""]
     fusion, agr, cartera, fase_a = (metricas.get(k, {}) for k in ("fusion", "agregacion", "cartera", "fase_a"))
@@ -70,11 +109,24 @@ def generar_informe(run: Ejecucion) -> str:
     for v in b.get("versiones", []):
         notas_ruta = f"faseB/ciclo_{v['ciclo']}/notas_verificador_{v['nombre']}.json"
         alertas = run.leer(notas_ruta).get("alertas", []) if run.existe(notas_ruta) else []
-        partes.append(f"- **{v['nombre']}** (ciclo {v['ciclo']}, {v['paso']}): "
+        partes.append(f"- **{v['nombre']}** (ciclo {v['ciclo']}, {PASO_VERSION.get(v['paso'], v['paso'])}; "
+                      f"{origen_version(v)}): "
                       + ("; ".join(alertas) if alertas else "sin alertas del verificador determinista."))
     partes.append("")
 
-    decisiones = [d for d in run.decisiones() if d["origen"] in ("dueno",) and d["tipo"] != "aprobacion"]
+    disposiciones = [d for d in run.decisiones("fase_b") if d["tipo"] == "disposicion"]
+    if disposiciones:
+        por_defecto = [d for d in disposiciones if d.get("por_defecto")]
+        partes += ["## Disposiciones de los hallazgos", "",
+                   f"{len(disposiciones) - len(por_defecto)} decididas por el dueño; {len(por_defecto)} aplicadas por "
+                   "defecto, sin respuesta del dueño.", ""]
+        partes += [f"- Ciclo {d['ciclo']}, {d['hallazgo']}: «{d['opcion']}» "
+                   + ("**(por defecto)**" if d.get("por_defecto") else "(decidida por el dueño)")
+                   + (f". Nota: {d['nota']}" if d.get("nota") else "") for d in disposiciones]
+        partes.append("")
+
+    decisiones = [d for d in run.decisiones() if d["origen"] in ("dueno",)
+                  and d["tipo"] not in ("aprobacion", "disposicion")]
     partes += ["## Decisiones del dueño", ""]
     partes += [f"- {d['fecha'][:16]} · {d['fase']} · {d['tipo']}: "
                + ", ".join(f"{k}={v}" for k, v in d.items() if k not in ("fecha", "fase", "tipo", "origen"))

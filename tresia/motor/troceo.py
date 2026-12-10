@@ -26,7 +26,7 @@ from typing import Callable
 from tresia import papeles
 from tresia.adaptadores import Adaptador, AdaptadorError
 from tresia.adaptadores.http import estimar_tokens
-from tresia.calculo import esquemas
+from tresia.calculo import citas, esquemas
 from tresia.calculo.limpieza_json import INSTRUCCION_REINTENTO, JSONIrrecuperable, extraer_json
 from tresia.motor import consumo, manual
 from tresia.motor.ejecucion import Ejecucion
@@ -306,16 +306,19 @@ def conviene(tarea: str, entradas: dict) -> bool:
     return tarea == "claims" and estimar_tokens(entradas.get("text", "")) > MAX_TEXTO_CLAIMS
 
 
-def resolver(tarea: str, entradas: dict, llamar: Llamar, max_prompt: int) -> dict:
-    """Ejecuta la tarea troceada con ``llamar`` y devuelve el resultado unido."""
+def resolver(tarea: str, entradas: dict, llamar: Llamar, max_prompt: int | Callable[[str], int]) -> dict:
+    """Ejecuta la tarea troceada con ``llamar`` y devuelve el resultado unido.
+    ``max_prompt``: tokens de ficha, fijos o por subtarea (cada una reserva su salida)."""
+    maximo = max_prompt if callable(max_prompt) else (lambda _t: max_prompt)
+
     def tokens(t, e):
         return estimar_tokens(papeles.componer_ficha("verifier", e, t))
 
     def cabe(t, e):
-        return tokens(t, e) <= max_prompt
+        return tokens(t, e) <= maximo(t)
 
     def presupuesto(t, e):
-        return _presupuesto_texto(tokens, max_prompt, t, e)
+        return _presupuesto_texto(tokens, maximo(t), t, e)
 
     if tarea == "claims":
         return claims(entradas, llamar, presupuesto)
@@ -370,14 +373,21 @@ def ejecutar(run: Ejecucion, paso: str, ranura: str, adaptador: Adaptador, etiqu
                 errores = esquemas.errores(esquema, datos) if esquema else []
             except JSONIrrecuperable as e:
                 datos, errores = None, [str(e)]
+            de_citas = False
+            if not errores and intento == 1 and subtarea == "claims" and isinstance(datos, dict):
+                # Cada cita tiene que estar en esta parte del texto; si sigue sin estar, la marca el motor.
+                errores = citas.citas_ausentes(datos.get("claims", []), sub.get("text", ""))
+                de_citas = bool(errores)
             if not errores and isinstance(datos, dict):
                 return datos
             detalle = "\n".join(f"- {e}" for e in (errores or ["The answer is not a JSON object."])[:10])
             prompt = f"{ficha}\n\n---\nYour previous answer:\n{r.texto[:20000]}\n\n---\n{INSTRUCCION_REINTENTO}\n\nProblems found:\n{detalle}\n"
+            if de_citas and not adaptador.cabe(prompt)[0]:
+                return datos      # el reintento no cabe en el contexto: las citas ausentes las marca el motor
         raise ErrorTroceo(f"Trozo {n}: la respuesta no es válida tras el reintento.")
 
     try:
-        datos = resolver(tarea, entradas, llamar, adaptador.max_prompt)
+        datos = resolver(tarea, entradas, llamar, getattr(adaptador, "max_prompt_tarea", None) or adaptador.max_prompt)
     except ErrorTroceo as e:
         return False, str(e)
     if pend.get("esquema") and (errores := esquemas.errores(pend["esquema"], datos)):
@@ -387,7 +397,8 @@ def ejecutar(run: Ejecucion, paso: str, ranura: str, adaptador: Adaptador, etiqu
         run.estado["identidades"][f"{paso}:{ranura}"] = etiqueta   # nunca se muestra al dueño
         pend["troceo"] = {"llamadas": contador[0]}
         run.guardar()
-    res = manual.recibir_respuesta(run, paso, ranura, "```json\n" + json.dumps(datos, ensure_ascii=False) + "\n```")
+    res = manual.recibir_respuesta(run, paso, ranura, "```json\n" + json.dumps(datos, ensure_ascii=False) + "\n```",
+                                   comprobar_citas=False, via="modelo")   # cada trozo ya tuvo su reintento
     if not res.ok:
         return False, "El resultado unido no se pudo registrar: " + "; ".join(res.errores[:3])
     return True, f"{contador[0]} llamadas"
