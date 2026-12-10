@@ -44,7 +44,8 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
             sugerencias = [{"nombre": s["name"], "etiqueta": de_ingles[s["label"]], "por_que": s.get("why", ""),
                             "ahora": etiquetas_ahora[s["name"]]}
                            for s in (p or {}).get("material_labels", [])
-                           if s["name"] in etiquetas_ahora and etiquetas_ahora[s["name"]] != de_ingles[s["label"]]]
+                           if s["name"] in etiquetas_ahora and etiquetas_ahora[s["name"]] == "contexto"
+                           and de_ingles[s["label"]] == "restriccion"]   # solo esa: sacar límites del contexto
             return {"tipo": "encuadre", "preguntas": preguntas,
                     "valores": asistido.valores_de_propuesta(p) if p else {},
                     "propuesta": p, "sugerencias": sugerencias, "etiquetas": ETIQUETAS,

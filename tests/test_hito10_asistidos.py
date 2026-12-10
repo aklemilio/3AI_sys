@@ -238,3 +238,21 @@ def test_la_pantalla_muestra_los_bloques_plegables_y_las_citas_del_informe():
     assert "<details open><summary>Texto &lt;b&gt;</summary>" in html and "</details>" in html
     assert "&lt;/details&gt;" not in html
     assert "<blockquote><p><strong>Atención:</strong> uno<br>dos</p></blockquote>" in html
+
+
+def test_la_propuesta_no_rellena_un_solo_criterio_ni_sugerencias_que_no_son_sacar_limites(en_encuadre):
+    run = en_encuadre
+    asistido.pedir_propuesta(run)
+    run.escribir(asistido.PROPUESTA, {**PROPUESTA_CASO2, "screening_criteria": {"name": "privacidad y viabilidad"},
+                                      "material_labels": [{"name": "Descripción del servidor", "label": "object"},
+                                                          {"name": "Situación Actual", "label": "constraint"}]})
+    t = tarjetas.tarjeta(run, {"espera": "dueno"})
+    assert "criterios_criba" not in t["valores"]             # el dueño ve los de por defecto y puede enviar
+    assert t["sugerencias"] == []                            # solo «de contexto a restricción»
+
+
+def test_el_ejemplo_de_framing_no_trae_numeros_que_copiar():
+    from tresia import papeles
+    ficha = papeles.componer_ficha("verifier", {"materials": []}, "framing")
+    assert '"min": 15' not in ficha and '"body": 600' not in ficha and '"portfolio_size": 10' not in ficha
+    assert "where the equipment is" in ficha

@@ -102,7 +102,9 @@ def valores_de_propuesta(p: dict) -> dict:
         "cobertura_obligatoria": "; ".join(p.get("must_cover") or []),
         "prohibiciones": p.get("forbidden", ""),
         "destinatarios": p.get("audience", ""),
-        "criterios_criba": "\n".join(f"{k}: {d}" for k, d in (p.get("screening_criteria") or {}).items()),
+        # Con menos de dos criterios el formulario no se puede enviar: mejor los de por defecto.
+        "criterios_criba": ("\n".join(f"{k}: {d}" for k, d in p["screening_criteria"].items())
+                            if len(p.get("screening_criteria") or {}) >= 2 else ""),
         "limite_cuerpo": lim.get("body") or "",
         "limite_anexo": lim.get("annex") or "",
         "cartera_n": p.get("portfolio_size") or "",
