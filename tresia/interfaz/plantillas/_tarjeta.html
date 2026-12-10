@@ -158,7 +158,8 @@
 
 {% elif t.tipo == "adopcion" %}
   <h2>Ciclo {{ t.ciclo }}: ¿adoptas la versión {{ t.version }}?</h2>
-  <p class="contexto">Versión {{ t.origen }}.</p>
+  <p class="contexto">Versión {{ t.origen }}. Coste conocido hasta ahora: {{ t.coste }}; {{ t.tiempo }} de llamadas
+    ({{ t.llamadas }} llamadas). Otro ciclo o una última pasada añaden más.</p>
   {% if t.respaldo %}<p class="mensaje error"><strong>Atención:</strong> {{ t.respaldo }}</p>{% endif %}
   {% if t.preguntas %}
   <div class="mensaje dueno">

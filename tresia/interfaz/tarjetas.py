@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 
 from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html
-from tresia.motor import Ejecucion, encuadre, fase_b, pasos
+from tresia.motor import Ejecucion, derivacion, encuadre, fase_b, pasos
 from tresia.motor.flujo import corregir_fusion
 from tresia.motor.informe import aviso_respaldo, origen_version
 
@@ -78,10 +78,27 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                     "alertas": run.leer(notas_ruta).get("alertas", []) if run.existe(notas_ruta) else [],
                     "veredictos": veredictos, "acciones": ACCION_CIERRE,
                     "preguntas": fase_b.preguntas_abiertas(run), "respaldo": aviso_respaldo(run),
-                    "origen": origen_version(actual)}
+                    "origen": origen_version(actual), **coste_legible(derivacion.acumulado(run))}
     if fase == "informe":
         return {"tipo": "informe", "html": md_a_html(run.leer("informe.md")) if run.existe("informe.md") else ""}
     return {"tipo": "otra", "detalle": estado.get("detalle", "")}
+
+
+def coste_legible(acum: dict) -> dict:
+    t = acum["total"]
+    return {"coste": f"{t['coste_usd']:.2f} USD" if t["coste_usd"] else "sin coste conocido",
+            "tiempo": f"{t['segundos'] / 60:.1f} min", "llamadas": t["llamadas"],
+            "con_anteriores": bool(acum["anteriores"].get("llamadas"))}
+
+
+def salidas(run: Ejecucion) -> dict | None:
+    """Las salidas finales (addendum §1.1): en el informe, antes o después de aprobarlo."""
+    if run.fase_actual != "informe":
+        return None
+    b = run.estado.get("fase_b", {})
+    return {"cerrada": run.estado["fases"]["informe"] == "hecha", "hay_adoptada": bool(b.get("version_adoptada")),
+            "adoptada": b.get("version_adoptada"), **coste_legible(derivacion.acumulado(run)),
+            "reabribles": [(k, derivacion.NOMBRE_FASE[k]) for k in derivacion.REABRIBLES]}
 
 
 # --- acciones del dueño ---------------------------------------------------------------------------

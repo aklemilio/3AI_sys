@@ -52,7 +52,7 @@ class ModeloFalso(Adaptador):
             texto = "Here is my attack:\n```json\n" + leer("atacante_c4.json") + "\n```"
         elif prompt.startswith("You did not build this version"):
             run = self.run_ref[0]
-            pend = next(p for k, p in run.estado["pendientes"].items() if k.endswith("_veredicto"))
+            pend = [p for k, p in run.estado["pendientes"].items() if k.endswith("_veredicto")][-1]   # el ciclo actual
             ranura = next(r for r, p in pend.items() if p["asignado"] == self.letra)
             texto = leer(f"{ranura}.json")
         else:

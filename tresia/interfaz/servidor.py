@@ -24,7 +24,7 @@ from markupsafe import Markup
 from tresia.interfaz import tarjetas as T
 from tresia.interfaz import vistas as V
 from tresia.interfaz.trabajo import Trabajos, ultimo_estado
-from tresia.motor import Ejecucion, manual
+from tresia.motor import Ejecucion, derivacion, manual
 from tresia.motor.ejecucion import FASES
 
 AQUI = Path(__file__).resolve().parent
@@ -114,7 +114,15 @@ class Aplicacion:
                 "modo": run.estado.get("config", {}).get("modo", "automatico"),
                 "sin_recursos": self.recursos is None, "motivo_sin_recursos": self.motivo_sin_recursos,
                 "hay_resultados": run.existe("grupos.json"), "hay_propuesta": bool(run.estado.get("fase_b", {}).get("versiones")),
-                "hay_informe": run.existe("informe.md")}
+                "hay_informe": run.existe("informe.md"),
+                "salidas": None if trabajando else T.salidas(run),
+                "deriva_de": self._deriva_de(run)}
+
+    def _deriva_de(self, run: Ejecucion) -> dict | None:
+        d = run.estado.get("deriva_de")
+        if not d:
+            return None
+        return {**d, "existe": self.carpeta(d["carpeta"]) is not None}
 
 
 class Manejador(BaseHTTPRequestHandler):
@@ -250,7 +258,7 @@ class Manejador(BaseHTTPRequestHandler):
             a.trabajos.lanzar(run.carpeta)
             return self._ir(f"/e/{run.carpeta.name}")
 
-        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
+        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|derivar|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident = m[1]
@@ -262,6 +270,16 @@ class Manejador(BaseHTTPRequestHandler):
         if m[2] == "avanzar":
             a.trabajos.lanzar(carpeta)
             return self._ir(f"/e/{ident}")
+
+        if m[2] == "derivar":
+            try:
+                nueva = derivacion.derivar(run, f.get("salida", ""), f.get("motivo", ""), f.get("desde") or None)
+            except (ValueError, RuntimeError) as e:
+                a.avisar(ident, "error", str(e))
+                return self._ir(f"/e/{ident}")
+            a.avisar(nueva.carpeta.name, "ok", f"Ejecución nueva, derivada de «{run.estado['nombre']}».")
+            a.trabajos.lanzar(nueva.carpeta)
+            return self._ir(f"/e/{nueva.carpeta.name}")
 
         if m[2] == "modo":
             modo = "manual" if f.get("modo") == "manual" else "automatico"
