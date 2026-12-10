@@ -9,8 +9,9 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["text", "type", "strength"],
+        "required": ["quote", "text", "type", "strength"],
         "properties": {
+          "quote": {"type": "string", "minLength": 1},
           "text": {"type": "string"},
           "type": {"enum": ["source", "reasoning", "owner", "position"]},
           "url": {"type": ["string", "null"]},

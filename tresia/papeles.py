@@ -64,10 +64,24 @@ def _formatear(valor) -> str:
     return "```json\n" + json.dumps(valor, ensure_ascii=False, indent=1) + "\n```"
 
 
+def solo_tarea(cuerpo: str, tarea: str) -> str:
+    """Del SKILL del verificador, la introducción, la tarea pedida y las reglas: las
+    demás tareas gastan contexto (8192 tokens en el servidor) sin servir de nada."""
+    tareas = re.search(r"^## Tasks.*$", cuerpo, re.MULTILINE)
+    reglas = re.search(r"^## Rules", cuerpo, re.MULTILINE)
+    if not tareas or not reglas:
+        return cuerpo
+    bloques = re.split(r"(?m)^(?=### )", cuerpo[tareas.end():reglas.start()])
+    elegido = next((x for x in bloques if x.startswith(f"### {tarea}\n")), None)
+    if elegido is None:
+        return cuerpo
+    return f"{cuerpo[:tareas.end()]}\n\n{elegido.strip()}\n\n{cuerpo[reglas.start():]}"
+
+
 def componer_ficha(papel: str, entradas: dict, tarea: str | None = None) -> str:
     """Prompt completo: papel + tarea (si es del verificador) + entradas del caso."""
     p = cargar(papel)
-    partes = [p.cuerpo]
+    partes = [solo_tarea(p.cuerpo, tarea) if tarea else p.cuerpo]
     if tarea:
         partes.append(f"## Task for this call\nRun ONLY the task «{tarea}» described above.")
     if entradas:

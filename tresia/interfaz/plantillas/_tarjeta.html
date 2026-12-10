@@ -123,7 +123,7 @@
       </tbody></table>
     </details>
     {% endif %}
-    <label>Motivo de tu cambio <input name="motivo" maxlength="300"></label>
+    <label>Motivo de tu cambio <textarea name="motivo" rows="3" maxlength="4000"></textarea></label>
     <button class="secundario">Aplicar los cambios marcados</button>
   </form>
   <form method="post" action="/e/{{ id }}/accion/cartera_aprobar">
@@ -150,7 +150,7 @@
       {% endfor %}
       {% if c.recommendation %}<p class="recomendacion">Recomendación del árbitro: {{ c.recommendation }}</p>{% endif %}
       <p class="consecuencia">Si no respondes: {{ c.default }}.</p>
-      <label>Nota (opcional) <input name="n_{{ c.finding }}" maxlength="300"></label>
+      <label>Nota (opcional) <textarea name="n_{{ c.finding }}" rows="2" maxlength="2000"></textarea></label>
     </fieldset>
     {% endfor %}
     <button>Registrar mis decisiones</button>
@@ -158,6 +158,15 @@
 
 {% elif t.tipo == "adopcion" %}
   <h2>Ciclo {{ t.ciclo }}: ¿adoptas la versión {{ t.version }}?</h2>
+  <p class="contexto">Versión {{ t.origen }}.</p>
+  {% if t.respaldo %}<p class="mensaje error"><strong>Atención:</strong> {{ t.respaldo }}</p>{% endif %}
+  {% if t.preguntas %}
+  <div class="mensaje dueno">
+    <p><strong>Preguntas abiertas para ti ({{ t.preguntas|length }}).</strong> Siguen en la sección «Pendiente del dueño» del entregable;
+      puedes responderlas en el motivo si pides otra vuelta.</p>
+    <ol>{% for p in t.preguntas %}<li>{{ p.texto }}</li>{% endfor %}</ol>
+  </div>
+  {% else %}<p class="contexto">No hay preguntas abiertas para ti.</p>{% endif %}
   {% if t.alertas %}
   <p class="contexto">Alertas del verificador determinista:</p>
   <ul>{% for a in t.alertas %}<li>{{ a }}</li>{% endfor %}</ul>
@@ -176,7 +185,8 @@
     {% for clave, nombre, consecuencia in t.acciones %}
     <label class="opcion"><input type="radio" name="accion" value="{{ clave }}" required> <strong>{{ nombre }}</strong>: {{ consecuencia }}</label>
     {% endfor %}
-    <label>Motivo (se pasa al constructor si pides otra vuelta) <input name="motivo" maxlength="500"></label>
+    <label>Motivo (obligatorio; queda en el informe y se pasa al constructor si pides otra vuelta)
+      <textarea name="motivo" rows="3" maxlength="4000" required></textarea></label>
     <p class="consecuencia">Si no respondes, el proceso queda detenido aquí.</p>
     <button>Registrar la decisión</button>
   </form>

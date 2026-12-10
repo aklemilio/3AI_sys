@@ -8,8 +8,9 @@ from __future__ import annotations
 
 import html
 import re
-import unicodedata
 
+from tresia.calculo import citas
+from tresia.calculo import fuentes as F
 from tresia.motor import Ejecucion
 from tresia.motor.ejecucion import FASES
 
@@ -50,6 +51,8 @@ def nombre_ranura(paso: str, ranura: str) -> str:
             "constructor": "Constructor", "correccion": "Constructor: corrección",
             "ultima_pasada": "Constructor: última pasada", "ataque": "Atacante", "arbitraje": "Árbitro",
             "veredicto": f"Evaluador {n}", "verificacion": "Verificador: " + TAREA.get(ranura, "tarea"),
+            "verificacion_correccion": "Verificador: afirmaciones de la corrección",
+            "verificacion_final": "Verificador: afirmaciones de la última pasada",
         }.get(sub, "Paso de la fase B")
         return f"{nombre} (ciclo {ciclo})"
     return "Paso del motor"
@@ -289,15 +292,49 @@ def resultados(run: Ejecucion) -> dict:
 
 
 # --- propuesta final y su porqué --------------------------------------------------------------------
-def _normal(t: str) -> str:
-    t = unicodedata.normalize("NFKC", t).lower()
-    t = re.sub(r"[*_`#>\[\]()|“”\"'’]", " ", t)
-    return " ".join(t.split())
+def _marcar_citas(texto: str, tramos: dict[int, tuple[int, int, str, str]]) -> str:
+    """Resalta cada cita localizada en el Markdown antes de pasarlo a HTML. Los
+    marcadores son caracteres de uso privado que sobreviven a ``md_a_html``; una cita
+    de varias líneas solo lleva un ancla al principio, para no romper la estructura."""
+    inicios: dict[int, list[str]] = {}
+    finales: dict[int, list[str]] = {}
+    for n, (a, b, _, _) in tramos.items():
+        inicios.setdefault(a, []).append(f"\ue000{n}\ue001")
+        if "\n" not in texto[a:b]:
+            finales.setdefault(b, []).append(f"\ue002{n}\ue003")
+    salida, previo = [], 0
+    for pos in sorted(set(inicios) | set(finales)):
+        salida += [texto[previo:pos], *finales.get(pos, []), *inicios.get(pos, [])]
+        previo = pos
+    cuerpo = md_a_html("".join(salida) + texto[previo:])
+
+    def inicio(m):
+        n = int(m[1])
+        _, _, icono, tipo = tramos[n]
+        cerrada = f"\ue002{n}\ue003" in cuerpo
+        return (f'<mark id="af{n}" title="{html.escape(tipo, quote=True)}">{icono} ' if cerrada
+                else f'<a id="af{n}" class="ancla" title="{html.escape(tipo, quote=True)}">{icono}</a> ')
+    cuerpo = re.sub("\ue000(\\d+)\ue001", inicio, cuerpo)
+    return re.sub("\ue002\\d+\ue003", "</mark>", cuerpo)
+
+
+def _respaldo(c: dict, registro: dict) -> tuple[str, str, str]:
+    """(icono, tipo, estado de la fuente). 🔗 solo si el motor encontró el fragmento en la
+    página; una «fuente» sin comprobar cuenta como razonamiento sin respaldo (addendum §2)."""
+    if c.get("type") != "source":
+        icono, tipo = RESPALDO.get(c.get("type"), ("•", c.get("type", "")))
+        return icono, tipo, ""
+    e = registro.get(F.clave(c["url"], c.get("fragment") or "")) if c.get("url") else None
+    if e and e["estado"] == F.VERIFICADA and c.get("fragment"):
+        return *RESPALDO["source"], ESTADO_FUENTE[F.VERIFICADA]
+    estado = (ESTADO_FUENTE.get(e["estado"], e["estado"]) if e else
+              "no está en el registro de fuentes" if c.get("url") else "sin URL")
+    return "🧠", "Fuente sin comprobar: cuenta como razonamiento", estado
 
 
 def propuesta(run: Ejecucion) -> dict | None:
     """El entregable (adoptado o el último) con sus afirmaciones, su respaldo, la
-    fuente y la primera versión en la que aparece cada una."""
+    cita literal y la primera versión en la que aparece cada una."""
     b = run.estado.get("fase_b", {})
     versiones = b.get("versiones", [])
     if not versiones:
@@ -307,6 +344,8 @@ def propuesta(run: Ejecucion) -> dict | None:
     texto = run.leer(version["ruta"])
     indice = versiones.index(version)
 
+    # Solo valen las afirmaciones extraídas de esta misma versión; si no las hay, se
+    # muestran las de la última anterior con un aviso destacado.
     claims, de_version = [], None
     for v in reversed(versiones[: indice + 1]):
         ruta = f"faseB/ciclo_{v['ciclo']}/verificador_claims_{v['nombre']}.json"
@@ -314,31 +353,35 @@ def propuesta(run: Ejecucion) -> dict | None:
             claims, de_version = run.leer(ruta).get("claims", []), v["nombre"]
             break
 
-    fuentes = {e["url"]: e for e in (run.leer("fuentes.json").values() if run.existe("fuentes.json") else [])}
-    textos = [(v["nombre"], v["ciclo"], v["paso"], _normal(run.leer(v["ruta"]))) for v in versiones[: indice + 1]
+    registro = run.leer("fuentes.json") if run.existe("fuentes.json") else {}
+    textos = [(v["nombre"], v["ciclo"], v["paso"], run.leer(v["ruta"])) for v in versiones[: indice + 1]
               if run.existe(v["ruta"])]
-    cuerpo = md_a_html(texto)
-    salida = []
+    tramos, salida = {}, []
     for i, c in enumerate(claims, 1):
-        norm = _normal(c.get("text", ""))
+        cita = c.get("quote") or ""
+        icono, tipo, estado_fuente = _respaldo(c, registro)
+        tramo = citas.localizar(cita, texto) if cita else None
+        if tramo:
+            tramos[i] = (*tramo, icono, tipo)
         origen = next((f"{n} (ciclo {ci}, {'construcción' if p == 'constructor' else 'corrección'})"
-                       for n, ci, p, t in textos if norm and norm in t), None)
-        icono, tipo = RESPALDO.get(c.get("type"), ("•", c.get("type", "")))
-        if not re.match(r"https?://", c.get("url") or ""):   # nada de javascript: ni rutas raras en los enlaces
-            c = {**c, "url": ""}
-        fuente = fuentes.get(c["url"]) if c["url"] else None
-        marca = False
-        literal = html.escape(c.get("text", ""), quote=True)
-        if literal and literal in cuerpo:
-            cuerpo = cuerpo.replace(literal, f'<mark id="af{i}" title="{tipo}">{icono} {literal}</mark>', 1)
-            marca = True
-        salida.append({"n": i, "texto": c.get("text", ""), "icono": icono, "tipo": tipo,
+                       for n, ci, p, t in textos if cita and citas.localizar(cita, t)), None)
+        url = c.get("url") or ""
+        if not re.match(r"https?://", url):   # nada de javascript: ni rutas raras en los enlaces
+            url = ""
+        salida.append({"n": i, "texto": c.get("text", ""), "cita": cita, "localizada": bool(tramo),
+                       "icono": icono, "tipo": tipo,
                        "solidez": SOLIDEZ.get(c.get("strength"), c.get("strength", "")),
                        "solidez_modelo": SOLIDEZ.get(c.get("model_strength"), c.get("model_strength", "")),
-                       "url": c.get("url", ""),
-                       "fragmento": c.get("fragment", ""), "premisas": c.get("premises", []), "nota": c.get("note", ""),
-                       "estado_fuente": ESTADO_FUENTE.get(fuente["estado"], fuente["estado"]) if fuente else
-                       ("no está en el registro de fuentes" if c.get("url") else ""),
-                       "origen": origen or "no localizada literalmente en ninguna versión", "marcada": marca})
-    return {"version": nombre, "adoptada": bool(b.get("version_adoptada")), "html": cuerpo, "afirmaciones": salida,
-            "afirmaciones_de": de_version}
+                       "url": url, "fragmento": c.get("fragment", ""), "premisas": c.get("premises", []),
+                       "nota": c.get("note", ""), "estado_fuente": estado_fuente,
+                       "origen": origen or ("sin cita literal" if not cita else "la cita no está en ninguna versión"),
+                       "marcada": bool(tramo)})
+    aviso = None
+    if de_version is None:
+        aviso = f"El verificador todavía no ha extraído las afirmaciones de la versión {nombre}."
+    elif de_version != nombre:
+        aviso = (f"Las afirmaciones son de la versión {de_version}, no de la {nombre} que se muestra: "
+                 "algunas pueden no aplicar ya. Falta extraerlas de esta versión.")
+    sin_localizar = sum(not a["localizada"] for a in salida)
+    return {"version": nombre, "adoptada": bool(b.get("version_adoptada")), "html": _marcar_citas(texto, tramos),
+            "afirmaciones": salida, "afirmaciones_de": de_version, "aviso": aviso, "sin_localizar": sin_localizar}

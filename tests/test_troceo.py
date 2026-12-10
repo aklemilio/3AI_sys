@@ -80,8 +80,8 @@ class VerificadorDeterminista(Adaptador):
 def responder(prompt):
     tarea = re.search(r"Run ONLY the task «([\w-]+)»", prompt).group(1)
     if tarea == "claims":
-        return {"claims": [{"text": f, "type": "position", "strength": "unsupported"}
-                           for f in frases(entrada(prompt, "text")) if re.search(r"\d", f)]}
+        return {"claims": [{"quote": f, "text": f, "type": "position", "strength": "unsupported"}
+                           for f in frases(entrada(prompt, "text")) if re.search(r"\d", f) and len(f) >= 12]}
     if tarea == "compliance":
         return {"violations": [f for f in frases(entrada(prompt, "text")) if "Lebanon" in f]}
     if tarea == "timeline-table":

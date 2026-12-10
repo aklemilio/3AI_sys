@@ -4,6 +4,11 @@ Pasos de cada ciclo:
   constructor → verificacion → ataque → verificacion_ataque → arbitraje →
   disposiciones (⛔ tarjetas) → correccion → verificacion_correccion → veredicto →
   adopcion (⛔: adoptar, última pasada u otro ciclo)
+La última pasada vuelve a la adopción a través de ``verificacion_final``.
+
+Cada versión nueva pasa por la tarea «claims» del verificador antes de que nadie
+la juzgue: las afirmaciones que ve el dueño son siempre las de la versión que se
+adopta, con su cita literal localizada en el texto (ADDENDUM-prueba2 §2).
 
 Los pasos con modelo preparan fichas (modo manual o automático); los deterministas
 se ejecutan solos; los ⛔ esperan una decisión registrada del dueño.
@@ -14,18 +19,22 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
+from tresia.calculo import citas, pendientes
 from tresia.calculo.fuentes import VERIFICADA
 from tresia.motor import manual
 from tresia.motor.encuadre import materiales_para_papeles
 from tresia.motor.ejecucion import Ejecucion
 from tresia.motor.llamadas import _anotar_aviso, rotacion
 from tresia.motor.pasos import opciones_para_criba
-from tresia.motor.verificador import (aplicar_comprobacion_a_afirmaciones, comprobacion_activa, estado_de_fuentes,
+from tresia.motor.verificador import (anotar_citas, aplicar_comprobacion_a_afirmaciones, comprobacion_activa,
+                                      estado_de_fuentes,
                                       registrar_fuentes_de_salida, verificar_version)
 
 PASOS_B = ["constructor", "verificacion", "ataque", "verificacion_ataque", "arbitraje", "disposiciones",
            "correccion", "verificacion_correccion", "veredicto", "adopcion"]
-PASOS_CON_MODELO = {"constructor", "verificacion", "ataque", "arbitraje", "correccion", "veredicto", "ultima_pasada"}
+PASOS_CON_MODELO = {"constructor", "verificacion", "ataque", "arbitraje", "correccion", "verificacion_correccion",
+                    "veredicto", "ultima_pasada", "verificacion_final"}
+PASOS_AFIRMACIONES = ("verificacion", "verificacion_correccion", "verificacion_final")
 PASOS_DUENO = {"disposiciones", "adopcion"}
 ACCIONES_CIERRE = ("adoptar", "ultima_pasada", "otro_ciclo")
 
@@ -65,10 +74,12 @@ def _anterior(run: Ejecucion) -> dict | None:
     return v[-2] if len(v) > 1 else None
 
 
-def _registrar_version(run: Ejecucion, nombre: str, ruta: str, cambios: str, paso: str) -> dict:
+def _registrar_version(run: Ejecucion, nombre: str, ruta: str, cambios: str, paso: str,
+                       origen: dict | None = None) -> dict:
     with run.cerrojo:
         b = run.estado["fase_b"]
-        entrada = {"nombre": nombre, "ruta": ruta, "cambios": cambios, "ciclo": b["ciclo"], "paso": paso}
+        entrada = {"nombre": nombre, "ruta": ruta, "cambios": cambios, "ciclo": b["ciclo"], "paso": paso,
+                   "origen": origen or {}}
         b["versiones"].append(entrada)
         run.guardar()
         return entrada
@@ -76,11 +87,71 @@ def _registrar_version(run: Ejecucion, nombre: str, ruta: str, cambios: str, pas
 
 # --- entradas comunes -------------------------------------------------------------------------
 def decisiones_vinculantes(run: Ejecucion) -> list[str]:
-    """Decisiones del dueño que obligan a los papeles (lección: son vinculantes)."""
+    """Decisiones del dueño que obligan a los papeles (lección: son vinculantes): las
+    declaradas como tales, las de la cartera, las disposiciones que eligió él (no las
+    que se tomaron por defecto) y los motivos con los que pidió otra vuelta."""
     salida = [d["texto"] for d in run.decisiones() if d["tipo"] == "decision_vinculante"]
     salida += [f"Portfolio: {d['motivo'] or 'owner decision'} ({d['tipo']} {', '.join(d['ids'])})"
                for d in run.decisiones("cartera") if d["tipo"] in ("anadir", "quitar")]
+    nombres: dict = {}
+    for d in run.decisiones("fase_b"):
+        if d["tipo"] == "disposicion" and not d.get("por_defecto"):
+            ciclo = d.get("ciclo")
+            if ciclo not in nombres:
+                r = f"{_carpeta(ciclo)}/ataque.json"
+                ataque = run.leer(r) if run.existe(r) else {}
+                nombres[ciclo] = {h.get("id"): h.get("name", "") for h in
+                                  ataque.get("findings", []) + ataque.get("additions", [])}
+            nombre = nombres[ciclo].get(d["hallazgo"], "")
+            salida.append(f"Cycle {ciclo}, finding {d['hallazgo']}" + (f" «{nombre}»" if nombre else "")
+                          + f": the owner chose «{d['opcion']}»" + (f". Note: {d['nota']}" if d.get("nota") else "")
+                          + ". Do not reopen it.")
+        elif d["tipo"] == "cierre_ciclo" and d.get("accion") != "adoptar" and d.get("motivo"):
+            salida.append(f"Owner, closing cycle {d['ciclo']}: {d['motivo']}")
     return salida
+
+
+# --- preguntas abiertas para el dueño ------------------------------------------------------------
+PREGUNTAS = "faseB/preguntas.json"
+
+
+def preguntas(run: Ejecucion) -> list[dict]:
+    """Todas las preguntas para el dueño: {id, texto, desde, resuelta_en, como}."""
+    return run.leer(PREGUNTAS) if run.existe(PREGUNTAS) else []
+
+
+def preguntas_abiertas(run: Ejecucion) -> list[dict]:
+    return [p for p in preguntas(run) if not p.get("resuelta_en")]
+
+
+def _actualizar_preguntas(run: Ejecucion, version: dict) -> list[dict]:
+    """Une las preguntas de esta versión a las abiertas, aplica las que el constructor
+    resolvió (con el cómo) y escribe la sección «Pendiente del dueño» del entregable.
+    Una pregunta solo deja de estar abierta si alguien la resuelve explícitamente."""
+    lista = preguntas(run)
+    cambios = run.leer(version["cambios"]) if run.existe(version["cambios"]) else {}
+    resueltas = {r["id"]: r.get("how", "") for r in cambios.get("resolved_questions", [])
+                 if isinstance(r, dict) and r.get("id")}
+    for p in lista:
+        if not p.get("resuelta_en") and p["id"] in resueltas:
+            p["resuelta_en"], p["como"] = version["nombre"], resueltas[p["id"]]
+    abiertas = {citas.normalizar(p["texto"]) for p in lista if not p.get("resuelta_en")}
+    for q in cambios.get("open_questions_for_owner", []):
+        if isinstance(q, str) and q.strip() and citas.normalizar(q) not in abiertas:
+            abiertas.add(citas.normalizar(q))
+            lista.append({"id": f"P{len(lista) + 1}", "texto": q.strip(), "desde": version["nombre"],
+                          "resuelta_en": None, "como": ""})
+    run.escribir(PREGUNTAS, lista)
+    run.escribir(version["ruta"], pendientes.poner(run.leer(version["ruta"]),
+                                                   [p["texto"] for p in lista if not p.get("resuelta_en")]))
+    return lista
+
+
+def _preguntas_para_constructor(run: Ejecucion) -> dict:
+    abiertas = preguntas_abiertas(run)
+    if not abiertas:
+        return {}
+    return {"open_questions": [{"id": p["id"], "question": p["texto"]} for p in abiertas]}
 
 
 def registrar_decision_vinculante(run: Ejecucion, texto: str) -> None:
@@ -187,8 +258,19 @@ def _hallazgos_con_disposiciones(run: Ejecucion, ciclo: int) -> list[dict]:
     salida = []
     for h in ataque.get("findings", []) + ataque.get("additions", []):
         d = disp.get(h.get("id")) or disp.get(h.get("name"), {})    # ejecuciones antiguas: tarjeta por nombre
-        salida.append({**h, "owner_disposition": d.get("opcion", "not decided"), "owner_note": d.get("nota", "")})
+        salida.append({**h, "owner_disposition": d.get("opcion", "not decided"), "owner_note": d.get("nota", ""),
+                       "disposition_by_default": d.get("origen") == "por_defecto"})
     return salida
+
+
+def _decididos(run: Ejecucion, ciclo: int) -> list[dict]:
+    """Lo que el constructor aplica: nada «no decidido» se aplica de forma provisional."""
+    todos = _hallazgos_con_disposiciones(run, ciclo)
+    sin_decidir = [h.get("id") or h.get("name", "") for h in todos if h["owner_disposition"] == "not decided"]
+    if sin_decidir:
+        _anotar_aviso(run, f"Ciclo {ciclo}: {len(sin_decidir)} hallazgos sin disposición del dueño no se pasan al "
+                           f"constructor ({', '.join(sin_decidir)}).")
+    return [h for h in todos if h["owner_disposition"] != "not decided"]
 
 
 def _marcas_de_partes(ficha: dict) -> dict:
@@ -218,7 +300,8 @@ def _preparar(run: Ejecucion, paso: str) -> None:
                         "materials": materiales_para_papeles(run)}
         else:
             entradas = {"mode": "correct", **comunes, "previous_version": run.leer(actual["ruta"]),
-                        "findings_with_dispositions": _pendientes_del_ciclo_anterior(run, ciclo - 1)}
+                        "findings_with_dispositions": _pendientes_del_ciclo_anterior(run, ciclo - 1),
+                        **_preguntas_para_constructor(run)}
         entradas |= {"length_limits": ficha.get("limites", {}), **_marcas_de_partes(ficha),
                      "forbidden_content": ficha.get("prohibiciones"), "source_register": _registro_fuentes_verificadas(run)}
         manual.preparar_ficha(run, np, "constructor", "builder", entradas, f"{carpeta}/cambios_{nombre}.json",
@@ -234,6 +317,11 @@ def _preparar(run: Ejecucion, paso: str) -> None:
             manual.preparar_ficha(run, np, tarea, "verifier", entradas,
                                   f"{carpeta}/verificador_{tarea}_{actual['nombre']}.json",
                                   tarea=tarea, asignado="verificador")
+
+    elif paso in ("verificacion_correccion", "verificacion_final"):
+        manual.preparar_ficha(run, np, "claims", "verifier", {"text": run.leer(actual["ruta"])},
+                              f"{carpeta}/verificador_claims_{actual['nombre']}.json",
+                              tarea="claims", asignado="verificador")
 
     elif paso == "ataque":
         entradas = {"version": run.leer(actual["ruta"]), "change_register": run.leer(actual["cambios"]),
@@ -251,10 +339,11 @@ def _preparar(run: Ejecucion, paso: str) -> None:
     elif paso in ("correccion", "ultima_pasada"):
         sufijo = ".1" if paso == "correccion" else f".{sum(v['ciclo'] == ciclo for v in b['versiones'])}"
         nombre = f"v{ciclo}{sufijo}"
-        hallazgos = (_hallazgos_con_disposiciones(run, ciclo) if paso == "correccion"
-                     else _condiciones_del_veredicto(run, ciclo))
+        hallazgos = (_decididos(run, ciclo) if paso == "correccion"
+                     else _motivo_del_dueno(run, ciclo, "ultima_pasada") + _condiciones_del_veredicto(run, ciclo))
         entradas = {"mode": "correct", **comunes, "previous_version": run.leer(actual["ruta"]),
-                    "findings_with_dispositions": hallazgos, "length_limits": ficha.get("limites", {}),
+                    "findings_with_dispositions": hallazgos, **_preguntas_para_constructor(run),
+                    "length_limits": ficha.get("limites", {}),
                     **_marcas_de_partes(ficha),
                     "forbidden_content": ficha.get("prohibiciones"),
                     "source_register": _registro_fuentes_verificadas(run)}
@@ -266,7 +355,7 @@ def _preparar(run: Ejecucion, paso: str) -> None:
         entradas = {"version": run.leer(actual["ruta"]), "change_register": cambios, **comunes,
                     "findings_with_dispositions": _hallazgos_con_disposiciones(run, ciclo),
                     "verifier_notes": _notas_verificador(run, ciclo, actual["nombre"]),
-                    "open_items": cambios.get("open_questions_for_owner", [])}
+                    "open_items": [p["texto"] for p in preguntas_abiertas(run)]}
         for i, letra in enumerate(rot["evaluadores"], 1):
             manual.preparar_ficha(run, np, f"V{i}", "cross-verdict", entradas, f"{carpeta}/veredicto_V{i}.json",
                                   asignado=letra)
@@ -287,10 +376,15 @@ def _condiciones_del_veredicto(run: Ejecucion, ciclo: int) -> list[dict]:
     return salida
 
 
+def _motivo_del_dueno(run: Ejecucion, ciclo: int, accion: str) -> list[dict]:
+    """El motivo con el que el dueño pidió la vuelta, como primera instrucción (la última)."""
+    motivos = [d.get("motivo", "") for d in run.decisiones("fase_b")
+               if d["tipo"] == "cierre_ciclo" and d.get("ciclo") == ciclo and d.get("accion") == accion]
+    return [{"id": "OWNER", "problem": motivos[-1], "owner_disposition": "apply"}] if motivos and motivos[-1] else []
+
+
 def _pendientes_del_ciclo_anterior(run: Ejecucion, ciclo: int) -> list[dict]:
-    motivo = [d.get("motivo", "") for d in run.decisiones("fase_b") if d["tipo"] == "cierre_ciclo" and d.get("ciclo") == ciclo]
-    return [{"id": "OWNER", "problem": m, "owner_disposition": "apply"} for m in motivo if m] + \
-        _condiciones_del_veredicto(run, ciclo)
+    return _motivo_del_dueno(run, ciclo, "otro_ciclo") + _condiciones_del_veredicto(run, ciclo)
 
 
 # --- pasos deterministas ----------------------------------------------------------------------
@@ -320,7 +414,9 @@ def _al_completar(run: Ejecucion, paso: str) -> None:
     if paso in ("constructor", "correccion", "ultima_pasada"):
         pend = run.estado["pendientes"][nombre_paso(ciclo, paso)]["constructor"]
         nombre = pend["destino_texto"].rsplit("version_", 1)[1].removesuffix(".md")
-        _registrar_version(run, nombre, pend["destino_texto"], pend["destino"], paso)
+        origen = {"via": pend.get("via", "manual"), "intentos": pend.get("intentos", 1)}
+        version = _registrar_version(run, nombre, pend["destino_texto"], pend["destino"], paso, origen)
+        _actualizar_preguntas(run, version)
         _verificar_determinista(run, ciclo)
     elif paso == "ataque":
         datos, avisos = normalizar_ataque(run.leer(f"{carpeta}/ataque.json"))
@@ -331,19 +427,22 @@ def _al_completar(run: Ejecucion, paso: str) -> None:
     elif paso == "arbitraje":
         ruta = f"{carpeta}/tarjetas.json"
         run.escribir(ruta, normalizar_tarjetas(run.leer(ruta), run.leer(f"{carpeta}/ataque.json")))
-    elif paso == "verificacion":
-        nombre = version_actual(run)["nombre"]
-        r = f"{carpeta}/verificador_claims_{nombre}.json"
+    elif paso in PASOS_AFIRMACIONES:
+        actual = version_actual(run)
+        r = f"{carpeta}/verificador_claims_{actual['nombre']}.json"
         if run.existe(r):   # fuentes que el verificador encontró en el texto, con su fragmento
-            registrar_fuentes_de_salida(run, run.leer(r), f"afirmaciones:{nombre}")
+            registrar_fuentes_de_salida(run, run.leer(r), f"afirmaciones:{actual['nombre']}")
             aplicar_comprobacion_a_afirmaciones(run, r)
+            if faltan := anotar_citas(run, r, run.leer(actual["ruta"])):
+                _anotar_aviso(run, f"Afirmaciones de {actual['nombre']}: {faltan} citas no están literalmente en el "
+                                   "texto; se muestran como no localizadas.")
 
 
 SIGUIENTE = {
     "constructor": "verificacion", "verificacion": "ataque", "ataque": "verificacion_ataque",
     "verificacion_ataque": "arbitraje", "arbitraje": "disposiciones", "disposiciones": "correccion",
     "correccion": "verificacion_correccion", "verificacion_correccion": "veredicto", "veredicto": "adopcion",
-    "ultima_pasada": "adopcion",
+    "ultima_pasada": "verificacion_final", "verificacion_final": "adopcion",
 }
 
 
@@ -377,8 +476,6 @@ def avanzar_fase_b(run: Ejecucion, recursos=None) -> EstadoB:
             _ir_a(run, SIGUIENTE[paso])
         elif paso == "verificacion_ataque":
             _ir_a(run, SIGUIENTE[paso])     # las fuentes del ataque ya se registraron al recibirlo
-        elif paso == "verificacion_correccion":
-            _ir_a(run, SIGUIENTE[paso])     # la verificación determinista se hizo al recibir la corrección
         elif paso == "disposiciones":
             tarjetas = run.leer(f"{_carpeta(ciclo)}/tarjetas.json")["cards"]
             disp = run.leer(f"{_carpeta(ciclo)}/disposiciones.json") if run.existe(f"{_carpeta(ciclo)}/disposiciones.json") else {}
@@ -418,6 +515,9 @@ def decidir_cierre_ciclo(run: Ejecucion, accion: str, motivo: str = "") -> Estad
     """⛔ Al final del ciclo: «adoptar», «ultima_pasada» u «otro_ciclo»."""
     if accion not in ACCIONES_CIERRE:
         raise ValueError(f"Acción no válida: {accion}. Usa {', '.join(ACCIONES_CIERRE)}.")
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValueError("Escribe el motivo de la decisión: queda en el registro y en el informe.")
     b = estado_b(run)
     if b["paso"] != "adopcion":
         raise RuntimeError("El ciclo todavía no ha llegado a la adopción.")

@@ -20,6 +20,8 @@
     "merges": {"type": "array", "items": {"type": "object", "required": ["programme", "options"]}},
     "deferred": {"type": "array", "items": {"type": "object", "required": ["option", "reason"]}},
     "builder_decisions_without_instruction": {"type": "array", "items": {"type": "string"}},
-    "open_questions_for_owner": {"type": "array", "items": {"type": "string"}}
+    "open_questions_for_owner": {"type": "array", "items": {"type": "string"}},
+    "resolved_questions": {"type": "array", "items": {"type": "object", "required": ["id", "how"],
+                           "properties": {"id": {"type": "string"}, "how": {"type": "string", "minLength": 1}}}}
   }
 }

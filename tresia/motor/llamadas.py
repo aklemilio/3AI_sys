@@ -86,7 +86,7 @@ def ejecutar_ranura(run: Ejecucion, paso: str, ranura: str, adaptador: Adaptador
                 continue
             _anotar_aviso(run, f"{paso} {ranura}: el modelo no respondió ({e}). La ficha queda para el modo manual.")
             return ResultadoRanura(ranura, ok=False, errores=[str(e)], pasa_a_manual=True)
-        res = manual.recibir_respuesta(run, paso, ranura, r.texto)
+        res = manual.recibir_respuesta(run, paso, ranura, r.texto, via="modelo")
         if res.ok:
             return ResultadoRanura(ranura, ok=True)
         if res.ficha_reintento:
@@ -181,6 +181,10 @@ def candidatos_verificador(run: Ejecucion | None, perfil: dict, prompt: str | No
     descarte deja un aviso visible. Lista vacía = el verificador pasa a modo manual."""
     candidatos, motivos = [], []
     principal = adaptadores.crear(perfil["verificador"])
+    if run is not None and run.estado.get("verificador_servidor") != perfiles.identidad(perfil["verificador"]):
+        with run.cerrojo:      # para saber después qué tareas hizo el respaldo (nunca se muestra el modelo)
+            run.estado["verificador_servidor"] = perfiles.identidad(perfil["verificador"])
+            run.guardar()
     ok, motivo = principal.disponible()
     if ok and prompt is not None and hasattr(principal, "cabe"):
         ok, motivo = principal.cabe(prompt)
@@ -209,6 +213,22 @@ def candidatos_verificador(run: Ejecucion | None, perfil: dict, prompt: str | No
         elif not ok:
             _anotar_aviso(run, "Se usa el modelo de respaldo, fuera de la rotación (" + "; ".join(motivos) + ").")
     return candidatos
+
+
+def usos_del_respaldo(run: Ejecucion) -> list[tuple[str, str]]:
+    """(paso, ranura) de las tareas del verificador que no hizo el verificador del
+    servidor sino el respaldo. Las pegadas a mano en modo manual no cuentan."""
+    principal = run.estado.get("verificador_servidor")
+    if not principal:
+        return []
+    salida = []
+    for paso, ranuras in run.estado.get("pendientes", {}).items():
+        for ranura, p in ranuras.items():
+            ident = run.estado.get("identidades", {}).get(f"{paso}:{ranura}")
+            if (p.get("papel") == "verifier" and p.get("estado") == "recibida" and p.get("via") != "manual"
+                    and ident and ident != principal):
+                salida.append((paso, ranura))
+    return salida
 
 
 def elegir_verificador(run: Ejecucion | None, perfil: dict, prompt: str | None = None) -> tuple[Adaptador | None, str]:

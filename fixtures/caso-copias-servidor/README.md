@@ -33,4 +33,5 @@ No se copiaron `prompts/` ni el resto de `respuestas/`: repiten lo anterior.
 - Cuerpo 567 palabras, anexo 288 (límites 600 y 300).
 - Cero alertas de recorte (v1.1: el cuerpo pasó de 625 a 586; v1.2: de 586 a 567; los dos dentro del límite).
 - Las 7 secciones renombradas (sin códigos ni numeración) se reconocen; «Opciones aplazadas» pasó a línea de texto. La única sección perdida es «Pendiente del dueño», que el constructor borró: es un fallo real, no una falsa alarma.
-- Las 6 preguntas abiertas para el dueño están en `faseB/ciclo_1/cambios_v1.2.json` (prueba del hito 9).
+- Las 6 preguntas abiertas para el dueño están en `faseB/ciclo_1/cambios_v1.2.json`. Con el motor del hito 7, la misma salida del constructor conserva la sección «Pendiente del dueño» con las 6 preguntas (la escribe el motor y no cuenta en los límites) y el informe las muestra.
+- La ejecución real no tiene afirmaciones de v1.2 (solo de v1): el panel de la propuesta lo avisa. Las pruebas del hito 7 vuelven a extraerlas sobre v1.2 con cita literal.

@@ -75,7 +75,7 @@ def test_flujo_comprueba_fuentes_y_mide_consumo(entorno, monkeypatch):  # noqa: 
 
     fase_b.decidir_tarjetas(run, usar_por_defecto=True)
     avanzar(run, recursos)
-    fase_b.decidir_cierre_ciclo(run, "adoptar")
+    fase_b.decidir_cierre_ciclo(run, "adoptar", "Suficiente")
     avanzar(run, recursos)
 
     lineas = consumo.llamadas(run)
@@ -94,11 +94,11 @@ def test_la_solidez_de_una_fuente_la_decide_la_comprobacion(tmp_path, monkeypatc
 
     run = Ejecucion.crear(tmp_path, "x")
     claims = {"claims": [
-        {"text": "a", "type": "source", "url": "https://a.org", "fragment": "uno", "strength": "strong"},
-        {"text": "b", "type": "source", "url": "https://b.org", "fragment": "dos", "strength": "strong"},
-        {"text": "c", "type": "reasoning", "premises": ["p"], "strength": "strong"},
+        {"quote": "q", "text": "a", "type": "source", "url": "https://a.org", "fragment": "uno", "strength": "strong"},
+        {"quote": "q", "text": "b", "type": "source", "url": "https://b.org", "fragment": "dos", "strength": "strong"},
+        {"quote": "q", "text": "c", "type": "reasoning", "premises": ["p"], "strength": "strong"},
         # Así responde Qwen cuando no hay URL (prueba real del 26 nov): nulls que el esquema debe aceptar.
-        {"text": "d", "type": "source", "url": None, "fragment": None, "premises": [], "strength": "weak", "note": None},
+        {"quote": "q", "text": "d", "type": "source", "url": None, "fragment": None, "premises": [], "strength": "weak", "note": None},
     ]}
     from tresia.calculo import esquemas
     assert esquemas.errores("verifier-claims", claims) == []
