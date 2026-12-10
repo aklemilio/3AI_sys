@@ -3,6 +3,8 @@
 {% block cabeza %}{% if trabajando %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block contenido %}
 <h1>{{ nombre }}</h1>
+{% if deriva_de %}<p class="contexto">Deriva de {% if deriva_de.existe %}<a href="/e/{{ deriva_de.carpeta }}">«{{ deriva_de.nombre }}»</a>{% else %}«{{ deriva_de.nombre }}» (ya no está en la carpeta){% endif %}.
+  Motivo: {{ deriva_de.motivo }}</p>{% endif %}
 
 <ol class="fases" aria-label="Fases">
   {% for f in fases %}
@@ -51,6 +53,7 @@
 {% if tarjeta %}
   {% include "_tarjeta.html" %}
 {% endif %}
+{% if salidas %}{% set s = salidas %}{% include "_salidas.html" %}{% endif %}
 
 {% if avisos %}
 <section class="avisos">

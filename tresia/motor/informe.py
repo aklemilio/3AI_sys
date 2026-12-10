@@ -54,6 +54,73 @@ def aviso_respaldo(run: Ejecucion) -> str | None:
             f"rotación: {tareas}. Revisa los avisos del proceso para saber por qué.")
 
 
+def _resumen_afirmaciones(datos: dict | None) -> str:
+    claims = (datos or {}).get("claims", [])
+    if not claims:
+        return "sin afirmaciones extraídas"
+    sin_respaldo = sum(c.get("strength") == "unsupported" for c in claims)
+    localizadas = sum((c.get("engine_quote") or {}).get("located", False) for c in claims)
+    return f"{len(claims)} ({localizadas} con cita localizada; {sin_respaldo} sin respaldo)"
+
+
+def _usd(v: float) -> str:
+    return f"{v:.2f} USD" if v else "—"
+
+
+def comparacion_con_anterior(run: Ejecucion) -> list[str]:
+    """Si la ejecución deriva de otra: versión nueva frente a la anterior (cuerpo,
+    afirmaciones, preguntas abiertas y coste). Addendum §1.1."""
+    from tresia.calculo.versiones import comparar
+    from tresia.motor.derivacion import acumulado
+    from tresia.motor.fase_b import preguntas_abiertas
+    deriva = run.estado.get("deriva_de") or {}
+    anterior = deriva.get("anterior")
+    b = run.estado.get("fase_b", {})
+    nueva = next((v for v in b.get("versiones", []) if v["nombre"] == b.get("version_adoptada")), None)
+    if not deriva:
+        return []
+    partes = ["## Comparación con la ejecución anterior", "",
+              f"Esta ejecución deriva de «{deriva['nombre']}» ({deriva['salida'].replace('_', ' ')}, desde "
+              f"{dict((k, n) for k, n, _ in FASES).get(deriva['desde'], deriva['desde']).lower()}). "
+              f"Motivo del dueño: {deriva['motivo']}", ""]
+    if not anterior or not nueva or not run.existe(anterior["ruta"]):
+        return partes + ["No hay dos versiones adoptadas que comparar todavía.", ""]
+    ficha = run.leer("ficha.json") if run.existe("ficha.json") else {}
+    partes_doc = {k: tuple(v) for k, v in (ficha.get("partes") or {}).items()} or None
+    c = comparar(run.leer(anterior["ruta"]), run.leer(nueva["ruta"]), partes=partes_doc, limites=ficha.get("limites"))
+    claims_nueva = f"faseB/ciclo_{nueva['ciclo']}/verificador_claims_{nueva['nombre']}.json"
+    antes_p = [p for p in (run.leer("anterior/preguntas.json") if run.existe("anterior/preguntas.json") else [])
+               if not p.get("resuelta_en")]
+    ahora_p = preguntas_abiertas(run)
+    textos_antes = {p["texto"] for p in antes_p}
+    textos_ahora = {p["texto"] for p in ahora_p}
+    acum = acumulado(run)
+    filas = [
+        ["Versión", anterior["version"], nueva["nombre"]],
+        [f"Palabras ({c.medida_recorte})", c.palabras_anteriores, c.palabras_nuevas],
+        ["Afirmaciones", _resumen_afirmaciones(run.leer("anterior/afirmaciones.json")
+                                               if run.existe("anterior/afirmaciones.json") else None),
+         _resumen_afirmaciones(run.leer(claims_nueva) if run.existe(claims_nueva) else None)],
+        ["Preguntas abiertas", len(antes_p), len(ahora_p)],
+        ["Coste conocido", _usd(acum["anteriores"].get("coste_usd", 0)), _usd(acum["esta"]["coste_usd"])],
+        ["Tiempo de llamadas", f"{acum['anteriores'].get('segundos', 0) / 60:.1f} min", f"{acum['esta']['segundos'] / 60:.1f} min"],
+    ]
+    partes += [_tabla(filas, ["", "Anterior", "Nueva"]), ""]
+    cambios = []
+    if c.secciones_nuevas:
+        cambios.append("Secciones nuevas: " + ", ".join(f"«{s}»" for s in c.secciones_nuevas) + ".")
+    if c.secciones_perdidas:
+        cambios.append("Secciones que ya no están: " + ", ".join(f"«{s}»" for s in c.secciones_perdidas) + ".")
+    if nuevas := sorted(textos_ahora - textos_antes):
+        cambios.append("Preguntas nuevas: " + " · ".join(nuevas))
+    if cerradas := sorted(textos_antes - textos_ahora):
+        cambios.append("Preguntas que ya no están abiertas: " + " · ".join(cerradas))
+    partes += [f"- {x}" for x in cambios] or ["- Sin cambios de secciones ni de preguntas."]
+    partes += ["", f"Coste conocido acumulado del caso: {_usd(acum['total']['coste_usd'])}; "
+               f"{acum['total']['llamadas']} llamadas; {acum['total']['segundos'] / 60:.1f} min de llamadas.", ""]
+    return partes
+
+
 def generar_informe(run: Ejecucion) -> str:
     ficha = run.leer("ficha.json") if run.existe("ficha.json") else {}
     metricas = run.leer("metricas.json") if run.existe("metricas.json") else {}
@@ -80,6 +147,8 @@ def generar_informe(run: Ejecucion) -> str:
             partes += ["", "Resueltas durante la validación:", ""]
             partes += [f"- {p['texto']} — resuelta en {p['resuelta_en']}: {p['como']}" for p in resueltas]
         partes.append("")
+
+    partes += comparacion_con_anterior(run)
 
     partes += ["## Métricas por fase", ""]
     fusion, agr, cartera, fase_a = (metricas.get(k, {}) for k in ("fusion", "agregacion", "cartera", "fase_a"))

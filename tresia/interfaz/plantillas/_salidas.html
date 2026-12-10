@@ -1,0 +1,21 @@
+<section class="tarjeta decision" id="salidas">
+  <h2>{% if s.cerrada %}Ejecución cerrada: ¿qué más quieres hacer?{% else %}Otras salidas además de aprobar{% endif %}</h2>
+  <p class="contexto">Hasta ahora este caso lleva <strong>{{ s.coste }}</strong> de coste conocido y
+    <strong>{{ s.tiempo }}</strong> de llamadas ({{ s.llamadas }} llamadas{% if s.con_anteriores %}, contando las ejecuciones de las que deriva{% endif %}).
+    Cada salida crea una ejecución nueva enlazada a esta; esta ejecución no se modifica.</p>
+  <form method="post" action="/e/{{ id }}/derivar" class="apilado">
+    <input type="hidden" name="_t" value="{{ token }}">
+    {% if s.hay_adoptada %}
+    <label class="opcion"><input type="radio" name="salida" value="otro_ciclo" required> <strong>Otro ciclo de fase B</strong>:
+      parte de la versión {{ s.adoptada }}; atacante, árbitro, tus disposiciones, corrección, veredicto cruzado y pasada final.</label>
+    {% endif %}
+    <label class="opcion"><input type="radio" name="salida" value="reabrir" required> <strong>Reabrir desde una fase</strong>:
+      se reutiliza lo anterior y se rehace lo posterior.
+      <select name="desde">{% for k, n in s.reabribles %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+    <label class="opcion"><input type="radio" name="salida" value="reiniciar" required> <strong>Reiniciar completo</strong>:
+      los mismos materiales y la ficha para que la edites.</label>
+    <label>Motivo (obligatorio; queda en el registro de la nueva ejecución y se pasa al constructor)
+      <textarea name="motivo" rows="3" maxlength="4000" required></textarea></label>
+    <button>Crear la ejecución nueva</button>
+  </form>
+</section>
