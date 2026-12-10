@@ -87,6 +87,9 @@ def agregar(
             new=not g["baseline"],
             ai=any(opciones.get(m, {}).get("depends_on_ai", False) for m in g["members"]),
         )
+        # Los «tiene que cubrir» que los exploradores atribuyen a alguna opción del grupo.
+        if cubre := sorted({c for m in g["members"] for c in opciones.get(m, {}).get("must_cover", []) or []}):
+            fila["covers"] = cubre
         if len(fatales) >= VOTOS_PARA_ELIMINAR:
             fila["fatal"] = [
                 {"cribador": s, "motivo": a["fatal_reason"], "rescate": a["rescue"]} for s, a in fatales

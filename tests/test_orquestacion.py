@@ -52,7 +52,7 @@ class ModeloFalso(Adaptador):
             texto = "Here is my attack:\n```json\n" + leer("atacante_c4.json") + "\n```"
         elif prompt.startswith("You did not build this version"):
             run = self.run_ref[0]
-            pend = next(p for k, p in run.estado["pendientes"].items() if k.endswith("_veredicto"))
+            pend = [p for k, p in run.estado["pendientes"].items() if k.endswith("_veredicto")][-1]   # el ciclo actual
             ranura = next(r for r, p in pend.items() if p["asignado"] == self.letra)
             texto = leer(f"{ranura}.json")
         else:
@@ -66,13 +66,28 @@ def _primera_frase(prompt: str) -> str:
     return next(f.strip() for f in re.split(r"(?<=[.!?])\s+|\n+", texto) if len(f.strip()) > 30)
 
 
+def _entrada_json(prompt: str, clave: str):
+    m = re.search(rf"### {clave}\n```json\n(.*?)\n```", prompt, re.S)
+    return json.loads(m.group(1)) if m else []
+
+
+def respuesta_revision(prompt: str, estado: str = "covered") -> dict:
+    """Contraste falso: cada punto de la ficha, cubierto con una cita literal del texto."""
+    cita = _primera_frase(prompt)
+    puntos = [("must_cover", i) for i in _entrada_json(prompt, "must_cover")]
+    puntos += [("constraint", r["item"]) for r in _entrada_json(prompt, "constraints")]
+    return {"contrast": [{"item": i, "kind": k, "status": estado, "quote": cita if estado != "missing" else ""}
+                         for k, i in puntos],
+            "proportionality": {"oversized": False, "why": "Proportionate to the objective."}}
+
+
 class VerificadorFalso(Adaptador):
     def __init__(self):
         super().__init__({"proveedor": "falso"})
         self.tareas = []
 
     def _llamar(self, prompt):
-        tarea = re.search(r"Run ONLY the task «(\w+)»", prompt).group(1)
+        tarea = re.search(r"Run ONLY the task «([\w-]+)»", prompt).group(1)
         self.tareas.append(tarea)
         if tarea == "merge":
             datos = grupos_formato_verificador()
@@ -91,6 +106,10 @@ class VerificadorFalso(Adaptador):
                                 "options": [{"label": "apply", "consequence": "Se corrige."},
                                             {"label": "reject", "consequence": "Queda como está."}],
                                 "default": "apply", "recommendation": "apply"} for h in hallazgos]}
+        elif tarea == "review":
+            datos = respuesta_revision(prompt)
+        elif tarea == "plain-version":
+            datos = {"text": "Plan en lenguaje llano: " + _primera_frase(prompt)}
         else:
             raise AssertionError(tarea)
         texto = json.dumps(datos, ensure_ascii=False)
@@ -122,7 +141,7 @@ def _hasta_linea_base(run):
         "objetivo": "Preserve the spoken Lebanese cultural and linguistic heritage that is at risk of being flattened or lost.",
         "destinatarios": "People who do not read or write, low-income, rural, older people, the diaspora, future generations.",
         "caras": ["Lebanese law as written", "GDPR required by foreign funders", "Real market practice", "Copyright and broadcaster ownership"],
-    }, {"etapas": ETAPAS_C4, "limites": {"cuerpo": 1600, "anexo": 800}})
+    }, {"etapas": ETAPAS_C4, "limites": {"cuerpo": 1600, "anexo": 800}, "objeto_a_validar": "The portfolio of actions to preserve the spoken heritage"})
     assert "decision" in ficha["valores_por_defecto"] and ficha["decision"] == "ambas"
     e = avanzar(run)
     assert e.espera == "dueno" and "Confirma" in e.detalle

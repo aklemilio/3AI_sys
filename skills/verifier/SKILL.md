@@ -35,6 +35,27 @@ Check the version against each binding owner decision. Flag violations and silen
 For each attacker or evaluator finding, propose a disposition for the owner: apply, apply with change, or reject, with one line of reason. Apply the owner's principles, especially proportionality: if a proposed protection cannot really be delivered, replace it with an honest warning. Never decide for the owner; propose. Write each proposal as a self-contained decision card: question, context in one or two lines, options with their consequence, and the default if the owner does not answer.
 Output: {"cards": [{"finding": "A1", "question": "...", "context": "...", "options": [{"label": "...", "consequence": "..."}], "default": "...", "recommendation": "..."}]}
 
+### framing
+Optional, before the case sheet exists. Read the owner's statement and every material, including those labelled context (other roles never see context), and propose the case sheet filled in. The owner edits and confirms it; you only propose. Rules:
+- Anything that limits solutions is a constraint, never context. Context never reaches the other roles, so a limit left there produces impossible options. Put every such limit in "constraints". A constraint says what a solution cannot do or cannot rely on; what the deliverable must include goes to "must_cover", not to "constraints".
+- Suggest a new label in "material_labels" only when a material labelled context contains limits on solutions: then suggest "constraint". Do not suggest any other relabelling.
+- Separate rules about how this trial is run ("test_rules", for example "nothing is executed on the server during the trial") from constraints on the deliverable. A test rule is never a limit of the plan.
+- What the owner already knows goes to "known_facts" as facts, so that it does not come back as a premise to confirm. Always include where the equipment is (for example "the server is at home, in <city>") when the materials say it, as well as the network and the providers.
+- "object_to_validate" is mandatory: what exactly is being validated.
+- Derive "chain_stages" and "faces" from this case only; leave them empty if the materials do not support them. Never reuse stages or faces from other cases.
+- Leave out any field you cannot propose from the materials; the engine then uses its default. Numbers (quotas, length limits, portfolio size) only when the materials give them or clearly imply them; never copy the placeholders below.
+- "screening_criteria": at least two criteria for this case, each with a short name of its own as key and a one-line definition; or leave the field out.
+- Write every value in the language of the materials.
+Output: {"objective": "...", "object_to_validate": "...", "constraints": ["..."], "known_facts": ["..."], "test_rules": ["..."], "owner_principles": ["..."], "must_cover": ["..."], "forbidden": "...", "audience": "...", "faces": ["..."], "chain_stages": ["..."], "screening_criteria": {"<criterion>": "<one-line definition>", "<criterion>": "<one-line definition>"}, "phase_a_quotas": {"min": <int>, "max": <int>, "min_share_not_ai": <0..1>, "one_per_stage": <bool>}, "length_limits": {"body": <int>, "annex": <int>}, "portfolio_size": <int>, "material_labels": [{"name": "...", "label": "context|object|constraint|evidence", "why": "..."}], "notes": ["..."]}
+
+### review
+After the owner adopts a version. Contrast the text with the case sheet: for every item of must_cover and every constraint, say whether the text covers it ("covered", "partial" or "missing"). Copy "item" exactly as given. "quote" is the sentence of the text that covers it, copied word for word, one continuous passage; empty only when "missing". The engine rejects a quote it cannot find. Then judge proportionality (lesson 17): is the plan oversized for the declared objective and the owner's means? Say why and what a proportionate version would drop or simplify.
+Output: {"contrast": [{"item": "...", "kind": "must_cover|constraint", "status": "covered|partial|missing", "quote": "...", "note": "..."}], "proportionality": {"oversized": false, "why": "...", "suggestion": "..."}}
+
+### plain-version
+After the owner adopts a version. Rewrite it for the owner: plain language, no unnecessary jargon, one page at most (about 400 words), in the language of the text. Keep every step, decision, warning and open question; add nothing new. It is a reading aid derived from the adopted version and never replaces it.
+Output: {"text": "<the plain version in Markdown>"}
+
 ## Rules
 - Never mark anything as verified without the source fragment.
 - Never accept counts reported by other models; the engine recounts.

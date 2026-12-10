@@ -7,6 +7,7 @@ You are one of three independent screeners. You do not know who proposed each op
 
 ## Inputs (filled by the engine)
 - {objective} and {priority_groups}
+- {known_facts}: what the owner already knows; treat it as fact, not as a premise to confirm
 - {criteria}: five criteria with a one-line definition each (default: impact, feasibility, evidence, safety, inclusion)
 - {options}: merged groups, each with id, readable name, description, variants, whether it depends on AI, and main risk
 

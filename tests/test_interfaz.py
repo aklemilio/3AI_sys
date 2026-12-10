@@ -108,8 +108,11 @@ def hasta_linea_base(app, cliente, ident):
         "objetivo": "Preserve the spoken Lebanese cultural and linguistic heritage at risk of being lost.",
         "destinatarios": "People who do not read or write, rural, older people, the diaspora.",
         "caras": "Lebanese law as written\nReal market practice",
-        "etapas": "\n".join(ETAPAS_C4), "limite_cuerpo": "1600", "limite_anexo": "800"})
+        "etapas": "\n".join(ETAPAS_C4), "limite_cuerpo": "1600", "limite_anexo": "800",
+        "objeto_a_validar": "The portfolio of actions to preserve the spoken heritage",
+        "hechos_conocidos": "The archive holds about 400 cassette tapes\nNo budget for paid storage"})
     assert "¿Confirmas la ficha del caso?" in pagina and "por defecto" in pagina
+    assert "400 cassette tapes" in pagina
     pagina = accion(app, cliente, ident, "confirmar_ficha")
     assert "Línea base: las opciones obvias" in pagina
     G = json.loads(leer("grupos_c4.json"))

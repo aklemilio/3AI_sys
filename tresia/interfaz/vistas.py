@@ -19,7 +19,8 @@ ESTADO_FASE = {"pendiente": "Pendiente", "en_curso": "En curso", "espera_dueno":
 ESTADO_RANURA = {"esperando": "Esperando respuesta", "reintento": "Falta el JSON corregido",
                  "agotado": "Respuesta no válida", "recibida": "Recibida"}
 TAREA = {"merge": "fusión de opciones", "claims": "afirmaciones", "timeline": "orden temporal",
-         "compliance": "cumplimiento de tus decisiones", "arbitrate": "tarjetas del árbitro", "premises": "premisas"}
+         "compliance": "cumplimiento de tus decisiones", "arbitrate": "tarjetas del árbitro", "premises": "premisas",
+         "framing": "propuesta de ficha", "review": "contraste con la ficha", "plain-version": "versión llana"}
 ETIQUETAS = {"objeto": "Objeto a validar", "contexto": "Contexto (nunca llega a los modelos)",
              "restriccion": "Restricción", "evidencia": "Evidencia"}
 RESPALDO = {"source": ("🔗", "Fuente con fragmento"), "reasoning": ("🧠", "Razonamiento con premisas"),
@@ -30,6 +31,7 @@ ESTADO_FUENTE = {"verificada": "verificada", "no_coincide": "el fragmento no coi
 CRITERIO = {"impact": "Impacto", "feasibility": "Viabilidad", "evidence": "Evidencia", "safety": "Seguridad",
             "inclusion": "Inclusión"}
 ORIGEN_CARTERA = {"corte": "Por regla", "regla": "Por regla", "empate": "Empate en el corte", "etapa": "Cubre una etapa",
+                  "cobertura": "Cubre algo que la ficha pide",
                   "combinacion": "Combinación", "dueno": "Decisión tuya"}
 
 
@@ -43,6 +45,10 @@ def nombre_ranura(paso: str, ranura: str) -> str:
         return f"Cribador {n}"
     if paso == "fusion":
         return "Verificador: fusión de opciones"
+    if paso == "encuadre_asistido":
+        return "Verificador: propuesta de ficha"
+    if paso == "revision":
+        return "Verificador: " + ("contraste con la ficha" if ranura == "contraste" else "versión llana")
     if paso.startswith("verificador_"):
         return "Verificador: " + TAREA.get(paso.removeprefix("verificador_"), "tarea")
     if m := re.fullmatch(r"b(\d+)_(\w+)", paso):
@@ -117,7 +123,8 @@ def _celdas(linea: str) -> list[str]:
 
 
 def md_a_html(texto: str) -> str:
-    """Encabezados, listas, tablas, negrita, código y enlaces. Todo lo demás, párrafos."""
+    """Encabezados, listas, tablas, citas (>), bloques plegables del informe, negrita, código
+    y enlaces. Todo lo demás, párrafos."""
     salida, parrafo, lista = [], [], None
     lineas = texto.splitlines()
 
@@ -139,6 +146,20 @@ def md_a_html(texto: str) -> str:
             cerrar()
             nivel = min(len(m[1]) + 1, 6)
             salida.append(f"<h{nivel}>{_en_linea(m[2].strip('* '))}</h{nivel}>")
+        elif m := re.fullmatch(r"\s*<details( open)?><summary>(.*)</summary>\s*", linea):
+            cerrar()      # bloques plegables del informe (texto adoptado, versión llana)
+            salida.append(f"<details{' open' if m[1] else ''}><summary>{_en_linea(m[2])}</summary>")
+        elif linea.strip() == "</details>":
+            cerrar()
+            salida.append("</details>")
+        elif linea.startswith(">"):
+            cerrar()
+            cita = []
+            while i < len(lineas) and lineas[i].startswith(">"):
+                cita.append(lineas[i][1:].strip())
+                i += 1
+            salida.append("<blockquote><p>" + "<br>".join(_en_linea(c) for c in cita if c) + "</p></blockquote>")
+            continue
         elif re.fullmatch(r"\s*(-{3,}|\*{3,})\s*", linea):
             cerrar()
             salida.append("<hr>")
@@ -178,12 +199,13 @@ def md_a_html(texto: str) -> str:
 METRICA = {
     "opciones": "Opciones", "sin_ia": "Sin IA", "fuentes_citadas": "Fuentes citadas", "avisos": "Avisos",
     "fuentes_verificadas": "Fuentes verificadas por el motor", "fuentes_no_verificadas": "Fuentes que no se pudieron verificar",
-    "grupos": "Grupos", "nuevos": "Nuevos frente a la línea base", "novedad": "Novedad", "jaccard": "Solapamiento (Jaccard)",
+    "grupos": "Grupos", "nuevos": "Grupos que no estaban en la línea base", "novedad": "Novedad", "jaccard": "Solapamiento (Jaccard)",
     "aportes_unicos": "Aportes únicos", "en_los_tres": "En los tres exploradores", "grupos_con_ia": "Grupos que dependen de IA",
     "opciones_por_explorador": "Opciones por explorador", "opciones_evaluadas": "Opciones evaluadas",
     "eliminadas": "Eliminadas", "votos_fatales": "Votos fatales", "con_desacuerdo": "Con desacuerdo",
     "opciones_nuevas_propuestas": "Opciones nuevas propuestas", "evaluaciones_incompletas": "Evaluaciones incompletas",
-    "seleccionadas": "Seleccionadas", "por_origen": "Por origen", "nuevas_frente_a_linea_base": "Nuevas frente a la línea base",
+    "seleccionadas": "Seleccionadas", "por_origen": "Por origen", "nuevas_frente_a_linea_base": "Elegidas que no estaban en la línea base",
+    "tiene_que_cubrir_sin_opcion": "«Tiene que cubrir» sin ninguna opción",
     "archivadas": "Archivadas (pueden volver)", "valido": "Agrupación válida",
 }
 OCULTAS = {"errores", "sin_asignar", "repetidas", "desconocidas", "sin_nombre", "nombres_largos", "por_explorador"}

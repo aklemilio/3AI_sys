@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from tresia.calculo.fusion import indexar_exploradores, MAX_PALABRAS_NOMBRE
 from tresia.motor import manual, pasos
-from tresia.motor.encuadre import materiales_para_papeles
+from tresia.motor.encuadre import cobertura, materiales_para_papeles
 from tresia.motor.ejecucion import Ejecucion
 from tresia.motor.llamadas import asignacion_ciega
 from tresia.calculo.fuentes import VERIFICADA
@@ -26,11 +26,14 @@ def _encuadre_para_papeles(ficha: dict) -> dict:
     return {
         "decision": ficha.get("decision"),
         "fixed_and_questionable": ficha.get("fijo_y_cuestionable"),
-        "must_cover": ficha.get("cobertura_obligatoria"),
+        "must_cover": cobertura(ficha),
         "for_whom_and_who_could_be_left_out": ficha.get("destinatarios"),
         "faces": ficha.get("caras"),
         "must_not_use_or_reveal": ficha.get("prohibiciones"),
         "critical": ficha.get("criticos"),
+        "object_to_validate": ficha.get("objeto_a_validar"),
+        "known_facts": ficha.get("hechos_conocidos") or [],
+        "constraints": ficha.get("restricciones") or [],
     }
 
 

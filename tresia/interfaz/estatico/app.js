@@ -32,3 +32,17 @@ document.querySelectorAll("textarea[data-archivo]").forEach((caja) => {
     lector.readAsText(archivo, "utf-8");
   });
 });
+
+// Al imprimir o exportar a PDF se abre todo lo plegado, para que no se pierda ningún detalle.
+window.addEventListener("beforeprint", () => {
+  document.querySelectorAll("details:not([open])").forEach((d) => {
+    d.dataset.abiertoParaImprimir = "1";
+    d.open = true;
+  });
+});
+window.addEventListener("afterprint", () => {
+  document.querySelectorAll("details[data-abierto-para-imprimir]").forEach((d) => {
+    d.open = false;
+    delete d.dataset.abiertoParaImprimir;
+  });
+});

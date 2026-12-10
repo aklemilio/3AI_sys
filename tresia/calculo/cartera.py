@@ -2,7 +2,8 @@
 
 1. Las N primeras del ranking.
 2. Si en el corte hay empate en las tres claves con la N-ésima, entran todas las empatadas.
-3. La mejor de cada etapa de la cadena que falte.
+3. La mejor de cada etapa de la cadena que falte, y la mejor de cada «tiene que cubrir»
+   de la ficha que falte (según lo que etiquetaron los exploradores).
 4. Las opciones nuevas que dos cribadores proponen por separado entran como combinaciones
    (la coincidencia la señala el verificador; aquí llega ya emparejada).
 5. El resto se archiva con su motivo y puede volver.
@@ -11,12 +12,26 @@
 
 from __future__ import annotations
 
+import re
+
 from tresia.calculo.agregacion import PRIORITARIOS_POR_DEFECTO, clave_orden
+
+
+def _clave(texto: str) -> str:
+    return " ".join(re.sub(r"[^\w]+", " ", texto.casefold()).split())
+
+
+def cubre(fila: dict, item: str) -> bool:
+    """La opción cubre el «tiene que cubrir» si un explorador la etiquetó con él
+    (se tolera mayúsculas, puntuación y que copie solo parte del texto)."""
+    k = _clave(item)
+    return any(c and (c == k or c in k or k in c) for c in map(_clave, fila.get("covers", [])))
 
 MOTIVOS = {
     "corte": "Entre las {n} primeras",
     "empate": "Empatada en el corte en las tres claves",
     "etapa": "Mejor opción de la etapa «{etapa}», que faltaba",
+    "cobertura": "Mejor opción para «{item}», que la ficha pide cubrir y faltaba",
     "combinacion": "Opción nueva propuesta por separado por dos cribadores",
     "dueno": "Añadida por decisión del dueño",
 }
@@ -30,9 +45,11 @@ def cartera_por_regla(
     combinaciones: list[dict] | None = None,
     anadir_dueno: list[str] | None = None,
     quitar_dueno: list[str] | None = None,
+    cobertura: list[str] | None = None,
 ) -> dict:
-    """Devuelve ``{"seleccion": [...], "archivo": [...]}``. Cada elemento lleva
-    ``id``, ``name``, ``origen`` (corte, empate, etapa, combinacion, dueno) y ``motivo``."""
+    """Devuelve ``{"seleccion": [...], "archivo": [...], "cobertura": [...]}``. Cada elemento lleva
+    ``id``, ``name``, ``origen`` (corte, empate, etapa, cobertura, combinacion, dueno) y ``motivo``.
+    ``cobertura``: cada «tiene que cubrir» con las opciones elegidas que lo cubren (vacío: falta)."""
     prioritarios = prioritarios or PRIORITARIOS_POR_DEFECTO
     por_id = {f["id"]: f for f in ranking}
     seleccion: list[dict] = []
@@ -60,6 +77,14 @@ def cartera_por_regla(
             meter(mejor, "etapa", etapa=etapa)
             elegidas.add(mejor["id"])
 
+    for item in cobertura or []:
+        if any(cubre(por_id[i], item) for i in elegidas if i in por_id):
+            continue
+        mejor = next((f for f in ranking if cubre(f, item)), None)
+        if mejor:
+            meter(mejor, "cobertura", item=item)
+            elegidas.add(mejor["id"])
+
     for comb in combinaciones or []:
         seleccion.append({"id": comb["id"], "name": comb["name"], "stage": comb.get("stage", ""),
                           "origen": "combinacion", "motivo": MOTIVOS["combinacion"],
@@ -81,4 +106,8 @@ def cartera_por_regla(
         if fila["id"] not in dentro:
             archivo.append({"id": fila["id"], "name": fila["name"], "stage": fila.get("stage", ""),
                             "origen": "regla", "motivo": f"Fuera del corte (puesto {pos}); puede volver"})
-    return {"seleccion": seleccion, "archivo": archivo}
+    # Se comprueba al final, después de las decisiones del dueño: si quita la única opción
+    # que cubría algo, el hueco se ve.
+    estado = [{"item": item, "por": [s["id"] for s in seleccion if s["id"] in por_id and cubre(por_id[s["id"]], item)]}
+              for item in cobertura or []]
+    return {"seleccion": seleccion, "archivo": archivo, "cobertura": estado}
