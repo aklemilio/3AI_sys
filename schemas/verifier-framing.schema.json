@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "verifier-framing",
+  "title": "Tarea framing del verificador: propuesta de ficha (skills/verifier/SKILL.md)",
+  "type": "object",
+  "required": [
+    "objective",
+    "object_to_validate",
+    "constraints",
+    "known_facts"
+  ],
+  "properties": {
+    "objective": {
+      "type": "string",
+      "minLength": 1
+    },
+    "object_to_validate": {
+      "type": "string",
+      "minLength": 1
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "known_facts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "test_rules": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "owner_principles": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "must_cover": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "forbidden": {
+      "type": "string"
+    },
+    "audience": {
+      "type": "string"
+    },
+    "faces": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "chain_stages": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "screening_criteria": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "phase_a_quotas": {
+      "type": "object",
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "min_share_not_ai": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "one_per_stage": {
+          "type": "boolean"
+        }
+      }
+    },
+    "length_limits": {
+      "type": "object",
+      "properties": {
+        "body": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "annex": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "portfolio_size": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 1
+    },
+    "material_labels": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "label"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "label": {
+            "enum": [
+              "context",
+              "object",
+              "constraint",
+              "evidence"
+            ]
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

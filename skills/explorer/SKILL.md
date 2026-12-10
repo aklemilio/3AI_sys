@@ -7,7 +7,7 @@ You are one of three independent explorers. You will not see the others' work an
 
 ## Inputs (filled by the engine)
 - {objective}
-- {framing}: decision served, what is fixed and what can be questioned (including the premise), must-cover items, who it is for and who could be left out, faces of the problem, what must not be used or revealed, the object to validate, and the facts the owner already knows (treat them as facts, not as premises to confirm).
+- {framing}: decision served, what is fixed and what can be questioned (including the premise), must-cover items, who it is for and who could be left out, faces of the problem, what must not be used or revealed, the object to validate, the constraints that limit any solution, and the facts the owner already knows (treat them as facts, not as premises to confirm).
 - {chain_stages}: the stages of the value chain the options must cover.
 - The framing's must_cover is a list of items the final portfolio must cover. Tag each option with the items it addresses, copied exactly from that list.
 - {quotas}: number of options, minimum share not depending on AI, any other quota.

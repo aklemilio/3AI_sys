@@ -162,6 +162,35 @@ def _decision_legible(run: Ejecucion, d: dict) -> str:
     return "; ".join(partes)
 
 
+def revision_asistida(run: Ejecucion) -> list[str]:
+    """Contraste con la ficha, alerta de proporcionalidad y versión llana (addendum §1.3)."""
+    from tresia.motor.asistido import CLASE_LEGIBLE, ESTADO_LEGIBLE, revision
+    r = revision(run)
+    if not r:
+        return []
+    partes = ["## Revisión asistida", "",
+              f"El verificador contrastó la versión {r['version']} con la ficha. El motor comprueba que cada cita "
+              "esté literalmente en el texto.", ""]
+    prop = r.get("proporcionalidad") or {}
+    if prop.get("oversized"):
+        partes += [f"> **Alerta de proporcionalidad:** {prop.get('why', '')}"
+                   + (f" Propuesta: {prop['suggestion']}" if prop.get("suggestion") else ""), ""]
+    elif prop.get("why"):
+        partes += [f"Proporcionalidad: sin alerta. {prop['why']}", ""]
+    filas = [[CLASE_LEGIBLE[c["kind"]], c["item"], ESTADO_LEGIBLE.get(c["status"], c["status"]),
+              (f"«{c['quote']}»" + ("" if c["located"] else " **(no está en el texto)**")) if c.get("quote") else "—"]
+             for c in r["contraste"]]
+    if filas:
+        partes += [_tabla([[str(x).replace("|", "/").replace("\n", " ") for x in f] for f in filas],
+                          ["Tipo", "Punto de la ficha", "Estado", "Cita"]), ""]
+    if r.get("version_llana") and run.existe(r["version_llana"]):
+        partes += [f"<details><summary>Versión para el dueño en lenguaje llano ({r['palabras_version_llana']} palabras; "
+                   f"derivada de {r['version']}, no la reemplaza)</summary>", "",
+                   re.sub(r"^(#{1,4}) ", lambda m: "#" * min(len(m[1]) + 2, 6) + " ",
+                          run.leer(r["version_llana"]).strip(), flags=re.M), "", "</details>", ""]
+    return partes
+
+
 def generar_informe(run: Ejecucion) -> str:
     ficha = run.leer("ficha.json") if run.existe("ficha.json") else {}
     metricas = run.leer("metricas.json") if run.existe("metricas.json") else {}
@@ -195,6 +224,7 @@ def generar_informe(run: Ejecucion) -> str:
             partes += [f"- {p['texto']} — resuelta en {p['resuelta_en']}: {p['como']}" for p in resueltas]
         partes.append("")
 
+    partes += revision_asistida(run)
     partes += comparacion_con_anterior(run)
 
     partes += ["## Métricas por fase", ""]

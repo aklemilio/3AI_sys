@@ -33,7 +33,7 @@ NOMBRE_FASE = {k: n for k, n, _ in FASES}
 # Qué deja cada fase en la carpeta (archivos, carpetas y pasos con fichas).
 ARCHIVOS = {
     "ingesta": ["materiales"],
-    "encuadre": ["ficha.json"],
+    "encuadre": ["ficha.json", "encuadre"],
     "linea_base": ["linea_base.json"],
     "fase_a": ["faseA/E1.json", "faseA/E2.json", "faseA/E3.json"],
     "verificacion_a": ["faseA/verificacion.json"],
@@ -44,7 +44,7 @@ ARCHIVOS = {
     "fase_b": ["faseB"],
     "informe": [],
 }
-PASOS = {"fase_a": ["fase_a"], "fusion": ["fusion"], "criba": ["criba"]}
+PASOS = {"encuadre": ["encuadre_asistido"], "fase_a": ["fase_a"], "fusion": ["fusion"], "criba": ["criba"]}
 METRICAS = {"fase_a": "verificacion_a", "fusion": "fusion", "agregacion": "agregacion", "cartera": "cartera"}
 
 

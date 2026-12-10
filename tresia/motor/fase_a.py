@@ -33,6 +33,7 @@ def _encuadre_para_papeles(ficha: dict) -> dict:
         "critical": ficha.get("criticos"),
         "object_to_validate": ficha.get("objeto_a_validar"),
         "known_facts": ficha.get("hechos_conocidos") or [],
+        "constraints": ficha.get("restricciones") or [],
     }
 
 

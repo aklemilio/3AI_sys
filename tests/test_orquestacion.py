@@ -66,13 +66,28 @@ def _primera_frase(prompt: str) -> str:
     return next(f.strip() for f in re.split(r"(?<=[.!?])\s+|\n+", texto) if len(f.strip()) > 30)
 
 
+def _entrada_json(prompt: str, clave: str):
+    m = re.search(rf"### {clave}\n```json\n(.*?)\n```", prompt, re.S)
+    return json.loads(m.group(1)) if m else []
+
+
+def respuesta_revision(prompt: str, estado: str = "covered") -> dict:
+    """Contraste falso: cada punto de la ficha, cubierto con una cita literal del texto."""
+    cita = _primera_frase(prompt)
+    puntos = [("must_cover", i) for i in _entrada_json(prompt, "must_cover")]
+    puntos += [("constraint", r["item"]) for r in _entrada_json(prompt, "constraints")]
+    return {"contrast": [{"item": i, "kind": k, "status": estado, "quote": cita if estado != "missing" else ""}
+                         for k, i in puntos],
+            "proportionality": {"oversized": False, "why": "Proportionate to the objective."}}
+
+
 class VerificadorFalso(Adaptador):
     def __init__(self):
         super().__init__({"proveedor": "falso"})
         self.tareas = []
 
     def _llamar(self, prompt):
-        tarea = re.search(r"Run ONLY the task «(\w+)»", prompt).group(1)
+        tarea = re.search(r"Run ONLY the task «([\w-]+)»", prompt).group(1)
         self.tareas.append(tarea)
         if tarea == "merge":
             datos = grupos_formato_verificador()
@@ -91,6 +106,10 @@ class VerificadorFalso(Adaptador):
                                 "options": [{"label": "apply", "consequence": "Se corrige."},
                                             {"label": "reject", "consequence": "Queda como está."}],
                                 "default": "apply", "recommendation": "apply"} for h in hallazgos]}
+        elif tarea == "review":
+            datos = respuesta_revision(prompt)
+        elif tarea == "plain-version":
+            datos = {"text": "Plan en lenguaje llano: " + _primera_frase(prompt)}
         else:
             raise AssertionError(tarea)
         texto = json.dumps(datos, ensure_ascii=False)

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "verifier-review",
+  "title": "Tarea review del verificador: contraste con la ficha y proporcionalidad (skills/verifier/SKILL.md)",
+  "type": "object",
+  "required": [
+    "contrast",
+    "proportionality"
+  ],
+  "properties": {
+    "contrast": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "item",
+          "kind",
+          "status",
+          "quote"
+        ],
+        "properties": {
+          "item": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "enum": [
+              "must_cover",
+              "constraint"
+            ]
+          },
+          "status": {
+            "enum": [
+              "covered",
+              "partial",
+              "missing"
+            ]
+          },
+          "quote": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "proportionality": {
+      "type": "object",
+      "required": [
+        "oversized"
+      ],
+      "properties": {
+        "oversized": {
+          "type": "boolean"
+        },
+        "why": {
+          "type": "string"
+        },
+        "suggestion": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

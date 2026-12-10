@@ -28,6 +28,9 @@ ESQUEMA_POR_TAREA_VERIFICADOR = {
     "timeline": "verifier-timeline",
     "timeline-table": "verifier-timeline-table",
     "arbitrate": "verifier-arbitrate",
+    "framing": "verifier-framing",
+    "review": "verifier-review",
+    "plain-version": "verifier-plain-version",
 }
 
 _FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)

@@ -36,7 +36,8 @@
 {% elif t.tipo in ("encuadre", "ficha") %}
   {% if t.tipo == "ficha" %}
     <h2>¿Confirmas la ficha del caso?</h2>
-    <p class="contexto">La ficha guía a todos los papeles. Los campos marcados como <em>por defecto</em> no los respondiste tú.</p>
+    <p class="contexto">La ficha guía a todos los papeles. Los campos marcados como <em>por defecto</em> no los respondiste tú.
+      {% if t.ficha.partio_de_propuesta_del_verificador %}Partió de la propuesta del verificador, revisada por ti.{% endif %}</p>
     <dl class="ficha">
       <dt>Objetivo</dt><dd>{{ t.ficha.objetivo }}</dd>
       {% for p in t.preguntas %}
@@ -45,6 +46,8 @@
       {% endfor %}
       <dt>Objeto a validar</dt><dd>{{ t.ficha.objeto_a_validar or "—" }}</dd>
       <dt>Hechos que ya sabes</dt><dd>{{ t.ficha.hechos_conocidos|join("; ") if t.ficha.hechos_conocidos else "—" }}</dd>
+      <dt>Restricciones (limitan cualquier solución)</dt><dd>{{ t.ficha.restricciones|join("; ") if t.ficha.restricciones else "—" }}</dd>
+      <dt>Reglas de esta prueba (no limitan el entregable)</dt><dd>{{ t.ficha.reglas_de_la_prueba|join("; ") if t.ficha.reglas_de_la_prueba else "—" }}</dd>
       <dt>Tus principios{% if "principios" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt><dd>{{ t.ficha.principios|join("; ") }}</dd>
       <dt>Criterios de criba{% if "criterios_criba" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt>
       <dd>{% for c, d in t.ficha.criterios_criba.items() %}{{ c }}: {{ d }}{{ "; " if not loop.last }}{% endfor %}</dd>
@@ -64,6 +67,30 @@
     <details><summary>Cambiar las respuestas</summary>
   {% else %}
     <h2>Encuadre: once preguntas</h2>
+    {% if t.propuesta %}
+    <p class="mensaje aviso"><strong>Formulario rellenado con la propuesta del verificador.</strong> Es solo una propuesta:
+      revisa cada campo, corrige lo que haga falta y crea la ficha. Nada avanza sin tu confirmación.</p>
+    {% if t.propuesta.notes %}<ul>{% for n in t.propuesta.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+    {% if t.numeros %}<p class="contexto">Números que propone el verificador, sin rellenar porque suele inventarlos
+      ({{ t.numeros|join("; ") }}). Si te sirven, escríbelos en «Ajustes avanzados»; si no, se usan los de por defecto.</p>{% endif %}
+    {% for s in t.sugerencias %}
+    <form method="post" action="/e/{{ id }}/accion/reetiquetar" class="en-linea">
+      {{ control() }}<input type="hidden" name="nombre" value="{{ s.nombre }}"><input type="hidden" name="etiqueta" value="{{ s.etiqueta }}">
+      <p>El verificador propone que «{{ s.nombre }}» pase de <em>{{ t.etiquetas[s.ahora] }}</em> a <em>{{ t.etiquetas[s.etiqueta] }}</em>{% if s.por_que %}: {{ s.por_que }}{% endif %}
+        <button class="secundario">Cambiar la etiqueta</button></p>
+    </form>
+    {% endfor %}
+    {% endif %}
+    <details{% if not t.propuesta %} open{% endif %}><summary>{{ "Pedir otra propuesta" if t.propuesta else "Pedir una propuesta de ficha al verificador (opcional)" }}</summary>
+      <form method="post" action="/e/{{ id }}/accion/pedir_propuesta" class="apilado">
+        {{ control() }}
+        <label>Tu planteamiento (opcional): qué quieres conseguir, qué sabes ya, qué te preocupa
+          <textarea name="planteamiento" rows="4">{{ t.planteamiento }}</textarea></label>
+        <p class="consecuencia">El verificador lee todos los materiales, también los de contexto (los demás papeles siguen sin verlos),
+          y rellena este formulario. Tú lo revisas y creas la ficha.</p>
+        <button class="secundario">Pedir la propuesta</button>
+      </form>
+    </details>
     <p class="contexto">Responde lo que sepas. Lo que dejes vacío toma el valor por defecto que se indica debajo de cada pregunta.</p>
   {% endif %}
   <form method="post" action="/e/{{ id }}/accion/encuadre" class="apilado">
@@ -74,19 +101,25 @@
     <label>Hechos que ya sabes (uno por línea): dónde están los equipos, la red, los proveedores…
       <textarea name="hechos_conocidos" rows="3">{{ t.valores.hechos_conocidos or "" }}</textarea>
       <small>Llegan a los papeles como hechos, no como premisas por confirmar.</small></label>
+    <label>Restricciones (una por línea): todo lo que limita las soluciones
+      <textarea name="restricciones" rows="3">{{ t.valores.restricciones or "" }}</textarea>
+      <small>Un límite que solo está en el contexto no llega a los modelos y produce opciones imposibles.</small></label>
+    <label>Reglas de esta prueba (una por línea): cómo se hace la prueba, no límites del entregable
+      <textarea name="reglas_de_la_prueba" rows="2">{{ t.valores.reglas_de_la_prueba or "" }}</textarea>
+      <small>Por ejemplo, «nada se ejecuta en el servidor durante la prueba». No llegan al constructor.</small></label>
     {% for p in t.preguntas %}
     <label>{{ p.pregunta }}
       <textarea name="{{ p.clave }}" rows="{{ 3 if p.clave == 'caras' else 2 }}">{% if p.clave == "caras" %}{{ t.valores.caras or "" }}{% elif t.valores[p.clave] is string %}{{ t.valores[p.clave] }}{% endif %}</textarea>
-      <small>Si lo dejas vacío: {% if p.por_defecto is string %}{{ p.por_defecto or "sin respuesta" }}{% else %}{{ p.por_defecto|join("; ") }}{% endif %}{% if p.clave == "caras" %} (una cara por línea){% endif %}</small>
+      <small>Si lo dejas vacío: {% if p.por_defecto is string %}{{ p.por_defecto or "sin respuesta" }}{% else %}{{ p.por_defecto|join("; ") or "sin respuesta" }}{% endif %}{% if p.clave == "caras" %} (una cara por línea){% endif %}</small>
     </label>
     {% endfor %}
     <details><summary>Ajustes avanzados</summary>
-      <label>Etapas de la cadena (una por línea) <textarea name="etapas" rows="4"></textarea>
-        <small>Si lo dejas vacío: find, create_or_rescue, preserve, describe, access, use, transmit.</small></label>
-      <label>Límite de palabras del cuerpo <input name="limite_cuerpo" inputmode="numeric"></label>
-      <label>Límite de palabras del anexo <input name="limite_anexo" inputmode="numeric"></label>
-      <label>Título del anexo, en el idioma del caso <input name="titulo_anexo" placeholder="Anexo" maxlength="60"></label>
-      <label>Opciones en la cartera <input name="cartera_n" inputmode="numeric" placeholder="10"></label>
+      <label>Etapas de la cadena (una por línea) <textarea name="etapas" rows="4">{{ t.valores.etapas or "" }}</textarea>
+        <small>Si lo dejas vacío, no hay etapas: no se exige una opción por etapa.</small></label>
+      <label>Límite de palabras del cuerpo <input name="limite_cuerpo" inputmode="numeric" value="{{ t.valores.limite_cuerpo or '' }}"></label>
+      <label>Límite de palabras del anexo <input name="limite_anexo" inputmode="numeric" value="{{ t.valores.limite_anexo or '' }}"></label>
+      <label>Título del anexo, en el idioma del caso <input name="titulo_anexo" placeholder="Anexo" maxlength="60" value="{{ t.valores.titulo_anexo or '' }}"></label>
+      <label>Opciones en la cartera <input name="cartera_n" inputmode="numeric" placeholder="10" value="{{ t.valores.cartera_n or '' }}"></label>
       <label>Tus principios (uno por línea) <textarea name="principios" rows="2">{{ t.valores.principios or "" }}</textarea>
         <small>Si lo dejas vacío: proporcionalidad (proteger lo que de verdad se puede proteger y avisar con honestidad del resto).</small></label>
       <label>Criterios de criba (uno por línea, «nombre: definición»; al menos dos)
@@ -138,7 +171,7 @@
     y de cada «tiene que cubrir» de la ficha que falte. Puedes añadir o quitar; tu decisión prevalece y queda marcada.</p>
   {% if t.cobertura %}
   {% set faltan = t.cobertura|rejectattr("por")|list %}
-  {% if faltan %}<p class="aviso error"><strong>Sin cubrir:</strong> ninguna opción elegida cubre
+  {% if faltan %}<p class="mensaje aviso"><strong>Sin cubrir:</strong> ninguna opción elegida cubre
     {% for c in faltan %}«{{ c.item }}»{{ ", " if not loop.last }}{% endfor %}. Añade una de las archivadas o explica en el motivo por qué no hace falta.</p>{% endif %}
   <details{% if faltan %} open{% endif %}><summary>Lo que la ficha pide cubrir</summary>
     <ul>{% for c in t.cobertura %}<li>«{{ c.item }}»: {% if c.por %}{{ c.por|join(", ") }}{% else %}<strong>falta</strong>{% endif %}</li>{% endfor %}</ul>
@@ -230,6 +263,12 @@
 {% elif t.tipo == "informe" %}
   <h2>¿Apruebas el informe?</h2>
   <p class="contexto">Nada se envía ni se publica sin tu aprobación. Aprobar el informe cierra la ejecución.</p>
+  {% if t.revision %}{% set r = t.revision %}
+  {% if r.proporcionalidad.oversized %}<p class="mensaje error"><strong>Alerta de proporcionalidad:</strong> {{ r.proporcionalidad.why }}
+    {% if r.proporcionalidad.suggestion %}Propuesta: {{ r.proporcionalidad.suggestion }}{% endif %}</p>{% endif %}
+  {% if r.faltan %}<p class="mensaje aviso"><strong>Revisión asistida:</strong> {{ r.faltan }} de {{ r.contraste|length }} puntos de la ficha
+    no están cubiertos del todo en la versión {{ r.version }}. El detalle está en el informe, en «Revisión asistida».</p>{% endif %}
+  {% endif %}
   <div class="documento">{{ t.html|safe }}</div>
   <form method="post" action="/e/{{ id }}/accion/aprobar_informe">
     {{ control() }}

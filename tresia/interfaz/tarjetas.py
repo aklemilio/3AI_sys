@@ -11,7 +11,7 @@ import json
 import re
 
 from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html
-from tresia.motor import Ejecucion, derivacion, encuadre, fase_b, pasos
+from tresia.motor import Ejecucion, asistido, derivacion, encuadre, fase_b, pasos
 from tresia.motor.flujo import corregir_fusion
 from tresia.motor.informe import aviso_respaldo, origen_version
 
@@ -38,7 +38,20 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
     if fase == "encuadre":
         preguntas = [p for p in encuadre.preguntas() if p["clave"] != "materiales"]
         if not run.existe("ficha.json"):
-            return {"tipo": "encuadre", "preguntas": preguntas, "valores": {}}
+            p = asistido.propuesta(run)
+            etiquetas_ahora = {m["nombre"]: m["etiqueta"] for m in encuadre.materiales(run, True)}
+            de_ingles = {"context": "contexto", "object": "objeto", "constraint": "restriccion", "evidence": "evidencia"}
+            sugerencias = [{"nombre": s["name"], "etiqueta": de_ingles[s["label"]], "por_que": s.get("why", ""),
+                            "ahora": etiquetas_ahora[s["name"]]}
+                           for s in (p or {}).get("material_labels", [])
+                           if s["name"] in etiquetas_ahora and etiquetas_ahora[s["name"]] == "contexto"
+                           and de_ingles[s["label"]] == "restriccion"]   # solo esa: sacar límites del contexto
+            return {"tipo": "encuadre", "preguntas": preguntas,
+                    "valores": asistido.valores_de_propuesta(p) if p else {},
+                    "numeros": asistido.numeros_de_propuesta(p) if p else [],
+                    "propuesta": p, "sugerencias": sugerencias, "etiquetas": ETIQUETAS,
+                    "planteamiento": (run.leer(asistido.PLANTEAMIENTO).get("texto", "")
+                                      if run.existe(asistido.PLANTEAMIENTO) else "")}
         ficha = run.leer("ficha.json")
         valores = {k: ficha.get(k) for k in [p["clave"] for p in preguntas] + ["objetivo"] + list(CAMPOS_LISTA)
                    + ["objeto_a_validar", "criterios_criba", "cuotas_fase_a"]
@@ -47,6 +60,13 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         for k in CAMPOS_LISTA:
             valores[k] = "\n".join(valores.get(k) or [])
         valores["criterios_criba"] = "\n".join(f"{c}: {d}" for c, d in (valores.get("criterios_criba") or {}).items())
+        if "etapas" not in ficha.get("valores_por_defecto", []):
+            valores["etapas"] = "\n".join(ficha.get("etapas", []))
+        valores |= {f"limite_{k}": v for k, v in (ficha.get("limites") or {}).items()}
+        if "cartera_n" not in ficha.get("valores_por_defecto", []):
+            valores["cartera_n"] = ficha.get("cartera_n")
+        if anexo := (ficha.get("partes") or {}).get("anexo"):
+            valores["titulo_anexo"] = (anexo[0] or "").lstrip("#").strip()
         return {"tipo": "ficha", "ficha": ficha, "preguntas": preguntas, "valores": valores,
                 "por_defecto": set(ficha.get("valores_por_defecto", []))}
     if fase == "linea_base":
@@ -87,7 +107,11 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                     "preguntas": fase_b.preguntas_abiertas(run), "respaldo": aviso_respaldo(run),
                     "origen": origen_version(actual), **coste_legible(derivacion.acumulado(run))}
     if fase == "informe":
-        return {"tipo": "informe", "html": md_a_html(run.leer("informe.md")) if run.existe("informe.md") else ""}
+        r = asistido.revision(run)
+        if r:
+            r = {**r, "faltan": sum(c["status"] != "covered" for c in r["contraste"])}
+        return {"tipo": "informe", "html": md_a_html(run.leer("informe.md")) if run.existe("informe.md") else "",
+                "revision": r}
     return {"tipo": "otra", "detalle": estado.get("detalle", "")}
 
 
@@ -132,7 +156,7 @@ def _cerrar_ingesta(run, f):
     return "Ingesta cerrada."
 
 
-CAMPOS_LISTA = ("hechos_conocidos", "principios")
+CAMPOS_LISTA = ("hechos_conocidos", "restricciones", "reglas_de_la_prueba", "principios")
 
 
 def _criterios(texto: str) -> dict:
@@ -191,8 +215,21 @@ def _encuadre(run, f):
                             if "limite_anexo" in limites else {"cuerpo": [None, None]})
     if f.get("cartera_n", "").strip().isdigit():
         config["cartera_n"] = int(f["cartera_n"])
-    encuadre.responder_encuadre(run, respuestas, config)
+    ficha = encuadre.responder_encuadre(run, respuestas, config)
+    if asistido.propuesta(run):
+        ficha["partio_de_propuesta_del_verificador"] = True
+        run.escribir("ficha.json", ficha)
     return "Ficha creada. Revísala y confírmala."
+
+
+def _pedir_propuesta(run, f):
+    asistido.pedir_propuesta(run, f.get("planteamiento", ""))
+    return "Propuesta pedida al verificador. El formulario se rellenará con ella."
+
+
+def _reetiquetar(run, f):
+    m = encuadre.reetiquetar(run, f.get("nombre", ""), f.get("etiqueta", ""))
+    return f"«{m['nombre']}» ahora es {ETIQUETAS[m['etiqueta']].lower()}."
 
 
 def _confirmar_ficha(run, f):
@@ -258,7 +295,8 @@ def _aprobar_informe(run, f):
 
 ACCIONES = {
     "material": _material, "cerrar_ingesta": _cerrar_ingesta, "encuadre": _encuadre,
-    "confirmar_ficha": _confirmar_ficha, "linea_base": _linea_base, "corregir_fusion": _corregir_fusion,
+    "confirmar_ficha": _confirmar_ficha, "pedir_propuesta": _pedir_propuesta, "reetiquetar": _reetiquetar,
+    "linea_base": _linea_base, "corregir_fusion": _corregir_fusion,
     "repetir_fusion": _repetir_fusion, "cartera_cambiar": _cartera_cambiar, "cartera_aprobar": _cartera_aprobar,
     "disposiciones": _disposiciones, "cierre": _cierre, "aprobar_informe": _aprobar_informe,
 }
@@ -266,6 +304,7 @@ CON_LISTAS = {"cartera_cambiar"}
 # En qué fase vale cada acción: una pestaña vieja no puede decidir otra puerta.
 FASE_DE_ACCION = {
     "material": "ingesta", "cerrar_ingesta": "ingesta", "encuadre": "encuadre", "confirmar_ficha": "encuadre",
+    "pedir_propuesta": "encuadre", "reetiquetar": "encuadre",
     "linea_base": "linea_base", "corregir_fusion": "fusion", "repetir_fusion": "fusion",
     "cartera_cambiar": "cartera", "cartera_aprobar": "cartera", "disposiciones": "fase_b", "cierre": "fase_b",
     "aprobar_informe": "informe",
