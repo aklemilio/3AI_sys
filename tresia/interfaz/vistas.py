@@ -19,7 +19,8 @@ ESTADO_FASE = {"pendiente": "Pendiente", "en_curso": "En curso", "espera_dueno":
 ESTADO_RANURA = {"esperando": "Esperando respuesta", "reintento": "Falta el JSON corregido",
                  "agotado": "Respuesta no válida", "recibida": "Recibida"}
 TAREA = {"merge": "fusión de opciones", "claims": "afirmaciones", "timeline": "orden temporal",
-         "compliance": "cumplimiento de tus decisiones", "arbitrate": "tarjetas del árbitro", "premises": "premisas"}
+         "compliance": "cumplimiento de tus decisiones", "arbitrate": "tarjetas del árbitro", "premises": "premisas",
+         "framing": "propuesta de ficha", "review": "contraste con la ficha", "plain-version": "versión llana"}
 ETIQUETAS = {"objeto": "Objeto a validar", "contexto": "Contexto (nunca llega a los modelos)",
              "restriccion": "Restricción", "evidencia": "Evidencia"}
 RESPALDO = {"source": ("🔗", "Fuente con fragmento"), "reasoning": ("🧠", "Razonamiento con premisas"),
@@ -44,6 +45,10 @@ def nombre_ranura(paso: str, ranura: str) -> str:
         return f"Cribador {n}"
     if paso == "fusion":
         return "Verificador: fusión de opciones"
+    if paso == "encuadre_asistido":
+        return "Verificador: propuesta de ficha"
+    if paso == "revision":
+        return "Verificador: " + ("contraste con la ficha" if ranura == "contraste" else "versión llana")
     if paso.startswith("verificador_"):
         return "Verificador: " + TAREA.get(paso.removeprefix("verificador_"), "tarea")
     if m := re.fullmatch(r"b(\d+)_(\w+)", paso):
@@ -118,7 +123,8 @@ def _celdas(linea: str) -> list[str]:
 
 
 def md_a_html(texto: str) -> str:
-    """Encabezados, listas, tablas, negrita, código y enlaces. Todo lo demás, párrafos."""
+    """Encabezados, listas, tablas, citas (>), bloques plegables del informe, negrita, código
+    y enlaces. Todo lo demás, párrafos."""
     salida, parrafo, lista = [], [], None
     lineas = texto.splitlines()
 
@@ -140,6 +146,20 @@ def md_a_html(texto: str) -> str:
             cerrar()
             nivel = min(len(m[1]) + 1, 6)
             salida.append(f"<h{nivel}>{_en_linea(m[2].strip('* '))}</h{nivel}>")
+        elif m := re.fullmatch(r"\s*<details( open)?><summary>(.*)</summary>\s*", linea):
+            cerrar()      # bloques plegables del informe (texto adoptado, versión llana)
+            salida.append(f"<details{' open' if m[1] else ''}><summary>{_en_linea(m[2])}</summary>")
+        elif linea.strip() == "</details>":
+            cerrar()
+            salida.append("</details>")
+        elif linea.startswith(">"):
+            cerrar()
+            cita = []
+            while i < len(lineas) and lineas[i].startswith(">"):
+                cita.append(lineas[i][1:].strip())
+                i += 1
+            salida.append("<blockquote><p>" + "<br>".join(_en_linea(c) for c in cita if c) + "</p></blockquote>")
+            continue
         elif re.fullmatch(r"\s*(-{3,}|\*{3,})\s*", linea):
             cerrar()
             salida.append("<hr>")

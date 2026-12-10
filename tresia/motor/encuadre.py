@@ -17,7 +17,8 @@ from tresia.motor.ejecucion import Ejecucion
 
 ETIQUETAS = ("contexto", "objeto", "restriccion", "evidencia")
 
-ETAPAS_POR_DEFECTO = ["find", "create_or_rescue", "preserve", "describe", "access", "use", "transmit"]
+# Vacías por defecto: no se heredan las del caso libanés (ADDENDUM-prueba2 §1.2).
+ETAPAS_POR_DEFECTO: list[str] = []
 CRITERIOS_POR_DEFECTO = {
     "impact": "effect on the objective",
     "feasibility": "doable now with the means described",
@@ -39,8 +40,7 @@ PREGUNTAS: list[tuple[str, str, object]] = [
      "Fuentes con fragmento verificado, razonamientos con premisas explícitas y conocimiento del dueño marcado como tal."),
     ("criticos", "¿Qué es crítico y detiene el proceso, y cuánto inviertes?", ""),
     ("cobertura_obligatoria", "¿Qué tiene que cubrir sí o sí?", "Toda la cadena, hasta el uso real."),
-    ("caras", "¿Qué caras tiene el problema, qué manda en cada una y cuál obliga?",
-     ["La práctica real del mercado (qué hacen hoy los actores grandes)."]),
+    ("caras", "¿Qué caras tiene el problema, qué manda en cada una y cuál obliga?", []),
     ("sin_intervencion", "¿Cómo evoluciona el problema si no hacemos nada y qué valor queda entonces?",
      "Lo explora la fase A con la técnica T7."),
 ]
@@ -52,6 +52,10 @@ CONFIGURACION_POR_DEFECTO = {
     # para que no vuelva como «premisa por confirmar» (ADDENDUM-prueba2 §1.2 y §2).
     "objeto_a_validar": "",
     "hechos_conocidos": [],
+    # Lo que limita las soluciones (llega a los papeles) y las reglas de cómo se hace esta
+    # prueba, que no son límites del entregable y no llegan al constructor.
+    "restricciones": [],
+    "reglas_de_la_prueba": [],
     "fuentes_aceptadas": ["source", "reasoning", "owner", "position"],
     "principios": ["Proportionality: protect what can really be protected; give an honest warning about the rest."],
     "criterios_criba": CRITERIOS_POR_DEFECTO,
@@ -116,6 +120,26 @@ def materiales_para_papeles(run: Ejecucion, para_fase_a: bool = False) -> list[d
                                             "evidencia": "evidence"}[m["etiqueta"]],
              "text": run.leer(f"materiales/{m['archivo']}")}
             for m in materiales(run) if not (para_fase_a and m.get("solo_fase_b"))]
+
+
+def reetiquetar(run: Ejecucion, nombre: str, etiqueta: str) -> dict:
+    """El dueño cambia la etiqueta de un material antes de crear la ficha (por ejemplo,
+    un límite que estaba como contexto y no llegaba a los papeles)."""
+    if etiqueta not in ETIQUETAS:
+        raise ValueError(f"Etiqueta no válida: {etiqueta!r}.")
+    if run.existe("ficha.json"):
+        raise ValueError("La ficha ya existe: las etiquetas se cambian antes de crearla.")
+    with run.cerrojo:
+        indice = run.leer("materiales/indice.json")
+        m = next((x for x in indice if x["nombre"] == nombre), None)
+        if m is None:
+            raise ValueError(f"No hay ningún material «{nombre}».")
+        antes, m["etiqueta"] = m["etiqueta"], etiqueta
+        if etiqueta == "contexto":
+            m["solo_fase_b"] = False
+        run.escribir("materiales/indice.json", indice)
+    run.registrar_decision("encuadre", "reetiquetar", {"material": nombre, "antes": antes, "ahora": etiqueta})
+    return m
 
 
 def cerrar_ingesta(run: Ejecucion) -> None:

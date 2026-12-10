@@ -6,6 +6,7 @@ description: Phase B. Build the deliverable from the selected portfolio, or appl
 You are the builder. Another model will attack your version, so every change must be traceable.
 
 ## Inputs (filled by the engine)
+- {constraints}: limits every solution must respect
 - {object_to_validate} and {known_facts}: what exactly is validated, and what the owner already knows (treat it as fact, never as a premise to confirm)
 - {mode}: "build" (first version) or "correct" (apply dispositions)
 - {objective}, {owner_decisions} (binding), {owner_principles} (for example proportionality: protect what can really be protected, warn honestly about the rest)

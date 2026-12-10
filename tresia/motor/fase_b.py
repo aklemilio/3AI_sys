@@ -310,6 +310,7 @@ def _preparar(run: Ejecucion, paso: str) -> None:
     ficha = run.leer("ficha.json")
     comunes = {"objective": ficha["objetivo"], "object_to_validate": ficha.get("objeto_a_validar", ""),
                "known_facts": ficha.get("hechos_conocidos") or [],
+               "constraints": ficha.get("restricciones") or [],
                "owner_decisions": decisiones_vinculantes(run), "owner_principles": ficha.get("principios", [])}
     np = nombre_paso(ciclo, paso)
     actual = version_actual(run)

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from tresia.motor import encuadre, fase_a, fase_b, manual, pasos
+from tresia.motor import asistido, encuadre, fase_a, fase_b, manual, pasos
 from tresia.motor.ejecucion import HECHA, Ejecucion
 from tresia.motor.informe import generar_informe
 
@@ -56,7 +56,14 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
 
         elif fase == "encuadre":
             if not run.existe("ficha.json"):
-                return Estado(fase, espera="dueno", detalle="Responde a las preguntas del encuadre.")
+                if asistido.propuesta_pedida(run) and not asistido.propuesta(run):
+                    if (e := _paso_con_modelo(run, asistido.PASO_ENCUADRE, asistido.preparar_propuesta, recursos)):
+                        return e
+                if asistido.propuesta(run):
+                    return Estado(fase, espera="dueno", detalle="Revisa la ficha que propone el verificador, "
+                                  "corrígela y créala.")
+                return Estado(fase, espera="dueno", detalle="Responde a las preguntas del encuadre o pide una "
+                              "propuesta al verificador.")
             if not _aprobada(run, fase):
                 run.pedir_aprobacion()
                 return Estado(fase, espera="dueno", detalle="Confirma la ficha del caso.")
@@ -112,6 +119,11 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
             run.avanzar()
 
         elif fase == "informe":
+            if asistido.revision_pendiente(run) and run.estado["fases"]["informe"] != HECHA:
+                if (e := _paso_con_modelo(run, asistido.PASO_REVISION, asistido.preparar_revision, recursos)):
+                    return e
+                asistido.cerrar_revision(run)
+                generar_informe(run)          # el informe incluye la revisión
             if not run.existe("informe.md"):
                 generar_informe(run)
             if run.estado["fases"]["informe"] == HECHA:

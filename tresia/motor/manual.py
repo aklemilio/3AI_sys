@@ -81,11 +81,15 @@ def recibir_respuesta(run: Ejecucion, paso: str, ranura: str, texto: str,
 
 
 def problemas_de_citas(run: Ejecucion, paso: str, ranura: str, datos) -> list[str]:
-    """Citas de la tarea «claims» que no están literalmente en el texto enviado."""
+    """Citas de «claims» o del contraste de la revisión («review») que no están
+    literalmente en el texto enviado; en «review», también los puntos que faltan."""
     pend = run.estado["pendientes"][paso][ranura]
     ruta = f"prompts/{paso}/{ranura}.entradas.json"
-    if pend.get("tarea") != "claims" or not isinstance(datos, dict) or not run.existe(ruta):
+    if pend.get("tarea") not in ("claims", "review") or not isinstance(datos, dict) or not run.existe(ruta):
         return []
+    if pend["tarea"] == "review":
+        from tresia.motor.asistido import problemas_de_contraste
+        return problemas_de_contraste(datos, run.leer(ruta))
     return citas.citas_ausentes(datos.get("claims", []), run.leer(ruta).get("text", ""))
 
 
