@@ -306,16 +306,19 @@ def conviene(tarea: str, entradas: dict) -> bool:
     return tarea == "claims" and estimar_tokens(entradas.get("text", "")) > MAX_TEXTO_CLAIMS
 
 
-def resolver(tarea: str, entradas: dict, llamar: Llamar, max_prompt: int) -> dict:
-    """Ejecuta la tarea troceada con ``llamar`` y devuelve el resultado unido."""
+def resolver(tarea: str, entradas: dict, llamar: Llamar, max_prompt: int | Callable[[str], int]) -> dict:
+    """Ejecuta la tarea troceada con ``llamar`` y devuelve el resultado unido.
+    ``max_prompt``: tokens de ficha, fijos o por subtarea (cada una reserva su salida)."""
+    maximo = max_prompt if callable(max_prompt) else (lambda _t: max_prompt)
+
     def tokens(t, e):
         return estimar_tokens(papeles.componer_ficha("verifier", e, t))
 
     def cabe(t, e):
-        return tokens(t, e) <= max_prompt
+        return tokens(t, e) <= maximo(t)
 
     def presupuesto(t, e):
-        return _presupuesto_texto(tokens, max_prompt, t, e)
+        return _presupuesto_texto(tokens, maximo(t), t, e)
 
     if tarea == "claims":
         return claims(entradas, llamar, presupuesto)
@@ -384,7 +387,7 @@ def ejecutar(run: Ejecucion, paso: str, ranura: str, adaptador: Adaptador, etiqu
         raise ErrorTroceo(f"Trozo {n}: la respuesta no es válida tras el reintento.")
 
     try:
-        datos = resolver(tarea, entradas, llamar, adaptador.max_prompt)
+        datos = resolver(tarea, entradas, llamar, getattr(adaptador, "max_prompt_tarea", None) or adaptador.max_prompt)
     except ErrorTroceo as e:
         return False, str(e)
     if pend.get("esquema") and (errores := esquemas.errores(pend["esquema"], datos)):
