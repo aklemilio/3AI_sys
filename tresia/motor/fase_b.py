@@ -308,8 +308,9 @@ def _preparar(run: Ejecucion, paso: str) -> None:
     ciclo, carpeta = b["ciclo"], _carpeta(b["ciclo"])
     rot = rotacion(ciclo)
     ficha = run.leer("ficha.json")
-    comunes = {"objective": ficha["objetivo"], "owner_decisions": decisiones_vinculantes(run),
-               "owner_principles": ficha.get("principios", [])}
+    comunes = {"objective": ficha["objetivo"], "object_to_validate": ficha.get("objeto_a_validar", ""),
+               "known_facts": ficha.get("hechos_conocidos") or [],
+               "owner_decisions": decisiones_vinculantes(run), "owner_principles": ficha.get("principios", [])}
     np = nombre_paso(ciclo, paso)
     actual = version_actual(run)
 

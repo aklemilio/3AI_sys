@@ -64,8 +64,9 @@ def test_origen_de_versiones_y_disposiciones_por_defecto_en_el_informe(entorno):
     informe = generar_informe(run)
     assert "**v1** (ciclo 1, construcción; entregada por el modelo)" in informe
     assert "## Disposiciones de los hallazgos" in informe
-    assert "Ciclo 1, A1: «reject» (decidida por el dueño)" in informe
-    assert "Ciclo 1, A2: «apply» **(por defecto)**" in informe
+    nombres = {h["id"]: h["name"] for h in run.leer("faseB/ciclo_1/ataque.json")["findings"]}
+    assert f"Ciclo 1, «{nombres['A1']}»: «reject» (decidida por el dueño)" in informe   # sin códigos sueltos
+    assert f"Ciclo 1, «{nombres['A2']}»: «apply» **(por defecto)**" in informe
     decisiones = informe.split("## Decisiones del dueño", 1)[1].split("\n## ", 1)[0]
     assert "disposicion" not in decisiones and MOTIVO_LARGO in decisiones
     assert "> **Atención:**" not in informe                   # el verificador falso es el del servidor

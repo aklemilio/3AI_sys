@@ -6,6 +6,7 @@ description: Phase B. Independent judgement, by a model that did not build the v
 You did not build this version. Judge whether it is ready to adopt. Be independent: you do not see the other evaluator.
 
 ## Inputs (filled by the engine)
+- {object_to_validate} and {known_facts}: what exactly is validated, and what the owner already knows (treat it as fact, never as a premise to confirm)
 - {version} with its source register
 - {owner_decisions} and {owner_principles} (judge compliance, not the decisions)
 - {findings_with_dispositions}: the attacker's findings and how the owner decided to handle each

@@ -16,7 +16,7 @@
   {% endif %}
   <form method="post" action="/e/{{ id }}/accion/material" class="apilado">
     {{ control() }}
-    <label>Nombre <input name="nombre" required maxlength="120"></label>
+    <label>Nombre (si lo dejas vacío, se toma del archivo o del primer título) <input name="nombre" maxlength="120"></label>
     <label>Etiqueta
       <select name="etiqueta">{% for k, n in t.etiquetas.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
     </label>
@@ -43,6 +43,14 @@
       <dt>{{ p.pregunta }}{% if p.clave in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt>
       <dd>{% if t.ficha[p.clave] is string %}{{ t.ficha[p.clave] or "—" }}{% else %}{{ t.ficha[p.clave]|join("; ") }}{% endif %}</dd>
       {% endfor %}
+      <dt>Objeto a validar</dt><dd>{{ t.ficha.objeto_a_validar or "—" }}</dd>
+      <dt>Hechos que ya sabes</dt><dd>{{ t.ficha.hechos_conocidos|join("; ") if t.ficha.hechos_conocidos else "—" }}</dd>
+      <dt>Tus principios{% if "principios" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt><dd>{{ t.ficha.principios|join("; ") }}</dd>
+      <dt>Criterios de criba{% if "criterios_criba" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt>
+      <dd>{% for c, d in t.ficha.criterios_criba.items() %}{{ c }}: {{ d }}{{ "; " if not loop.last }}{% endfor %}</dd>
+      {% set q = t.ficha.cuotas_fase_a %}
+      <dt>Cuotas de la fase A{% if "cuotas_fase_a" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt>
+      <dd>{{ q.opciones_min }}–{{ q.opciones_max }} opciones por explorador; al menos {{ (q.min_sin_ia * 100)|round|int }} % sin IA{% if q.una_por_etapa %}; al menos una por etapa{% endif %}.</dd>
       <dt>Etapas de la cadena</dt><dd>{{ t.ficha.etapas|join(", ") }}</dd>
       <dt>Opciones en la cartera</dt><dd>{{ t.ficha.cartera_n }}</dd>
       {% if t.ficha.limites %}<dt>Límites de longitud</dt><dd>{% for k, v in t.ficha.limites.items() %}{{ k }}: {{ v }} palabras{{ "; " if not loop.last }}{% endfor %}{% if t.ficha.partes and t.ficha.partes.anexo %}. El anexo empieza en el título «{{ t.ficha.partes.anexo[0] }}»; el constructor lo sabe{% endif %}.</dd>{% endif %}
@@ -61,6 +69,11 @@
   <form method="post" action="/e/{{ id }}/accion/encuadre" class="apilado">
     {{ control() }}
     <label>Objetivo (obligatorio) <textarea name="objetivo" rows="2" required>{{ t.valores.objetivo or "" }}</textarea></label>
+    <label>Objeto a validar (obligatorio): qué hay que validar exactamente
+      <textarea name="objeto_a_validar" rows="2" required>{{ t.valores.objeto_a_validar or "" }}</textarea></label>
+    <label>Hechos que ya sabes (uno por línea): dónde están los equipos, la red, los proveedores…
+      <textarea name="hechos_conocidos" rows="3">{{ t.valores.hechos_conocidos or "" }}</textarea>
+      <small>Llegan a los papeles como hechos, no como premisas por confirmar.</small></label>
     {% for p in t.preguntas %}
     <label>{{ p.pregunta }}
       <textarea name="{{ p.clave }}" rows="{{ 3 if p.clave == 'caras' else 2 }}">{% if p.clave == "caras" %}{{ t.valores.caras or "" }}{% elif t.valores[p.clave] is string %}{{ t.valores[p.clave] }}{% endif %}</textarea>
@@ -72,7 +85,21 @@
         <small>Si lo dejas vacío: find, create_or_rescue, preserve, describe, access, use, transmit.</small></label>
       <label>Límite de palabras del cuerpo <input name="limite_cuerpo" inputmode="numeric"></label>
       <label>Límite de palabras del anexo <input name="limite_anexo" inputmode="numeric"></label>
+      <label>Título del anexo, en el idioma del caso <input name="titulo_anexo" placeholder="Anexo" maxlength="60"></label>
       <label>Opciones en la cartera <input name="cartera_n" inputmode="numeric" placeholder="10"></label>
+      <label>Tus principios (uno por línea) <textarea name="principios" rows="2">{{ t.valores.principios or "" }}</textarea>
+        <small>Si lo dejas vacío: proporcionalidad (proteger lo que de verdad se puede proteger y avisar con honestidad del resto).</small></label>
+      <label>Criterios de criba (uno por línea, «nombre: definición»; al menos dos)
+        <textarea name="criterios_criba" rows="5">{{ t.valores.criterios_criba or "" }}</textarea>
+        <small>Si lo dejas vacío: impact, feasibility, evidence, safety, inclusion.</small></label>
+      <fieldset><legend>Cuotas de la fase A (por explorador)</legend>
+        <input type="hidden" name="cuota_marcada" value="">
+        {% set q = t.valores.cuotas_fase_a or {} %}
+        <label>Mínimo de opciones <input name="cuota_min" inputmode="numeric" placeholder="15" value="{{ q.opciones_min or '' }}"></label>
+        <label>Máximo de opciones <input name="cuota_max" inputmode="numeric" placeholder="25" value="{{ q.opciones_max or '' }}"></label>
+        <label>Porcentaje mínimo que no dependa de la IA <input name="cuota_sin_ia" inputmode="numeric" placeholder="33" value="{{ ((q.min_sin_ia or 0) * 100)|round|int if q.min_sin_ia is defined else '' }}"></label>
+        <label class="opcion"><input type="checkbox" name="cuota_una_por_etapa" value="si" {{ "checked" if q.una_por_etapa is not defined or q.una_por_etapa }}> Al menos una opción por etapa de la cadena</label>
+      </fieldset>
     </details>
     <button>{{ "Rehacer la ficha" if t.tipo == "ficha" else "Crear la ficha" }}</button>
   </form>
@@ -107,8 +134,16 @@
 {% elif t.tipo == "cartera" %}
   {% macro explicable(s, t) %}{% set texto = t.explicaciones.get(s.id) %}{% if texto %}<span class="explicable" tabindex="0" aria-describedby="exp-{{ s.id }}">{{ s.name }}<span class="globo" role="tooltip" id="exp-{{ s.id }}">{{ texto }}</span></span>{% else %}{{ s.name }}{% endif %}{% endmacro %}
   <h2>¿Apruebas la cartera?</h2>
-  <p class="contexto">Opciones elegidas por regla: total de medianas, luego impacto e inclusión, más la mejor de cada etapa que falte.
-    Puedes añadir o quitar; tu decisión prevalece y queda marcada.</p>
+  <p class="contexto">Opciones elegidas por regla: total de medianas, luego los criterios prioritarios, más la mejor de cada etapa
+    y de cada «tiene que cubrir» de la ficha que falte. Puedes añadir o quitar; tu decisión prevalece y queda marcada.</p>
+  {% if t.cobertura %}
+  {% set faltan = t.cobertura|rejectattr("por")|list %}
+  {% if faltan %}<p class="aviso error"><strong>Sin cubrir:</strong> ninguna opción elegida cubre
+    {% for c in faltan %}«{{ c.item }}»{{ ", " if not loop.last }}{% endfor %}. Añade una de las archivadas o explica en el motivo por qué no hace falta.</p>{% endif %}
+  <details{% if faltan %} open{% endif %}><summary>Lo que la ficha pide cubrir</summary>
+    <ul>{% for c in t.cobertura %}<li>«{{ c.item }}»: {% if c.por %}{{ c.por|join(", ") }}{% else %}<strong>falta</strong>{% endif %}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
   <form method="post" action="/e/{{ id }}/accion/cartera_cambiar" class="apilado">
     {{ control() }}
     <table class="tabla"><thead><tr><th>Quitar</th><th>Opción</th><th>Por qué entra</th></tr></thead><tbody>

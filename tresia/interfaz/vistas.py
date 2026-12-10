@@ -30,6 +30,7 @@ ESTADO_FUENTE = {"verificada": "verificada", "no_coincide": "el fragmento no coi
 CRITERIO = {"impact": "Impacto", "feasibility": "Viabilidad", "evidence": "Evidencia", "safety": "Seguridad",
             "inclusion": "Inclusión"}
 ORIGEN_CARTERA = {"corte": "Por regla", "regla": "Por regla", "empate": "Empate en el corte", "etapa": "Cubre una etapa",
+                  "cobertura": "Cubre algo que la ficha pide",
                   "combinacion": "Combinación", "dueno": "Decisión tuya"}
 
 
@@ -178,12 +179,13 @@ def md_a_html(texto: str) -> str:
 METRICA = {
     "opciones": "Opciones", "sin_ia": "Sin IA", "fuentes_citadas": "Fuentes citadas", "avisos": "Avisos",
     "fuentes_verificadas": "Fuentes verificadas por el motor", "fuentes_no_verificadas": "Fuentes que no se pudieron verificar",
-    "grupos": "Grupos", "nuevos": "Nuevos frente a la línea base", "novedad": "Novedad", "jaccard": "Solapamiento (Jaccard)",
+    "grupos": "Grupos", "nuevos": "Grupos que no estaban en la línea base", "novedad": "Novedad", "jaccard": "Solapamiento (Jaccard)",
     "aportes_unicos": "Aportes únicos", "en_los_tres": "En los tres exploradores", "grupos_con_ia": "Grupos que dependen de IA",
     "opciones_por_explorador": "Opciones por explorador", "opciones_evaluadas": "Opciones evaluadas",
     "eliminadas": "Eliminadas", "votos_fatales": "Votos fatales", "con_desacuerdo": "Con desacuerdo",
     "opciones_nuevas_propuestas": "Opciones nuevas propuestas", "evaluaciones_incompletas": "Evaluaciones incompletas",
-    "seleccionadas": "Seleccionadas", "por_origen": "Por origen", "nuevas_frente_a_linea_base": "Nuevas frente a la línea base",
+    "seleccionadas": "Seleccionadas", "por_origen": "Por origen", "nuevas_frente_a_linea_base": "Elegidas que no estaban en la línea base",
+    "tiene_que_cubrir_sin_opcion": "«Tiene que cubrir» sin ninguna opción",
     "archivadas": "Archivadas (pueden volver)", "valido": "Agrupación válida",
 }
 OCULTAS = {"errores", "sin_asignar", "repetidas", "desconocidas", "sin_nombre", "nombres_largos", "por_explorador"}

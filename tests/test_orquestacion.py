@@ -122,7 +122,7 @@ def _hasta_linea_base(run):
         "objetivo": "Preserve the spoken Lebanese cultural and linguistic heritage that is at risk of being flattened or lost.",
         "destinatarios": "People who do not read or write, low-income, rural, older people, the diaspora, future generations.",
         "caras": ["Lebanese law as written", "GDPR required by foreign funders", "Real market practice", "Copyright and broadcaster ownership"],
-    }, {"etapas": ETAPAS_C4, "limites": {"cuerpo": 1600, "anexo": 800}})
+    }, {"etapas": ETAPAS_C4, "limites": {"cuerpo": 1600, "anexo": 800}, "objeto_a_validar": "The portfolio of actions to preserve the spoken heritage"})
     assert "decision" in ficha["valores_por_defecto"] and ficha["decision"] == "ambas"
     e = avanzar(run)
     assert e.espera == "dueno" and "Confirma" in e.detalle
