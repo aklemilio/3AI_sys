@@ -98,7 +98,10 @@ def test_la_propuesta_lee_tambien_el_contexto_y_rellena_el_formulario(en_encuadr
     assert "SAI no tiene puerto de datos" in t["valores"]["restricciones"]          # aceptación §1.2, parte del motor
     assert "en casa" in t["valores"]["hechos_conocidos"]
     assert t["valores"]["reglas_de_la_prueba"] == "Nada se ejecuta en el servidor durante la prueba"
-    assert t["valores"]["cuotas_fase_a"] == {"opciones_min": 10, "opciones_max": 20, "una_por_etapa": True}
+    # Los números no se rellenan (el verificador los inventaba): solo se enseñan.
+    assert not {"cuotas_fase_a", "limite_cuerpo", "limite_anexo", "cartera_n"} & set(t["valores"])
+    assert t["numeros"] == ["cuotas de la fase A: 10–20 opciones", "límites de palabras: cuerpo 600, anexo 300",
+                            "opciones en la cartera: 8"]
     assert t["sugerencias"] == [{"nombre": "Descripción del servidor", "etiqueta": "restriccion", "ahora": "contexto",
                                  "por_que": "Incluye el límite del SAI, que tiene que llegar a los papeles."}]
 
@@ -116,7 +119,8 @@ def test_el_dueno_edita_confirma_y_el_contexto_sigue_sin_llegar_a_los_papeles(en
     assert ficha["restricciones"][0].startswith("El SAI no tiene puerto de datos")
     assert ficha["reglas_de_la_prueba"] == ["Nada se ejecuta en el servidor durante la prueba"]
     assert ficha["hechos_conocidos"][-1] == "El PC con Windows está en la misma casa"
-    assert ficha["etapas"] == PROPUESTA_CASO2["chain_stages"] and ficha["cartera_n"] == 8
+    assert ficha["etapas"] == PROPUESTA_CASO2["chain_stages"]
+    assert ficha["cartera_n"] == 10 and "cartera_n" in ficha["valores_por_defecto"]   # el número no venía relleno
     # Nada avanza sin su confirmación.
     assert avanzar(run, recursos(v)).detalle == "Confirma la ficha del caso."
     tarjetas._confirmar_ficha(run, {})

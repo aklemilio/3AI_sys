@@ -86,9 +86,10 @@ def propuesta(run: Ejecucion) -> dict | None:
 
 
 def valores_de_propuesta(p: dict) -> dict:
-    """La propuesta del verificador con la forma del formulario de la ficha."""
-    q = p.get("phase_a_quotas") or {}
-    lim = p.get("length_limits") or {}
+    """La propuesta del verificador con la forma del formulario de la ficha. Los números
+    (cuotas, límites de palabras, tamaño de la cartera) no se rellenan: en la prueba real
+    el verificador los inventaba aunque los materiales no los daban. Se enseñan aparte
+    (``numeros_de_propuesta``) y el dueño los escribe si quiere."""
     lineas = lambda xs: "\n".join(x for x in (xs or []) if x)  # noqa: E731
     valores = {
         "objetivo": p.get("objective", ""),
@@ -105,15 +106,24 @@ def valores_de_propuesta(p: dict) -> dict:
         # Con menos de dos criterios el formulario no se puede enviar: mejor los de por defecto.
         "criterios_criba": ("\n".join(f"{k}: {d}" for k, d in p["screening_criteria"].items())
                             if len(p.get("screening_criteria") or {}) >= 2 else ""),
-        "limite_cuerpo": lim.get("body") or "",
-        "limite_anexo": lim.get("annex") or "",
-        "cartera_n": p.get("portfolio_size") or "",
     }
-    if q:
-        cuotas = {"opciones_min": q.get("min"), "opciones_max": q.get("max"), "min_sin_ia": q.get("min_share_not_ai"),
-                  "una_por_etapa": q.get("one_per_stage", True)}
-        valores["cuotas_fase_a"] = {k: v for k, v in cuotas.items() if v is not None}
     return {k: v for k, v in valores.items() if v not in (None, "", [], {})}
+
+
+def numeros_de_propuesta(p: dict) -> list[str]:
+    """Los números que propuso el verificador, en frases, solo como referencia."""
+    q, lim, salida = p.get("phase_a_quotas") or {}, p.get("length_limits") or {}, []
+    if q.get("min") is not None or q.get("max") is not None:
+        texto = f"cuotas de la fase A: {q.get('min', '?')}–{q.get('max', '?')} opciones"
+        if q.get("min_share_not_ai") is not None:
+            texto += f", al menos {round(q['min_share_not_ai'] * 100)} % sin IA"
+        salida.append(texto)
+    if lim.get("body") or lim.get("annex"):
+        salida.append("límites de palabras: " + ", ".join(f"{n} {v}" for n, v in
+                                                          (("cuerpo", lim.get("body")), ("anexo", lim.get("annex"))) if v))
+    if p.get("portfolio_size"):
+        salida.append(f"opciones en la cartera: {p['portfolio_size']}")
+    return salida
 
 
 # --- revisión asistida ---------------------------------------------------------------------

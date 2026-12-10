@@ -48,6 +48,7 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                            and de_ingles[s["label"]] == "restriccion"]   # solo esa: sacar límites del contexto
             return {"tipo": "encuadre", "preguntas": preguntas,
                     "valores": asistido.valores_de_propuesta(p) if p else {},
+                    "numeros": asistido.numeros_de_propuesta(p) if p else [],
                     "propuesta": p, "sugerencias": sugerencias, "etiquetas": ETIQUETAS,
                     "planteamiento": (run.leer(asistido.PLANTEAMIENTO).get("texto", "")
                                       if run.existe(asistido.PLANTEAMIENTO) else "")}

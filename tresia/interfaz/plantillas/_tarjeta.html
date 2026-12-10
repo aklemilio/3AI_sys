@@ -71,6 +71,8 @@
     <p class="mensaje aviso"><strong>Formulario rellenado con la propuesta del verificador.</strong> Es solo una propuesta:
       revisa cada campo, corrige lo que haga falta y crea la ficha. Nada avanza sin tu confirmación.</p>
     {% if t.propuesta.notes %}<ul>{% for n in t.propuesta.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+    {% if t.numeros %}<p class="contexto">Números que propone el verificador, sin rellenar porque suele inventarlos
+      ({{ t.numeros|join("; ") }}). Si te sirven, escríbelos en «Ajustes avanzados»; si no, se usan los de por defecto.</p>{% endif %}
     {% for s in t.sugerencias %}
     <form method="post" action="/e/{{ id }}/accion/reetiquetar" class="en-linea">
       {{ control() }}<input type="hidden" name="nombre" value="{{ s.nombre }}"><input type="hidden" name="etiqueta" value="{{ s.etiqueta }}">
