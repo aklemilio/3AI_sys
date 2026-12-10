@@ -83,6 +83,7 @@ def preparar_criba(run: Ejecucion) -> dict[str, str]:
     entradas = {
         "objective": ficha.get("objetivo", ""),
         "priority_groups": ficha.get("destinatarios", ""),
+        "known_facts": ficha.get("hechos_conocidos") or [],
         "criteria": criterios,
         "options": opciones_para_criba(run.leer("grupos.json"), _exploradores(run),
                                        run.leer("fuentes.json") if run.existe("fuentes.json") else None),
@@ -126,7 +127,9 @@ def proponer_cartera(run: Ejecucion, n: int | None = None, combinaciones: list[d
     decisiones = run.decisiones("cartera")
     anadir = [i for d in decisiones if d["tipo"] == "anadir" for i in d["ids"]]
     quitar = [i for d in decisiones if d["tipo"] == "quitar" for i in d["ids"]]
-    cartera = cartera_por_regla(run.leer("ranking.json"), n, etapas, prioritarios, combinaciones, anadir, quitar)
+    from tresia.motor.encuadre import cobertura
+    cartera = cartera_por_regla(run.leer("ranking.json"), n, etapas, prioritarios, combinaciones, anadir, quitar,
+                                cobertura(ficha))
     # El motivo del dueño acompaña a cada opción que añadió o quitó, completo (addendum §2).
     motivos = {(d["tipo"], i): d.get("motivo", "") for d in decisiones if d["tipo"] in ("anadir", "quitar")
                for i in d["ids"]}
@@ -142,6 +145,7 @@ def proponer_cartera(run: Ejecucion, n: int | None = None, combinaciones: list[d
         "por_origen": {o: sum(s["origen"] == o for s in sel) for o in dict.fromkeys(s["origen"] for s in sel)},
         "nuevas_frente_a_linea_base": sum(ranking.get(s["id"], {}).get("new", False) for s in sel),
         "archivadas": len(cartera["archivo"]),
+        "tiene_que_cubrir_sin_opcion": [c["item"] for c in cartera["cobertura"] if not c["por"]],
     })
     return cartera
 

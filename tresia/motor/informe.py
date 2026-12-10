@@ -121,6 +121,47 @@ def comparacion_con_anterior(run: Ejecucion) -> list[str]:
     return partes
 
 
+NOMBRE_FASE = {k: n for k, n, _ in FASES}
+ORIGEN_LEGIBLE = {"corte": "por regla", "empate": "por empate en el corte", "etapa": "por etapa que faltaba",
+                  "cobertura": "por algo que la ficha pide cubrir", "combinacion": "combinaciones",
+                  "dueno": "por decisión del dueño"}
+TIPO_DECISION = {"anadir": "añadió a la cartera", "quitar": "quitó de la cartera", "cierre_ciclo": "cierre de ciclo",
+                 "adopcion": "adopción", "derivacion": "nueva ejecución derivada", "linea_base": "línea base"}
+
+
+def _nombres_de_opciones(run: Ejecucion) -> dict[str, str]:
+    nombres = {}
+    for archivo in ("ranking.json",):
+        if run.existe(archivo):
+            nombres |= {f["id"]: f["name"] for f in run.leer(archivo)}
+    if run.existe("cartera.json"):
+        c = run.leer("cartera.json")
+        nombres |= {s["id"]: s["name"] for s in c["seleccion"] + c["archivo"]}
+    return nombres
+
+
+def _nombre_hallazgo(run: Ejecucion, d: dict) -> str:
+    ruta = f"faseB/ciclo_{d['ciclo']}/ataque.json"
+    if run.existe(ruta):
+        for h in run.leer(ruta).get("findings", []):
+            if h.get("id") == d["hallazgo"]:
+                return f"«{h.get('name') or d['hallazgo']}»"
+    return d["hallazgo"]
+
+
+def _decision_legible(run: Ejecucion, d: dict) -> str:
+    """Sin códigos sueltos (addendum §2): las opciones por su nombre y los campos en frase."""
+    nombres = _nombres_de_opciones(run)
+    resto = {k: v for k, v in d.items() if k not in ("fecha", "fase", "tipo", "origen")}
+    partes = [TIPO_DECISION.get(d["tipo"], d["tipo"].replace("_", " "))]
+    if ids := resto.pop("ids", None):
+        partes.append(", ".join(f"«{nombres.get(i, i)}»" for i in ids))
+    if motivo := resto.pop("motivo", None):
+        partes.append(f"motivo: {motivo}")
+    partes += [f"{k.replace('_', ' ')}: {v}" for k, v in resto.items() if v not in (None, "", [], {})]
+    return "; ".join(partes)
+
+
 def generar_informe(run: Ejecucion) -> str:
     ficha = run.leer("ficha.json") if run.existe("ficha.json") else {}
     metricas = run.leer("metricas.json") if run.existe("metricas.json") else {}
@@ -135,6 +176,12 @@ def generar_informe(run: Ejecucion) -> str:
     partes += ["## Propuesta final", "",
                f"Versión adoptada: **{adoptada}** (`{ruta}`), tras {b.get('ciclo', 0)} ciclo(s) de validación."
                if adoptada else "Todavía no hay versión adoptada.", ""]
+    if ruta and run.existe(ruta):
+        # El texto entero, con los títulos dos niveles más abajo para que no rompan el índice del informe.
+        texto_adoptado = re.sub(r"^(#{1,4}) ", lambda m: "#" * min(len(m[1]) + 2, 6) + " ",
+                                run.leer(ruta).strip(), flags=re.M)
+        partes += ["<details open><summary>Texto de la versión adoptada</summary>", "", texto_adoptado, "",
+                   "</details>", ""]
 
     if b.get("versiones"):
         from tresia.motor.fase_b import preguntas
@@ -157,15 +204,20 @@ def generar_informe(run: Ejecucion) -> str:
         filas.append(["Fase A", f"{fase_a.get('opciones')} opciones ({fase_a.get('sin_ia')} sin IA); "
                                 f"{fase_a.get('fuentes_citadas')} fuentes citadas; {fase_a.get('avisos')} avisos"])
     if fusion:
-        filas.append(["Fusión", f"{fusion.get('grupos')} grupos; {fusion.get('nuevos')} nuevos frente a la línea base "
+        filas.append(["Fusión", f"{fusion.get('grupos')} grupos; de ellos, {fusion.get('nuevos')} no estaban en la línea base "
                                 f"({fusion.get('novedad', 0):.0%}); Jaccard {fusion.get('jaccard')}; "
                                 f"aportes únicos {fusion.get('aportes_unicos')}"])
     if agr:
         filas.append(["Criba", f"{agr.get('opciones_evaluadas')} evaluadas; {agr.get('eliminadas')} eliminadas; "
                                f"{agr.get('con_desacuerdo')} con desacuerdo; {agr.get('opciones_nuevas_propuestas')} opciones nuevas"])
     if cartera:
-        filas.append(["Cartera", f"{cartera.get('seleccionadas')} seleccionadas {cartera.get('por_origen')}; "
-                                 f"{cartera.get('archivadas')} archivadas (pueden volver)"])
+        origenes = ", ".join(f"{n} {ORIGEN_LEGIBLE.get(o, o)}" for o, n in (cartera.get("por_origen") or {}).items())
+        nuevas = cartera.get("nuevas_frente_a_linea_base")
+        filas.append(["Cartera", f"{cartera.get('seleccionadas')} seleccionadas ({origenes}); "
+                                 + (f"de ellas, {nuevas} no estaban en la línea base; " if nuevas is not None else "")
+                                 + f"{cartera.get('archivadas')} archivadas (pueden volver)"
+                                 + ("; sin ninguna opción para: " + ", ".join(f"«{x}»" for x in falta)
+                                    if (falta := cartera.get("tiene_que_cubrir_sin_opcion")) else "")])
     partes += [_tabla(filas, ["Fase", "Resultado"]) if filas else "Sin métricas todavía.", ""]
 
     if run.existe("cartera.json"):
@@ -189,7 +241,7 @@ def generar_informe(run: Ejecucion) -> str:
         partes += ["## Disposiciones de los hallazgos", "",
                    f"{len(disposiciones) - len(por_defecto)} decididas por el dueño; {len(por_defecto)} aplicadas por "
                    "defecto, sin respuesta del dueño.", ""]
-        partes += [f"- Ciclo {d['ciclo']}, {d['hallazgo']}: «{d['opcion']}» "
+        partes += [f"- Ciclo {d['ciclo']}, {_nombre_hallazgo(run, d)}: «{d['opcion']}» "
                    + ("**(por defecto)**" if d.get("por_defecto") else "(decidida por el dueño)")
                    + (f". Nota: {d['nota']}" if d.get("nota") else "") for d in disposiciones]
         partes.append("")
@@ -197,8 +249,7 @@ def generar_informe(run: Ejecucion) -> str:
     decisiones = [d for d in run.decisiones() if d["origen"] in ("dueno",)
                   and d["tipo"] not in ("aprobacion", "disposicion")]
     partes += ["## Decisiones del dueño", ""]
-    partes += [f"- {d['fecha'][:16]} · {d['fase']} · {d['tipo']}: "
-               + ", ".join(f"{k}={v}" for k, v in d.items() if k not in ("fecha", "fase", "tipo", "origen"))
+    partes += [f"- {d['fecha'][:16].replace('T', ' ')} · {NOMBRE_FASE.get(d['fase'], d['fase'])} · {_decision_legible(run, d)}"
                for d in decisiones] or ["- Ninguna además de las aprobaciones."]
     partes.append("")
 
@@ -211,19 +262,26 @@ def generar_informe(run: Ejecucion) -> str:
     if resumen:
         def minutos(s):
             return f"{s / 60:.1f} min"
-        filas = [[r["fase"], r["llamadas"], r["fallidas"], minutos(r["reloj_segundos"]), minutos(r["segundos"]),
+        filas = [[r["fase"], r["llamadas"], r["fallidas"], minutos(r["reloj_segundos"]),
+                  minutos(r.get("espera_segundos", 0)), minutos(r["segundos"]),
                   f"{r['tokens_entrada']:,} / {r['tokens_salida']:,}".replace(",", "."),
                   f"{r['coste_usd']:.2f} USD" if r["coste_usd"] else "—"] for r in resumen]
         sin_datos = sum(r["sin_datos_de_consumo"] for r in resumen)
         partes += ["## Tiempo y consumo por fase", "",
-                   _tabla(filas, ["Fase", "Llamadas", "Fallidas", "Tiempo (reloj)", "Tiempo (suma de llamadas)",
+                   _tabla(filas, ["Fase", "Llamadas", "Fallidas", "Tiempo (reloj)", "Esperas", "Tiempo (suma de llamadas)",
                                   "Tokens entrada / salida", "Coste conocido"]), "",
-                   "El tiempo de reloj va de la primera a la última llamada de la fase (las llamadas en paralelo "
-                   "se solapan). El coste es el que informa el proveedor o el calculado con los precios del perfil; "
+                   "El tiempo de reloj cuenta solo los ratos con alguna llamada en marcha (las llamadas en paralelo "
+                   "cuentan una vez). Las esperas son los ratos sin ninguna llamada entre la primera y la última de la "
+                   "fase: sobre todo, el dueño decidiendo. El coste es el que informa el proveedor o el calculado con los precios del perfil; "
                    "con suscripción es orientativo." + (f" {sin_datos} llamadas no traen datos de consumo." if sin_datos else ""),
                    ""]
 
-    if run.existe("fuentes.json"):
+    if not run.existe("fuentes.json") or not run.leer("fuentes.json"):
+        partes += ["## Fuentes", "", "El caso no citó fuentes con dirección web: las afirmaciones se apoyan en "
+                   "razonamientos con premisas, en lo que sabe el dueño o en posturas declaradas. "
+                   + ("La ficha pedía fuentes con fragmento verificado como prueba: revisa si hacían falta."
+                      if "fuente" in str(ficha.get("criterios_prueba", "")).lower() else ""), ""]
+    else:
         estados: dict[str, int] = {}
         for e in run.leer("fuentes.json").values():
             estados[e["estado"]] = estados.get(e["estado"], 0) + 1

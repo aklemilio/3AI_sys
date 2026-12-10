@@ -98,13 +98,14 @@ def llamadas(run: Ejecucion) -> list[dict]:
 
 
 def resumen_por_fase(run: Ejecucion) -> list[dict]:
-    """Por fase: llamadas, fallidas, tiempo de reloj (de la primera a la última),
-    suma de segundos de todas las llamadas, tokens y coste conocido."""
+    """Por fase: llamadas, fallidas, tiempo de reloj con llamadas en marcha (los solapes
+    cuentan una vez), esperas (de la primera a la última llamada sin ninguna en marcha:
+    sobre todo el dueño decidiendo), suma de segundos de todas las llamadas, tokens y coste."""
     grupos: dict[str, dict] = {}
     for l in llamadas(run):
         g = grupos.setdefault(fase_de_paso(l["paso"]), {"llamadas": 0, "fallidas": 0, "segundos": 0.0,
                                                         "tokens_entrada": 0, "tokens_salida": 0, "coste_usd": 0.0,
-                                                        "sin_datos_de_consumo": 0, "inicio": None, "fin": None})
+                                                        "sin_datos_de_consumo": 0, "intervalos": []})
         g["llamadas"] += 1
         g["fallidas"] += not l["ok"]
         g["segundos"] += l["segundos"]
@@ -112,13 +113,20 @@ def resumen_por_fase(run: Ejecucion) -> list[dict]:
         g["tokens_salida"] += l.get("tokens_salida") or 0
         g["coste_usd"] += l.get("coste_usd") or 0.0
         g["sin_datos_de_consumo"] += l["ok"] and "tokens_entrada" not in l and "coste_usd" not in l
-        ini = datetime.fromisoformat(l["inicio"])
-        fin = ini.timestamp() + l["segundos"]
-        g["inicio"] = min(g["inicio"] or ini.timestamp(), ini.timestamp())
-        g["fin"] = max(g["fin"] or fin, fin)
+        ini = datetime.fromisoformat(l["inicio"]).timestamp()
+        g["intervalos"].append((ini, ini + l["segundos"]))
     salida = []
     for fase, g in grupos.items():
-        salida.append({"fase": fase, **{k: v for k, v in g.items() if k not in ("inicio", "fin")},
-                       "reloj_segundos": round((g["fin"] - g["inicio"]) if g["inicio"] is not None else 0, 1),
+        activo, fin_actual = 0.0, None
+        for a, b in sorted(g["intervalos"]):
+            if fin_actual is None or a > fin_actual:
+                activo += b - a
+                fin_actual = b
+            elif b > fin_actual:
+                activo += b - fin_actual
+                fin_actual = b
+        tramo = max(b for _, b in g["intervalos"]) - min(a for a, _ in g["intervalos"])
+        salida.append({"fase": fase, **{k: v for k, v in g.items() if k != "intervalos"},
+                       "reloj_segundos": round(activo, 1), "espera_segundos": round(max(tramo - activo, 0), 1),
                        "segundos": round(g["segundos"], 1), "coste_usd": round(g["coste_usd"], 4)})
     return salida

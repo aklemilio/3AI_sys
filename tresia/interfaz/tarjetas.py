@@ -8,13 +8,14 @@ en ``decisiones.jsonl``). Cada tarjeta dice qué pasa si no respondes.
 from __future__ import annotations
 
 import json
+import re
 
 from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html
 from tresia.motor import Ejecucion, derivacion, encuadre, fase_b, pasos
 from tresia.motor.flujo import corregir_fusion
 from tresia.motor.informe import aviso_respaldo, origen_version
 
-MARCA_ANEXO = "# Annex"
+MARCA_ANEXO = "# Anexo"   # título del anexo en el idioma del caso; el dueño puede cambiarlo
 
 ACCION_CIERRE = [
     ("adoptar", "Adoptar esta versión", "Se cierra la fase B y se genera el informe."),
@@ -39,9 +40,13 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         if not run.existe("ficha.json"):
             return {"tipo": "encuadre", "preguntas": preguntas, "valores": {}}
         ficha = run.leer("ficha.json")
-        valores = {k: ficha.get(k) for k in [p["clave"] for p in preguntas] + ["objetivo"]
+        valores = {k: ficha.get(k) for k in [p["clave"] for p in preguntas] + ["objetivo"] + list(CAMPOS_LISTA)
+                   + ["objeto_a_validar", "criterios_criba", "cuotas_fase_a"]
                    if k not in ficha.get("valores_por_defecto", [])}
         valores["caras"] = "\n".join(ficha.get("caras", [])) if "caras" in valores else ""
+        for k in CAMPOS_LISTA:
+            valores[k] = "\n".join(valores.get(k) or [])
+        valores["criterios_criba"] = "\n".join(f"{c}: {d}" for c, d in (valores.get("criterios_criba") or {}).items())
         return {"tipo": "ficha", "ficha": ficha, "preguntas": preguntas, "valores": valores,
                 "por_defecto": set(ficha.get("valores_por_defecto", []))}
     if fase == "linea_base":
@@ -51,7 +56,9 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         return {"tipo": "fusion", "errores": m.get("errores", []), "detalle": estado.get("detalle", "")}
     if fase == "cartera":
         cartera = run.leer("cartera.json")
-        return {"tipo": "cartera", "seleccion": cartera["seleccion"], "archivo": cartera["archivo"],
+        nombres = {s["id"]: s["name"] for s in cartera["seleccion"]}
+        cob = [{"item": c["item"], "por": [nombres.get(i, i) for i in c["por"]]} for c in cartera.get("cobertura", [])]
+        return {"tipo": "cartera", "seleccion": cartera["seleccion"], "archivo": cartera["archivo"], "cobertura": cob,
                 "origen": ORIGEN_CARTERA, "explicaciones": explicaciones(run)}
     if fase == "fase_b":
         b = fase_b.estado_b(run)
@@ -102,10 +109,19 @@ def salidas(run: Ejecucion) -> dict | None:
 
 
 # --- acciones del dueño ---------------------------------------------------------------------------
+def nombre_de_material(texto: str, n: int) -> str:
+    """Primer título o primera línea del texto (addendum §2: el nombre no puede quedar vacío)."""
+    for linea in texto.splitlines():
+        if limpia := re.sub(r"^[#>*\s-]+|[*_`]+", "", linea).strip():
+            return limpia[:80]
+    return f"Material {n}"
+
+
 def _material(run, f):
     nombre, texto = f.get("nombre", "").strip(), f.get("texto", "")
-    if not nombre or not texto.strip():
-        raise ValueError("Pon un nombre y el texto del material.")
+    if not texto.strip():
+        raise ValueError("Pega el texto del material o cárgalo desde un archivo.")
+    nombre = nombre or nombre_de_material(texto, len(encuadre.materiales(run, True)) + 1)
     encuadre.ingestar(run, nombre, f.get("etiqueta", ""), texto=texto, descripcion=f.get("descripcion", ""),
                       solo_fase_b=f.get("solo_fase_b") == "si")
     return f"Material «{nombre}» añadido."
@@ -116,18 +132,62 @@ def _cerrar_ingesta(run, f):
     return "Ingesta cerrada."
 
 
+CAMPOS_LISTA = ("hechos_conocidos", "principios")
+
+
+def _criterios(texto: str) -> dict:
+    """«nombre: definición», uno por línea. El nombre es la clave que usan los cribadores."""
+    salida = {}
+    for linea in _lineas(texto):
+        nombre, _, definicion = linea.partition(":")
+        clave = re.sub(r"\W+", "_", nombre.strip().lower()).strip("_")
+        if not clave or not definicion.strip():
+            raise ValueError(f"Criterio de criba sin definición: «{linea}». Escribe «nombre: definición».")
+        salida[clave] = definicion.strip()
+    if salida and len(salida) < 2:
+        raise ValueError("Hacen falta al menos dos criterios de criba.")
+    return salida
+
+
+def _cuotas(f) -> dict | None:
+    campos = {k: f.get(k, "").strip() for k in ("cuota_min", "cuota_max", "cuota_sin_ia")}
+    if not any(campos.values()) and not f.get("cuota_marcada"):
+        return None
+    defecto = encuadre.CONFIGURACION_POR_DEFECTO["cuotas_fase_a"]
+    try:
+        cuotas = {"opciones_min": int(campos["cuota_min"] or defecto["opciones_min"]),
+                  "opciones_max": int(campos["cuota_max"] or defecto["opciones_max"]),
+                  "min_sin_ia": (float(campos["cuota_sin_ia"].rstrip("%")) / 100 if campos["cuota_sin_ia"]
+                                 else defecto["min_sin_ia"]),
+                  "una_por_etapa": f.get("cuota_una_por_etapa") == "si"}
+    except ValueError as e:
+        raise ValueError("Las cuotas de la fase A tienen que ser números.") from e
+    if not 0 < cuotas["opciones_min"] <= cuotas["opciones_max"] or not 0 <= cuotas["min_sin_ia"] <= 1:
+        raise ValueError("Cuotas de la fase A incoherentes: mínimo ≤ máximo y porcentaje entre 0 y 100.")
+    return cuotas
+
+
 def _encuadre(run, f):
     respuestas = {p["clave"]: f.get(p["clave"], "").strip() for p in encuadre.preguntas() if p["clave"] != "materiales"}
     respuestas["caras"] = _lineas(f.get("caras", ""))
     respuestas["objetivo"] = f.get("objetivo", "").strip()
-    config = {}
+    config = {"objeto_a_validar": f.get("objeto_a_validar", "").strip()}
+    for k in CAMPOS_LISTA:
+        if lineas := _lineas(f.get(k, "")):
+            config[k] = lineas
+    if criterios := _criterios(f.get("criterios_criba", "")):
+        config["criterios_criba"] = criterios
+    if (cuotas := _cuotas(f)) is not None:
+        config["cuotas_fase_a"] = cuotas
     if etapas := _lineas(f.get("etapas", "")):
         config["etapas"] = etapas
     limites = {k: int(f[k]) for k in ("limite_cuerpo", "limite_anexo") if f.get(k, "").strip().isdigit()}
     if limites:
         config["limites"] = {k.removeprefix("limite_"): v for k, v in limites.items()}
         # Sin marcas el verificador no sabe qué contar. El anexo empieza en el título «Annex».
-        config["partes"] = ({"cuerpo": [None, MARCA_ANEXO], "anexo": [MARCA_ANEXO, None]}
+        titulo = f.get("titulo_anexo", "").strip().lstrip("#").strip()
+        marca = f"# {titulo}" if titulo else MARCA_ANEXO
+        config["partes"] = ({"cuerpo": [None, marca], "anexo": [marca, None]}
                             if "limite_anexo" in limites else {"cuerpo": [None, None]})
     if f.get("cartera_n", "").strip().isdigit():
         config["cartera_n"] = int(f["cartera_n"])

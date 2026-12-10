@@ -48,6 +48,10 @@ PREGUNTAS: list[tuple[str, str, object]] = [
 # Campos de configuración de la ficha que no son preguntas (SPEC §6), con sus valores por defecto.
 CONFIGURACION_POR_DEFECTO = {
     "objetivo": "",
+    # Qué se valida exactamente (obligatorio) y lo que el dueño ya sabe: va como hecho,
+    # para que no vuelva como «premisa por confirmar» (ADDENDUM-prueba2 §1.2 y §2).
+    "objeto_a_validar": "",
+    "hechos_conocidos": [],
     "fuentes_aceptadas": ["source", "reasoning", "owner", "position"],
     "principios": ["Proportionality: protect what can really be protected; give an honest warning about the rest."],
     "criterios_criba": CRITERIOS_POR_DEFECTO,
@@ -60,6 +64,13 @@ CONFIGURACION_POR_DEFECTO = {
     "foco_ataque": [],
     "ciclos_max": 3,
 }
+
+
+def cobertura(ficha: dict) -> list[str]:
+    """Los «tiene que cubrir» de la ficha como lista: uno por línea o separados por «;»."""
+    valor = ficha.get("cobertura_obligatoria") or []
+    partes = valor if isinstance(valor, list) else re.split(r"[;\n]+", str(valor))
+    return [p.strip().rstrip(".").strip() for p in partes if p.strip().rstrip(".").strip()]
 
 
 # --- ingesta -----------------------------------------------------------------------------
@@ -123,6 +134,15 @@ def responder_encuadre(run: Ejecucion, respuestas: dict, configuracion: dict | N
     marca qué campos usan el valor por defecto y deja la fase esperando su confirmación."""
     if not (respuestas.get("objetivo") or (configuracion or {}).get("objetivo")):
         raise ValueError("Falta el objetivo.")
+    if not str((configuracion or {}).get("objeto_a_validar") or "").strip():
+        raise ValueError("Falta el objeto a validar: di qué hay que validar exactamente.")
+    configuracion = dict(configuracion or {})
+    criterios = configuracion.get("criterios_criba")
+    if criterios:
+        # Los criterios prioritarios (desempate de la cartera) tienen que existir entre los criterios.
+        prioritarios = [c for c in configuracion.get("criterios_prioritarios", CONFIGURACION_POR_DEFECTO["criterios_prioritarios"])
+                        if c in criterios]
+        configuracion["criterios_prioritarios"] = prioritarios or list(criterios)[:2]
     ficha: dict = {}
     por_defecto: list[str] = []
     for clave, _, defecto in PREGUNTAS:
@@ -136,7 +156,7 @@ def responder_encuadre(run: Ejecucion, respuestas: dict, configuracion: dict | N
     config["objetivo"] = respuestas.get("objetivo") or config["objetivo"]
     for clave, valor in CONFIGURACION_POR_DEFECTO.items():
         ficha[clave] = config[clave]
-        if clave not in (configuracion or {}) and clave != "objetivo":
+        if clave not in configuracion and clave != "objetivo":
             por_defecto.append(clave)
     ficha["valores_por_defecto"] = por_defecto
     run.escribir("ficha.json", ficha)

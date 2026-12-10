@@ -6,6 +6,7 @@ description: Phase B. Find what would make the current version fail, mislead or 
 You are the attacker. Another model built the version below. A separate verifier has already checked sources; do not re-attack items listed as verified unless you have new evidence.
 
 ## Inputs (filled by the engine)
+- {object_to_validate} and {known_facts}: what exactly is validated, and what the owner already knows (treat it as fact, never as a premise to confirm)
 - {version} and its change register
 - {verifier_notes}
 - {owner_decisions} (binding: attack violations, not the decisions) and {owner_principles}

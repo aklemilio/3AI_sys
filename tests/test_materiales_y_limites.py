@@ -22,7 +22,7 @@ def test_los_exploradores_no_ven_los_materiales_solo_para_la_fase_b(entorno):  #
     assert [m["solo_fase_b"] for m in encuadre.materiales(run, True)] == [False, True, False]
     encuadre.cerrar_ingesta(run)
     avanzar(run)
-    encuadre.responder_encuadre(run, {"objetivo": "Preserve the spoken Lebanese heritage."}, {"etapas": ETAPAS_C4})
+    encuadre.responder_encuadre(run, {"objetivo": "Preserve the spoken Lebanese heritage."}, {"etapas": ETAPAS_C4, "objeto_a_validar": "The portfolio of actions to preserve the spoken heritage"})
     run.aprobar()
     G = json.loads(leer("grupos_c4.json"))
     encuadre.registrar_linea_base(run, [g["name"] for g in G.values() if g["baseline"]])
@@ -68,13 +68,17 @@ def test_limites_por_partes_sin_registro_de_cambios_y_con_aviso_si_falta_la_marc
 
 def test_el_encuadre_con_limites_guarda_las_marcas_y_el_constructor_las_recibe(tmp_path):
     run = Ejecucion.crear(tmp_path, "Encuadre")
-    tarjetas._encuadre(run, {"objetivo": "Objetivo de prueba.", "limite_cuerpo": "1600", "limite_anexo": "800"})
+    tarjetas._encuadre(run, {"objetivo": "Objetivo de prueba.", "objeto_a_validar": "El plan", "limite_cuerpo": "1600", "limite_anexo": "800"})
     ficha = run.leer("ficha.json")
     assert ficha["limites"] == {"cuerpo": 1600, "anexo": 800}
-    assert ficha["partes"] == {"cuerpo": [None, "# Annex"], "anexo": ["# Annex", None]}
-    assert "«# Annex»" in fase_b._marcas_de_partes(ficha)["part_markers"]
+    assert ficha["partes"] == {"cuerpo": [None, "# Anexo"], "anexo": ["# Anexo", None]}   # idioma del caso
+    assert "«# Anexo»" in fase_b._marcas_de_partes(ficha)["part_markers"]
+    run3 = Ejecucion.crear(tmp_path, "Anexo en inglés")
+    tarjetas._encuadre(run3, {"objetivo": "Objetivo.", "objeto_a_validar": "El plan", "limite_cuerpo": "1600",
+                              "limite_anexo": "800", "titulo_anexo": "## Annex"})
+    assert run3.leer("ficha.json")["partes"]["anexo"] == ["# Annex", None]
 
     run2 = Ejecucion.crear(tmp_path, "Solo cuerpo")
-    tarjetas._encuadre(run2, {"objetivo": "Objetivo.", "limite_cuerpo": "500"})
+    tarjetas._encuadre(run2, {"objetivo": "Objetivo.", "objeto_a_validar": "El plan", "limite_cuerpo": "500"})
     assert run2.leer("ficha.json")["partes"] == {"cuerpo": [None, None]}
     assert fase_b._marcas_de_partes(run2.leer("ficha.json")) == {}
