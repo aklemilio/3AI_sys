@@ -226,8 +226,10 @@
   </form>
 
 {% elif t.tipo == "disposiciones" %}
-  <h2>Hallazgos del atacante (ciclo {{ t.ciclo }})</h2>
-  <p class="contexto">El árbitro propone qué hacer con cada hallazgo. Elige una opción en las que quieras decidir;
+  <h2>Hallazgos del atacante{% if t.por_regla or t.tarjetas|selectattr("mirada")|list %} y de las miradas expertas{% endif %} (ciclo {{ t.ciclo }})</h2>
+  <p class="contexto">El árbitro propone qué hacer con cada hallazgo del atacante. Cada mirada experta la revisaron tres
+    modelos por separado: lo que plantean dos o más se aplica por regla; lo que plantea uno solo, lo que se contradice
+    y cualquier bloqueo lo decides tú. Elige una opción en las que quieras decidir;
     las que dejes sin marcar toman su valor por defecto y quedan registradas como tales.</p>
   {% if t.eficacia %}{% set ef = t.eficacia %}
   <details open><summary>¿Logra la versión su objetivo? (revisión de eficacia del atacante)</summary>
@@ -242,8 +244,9 @@
     {% if c.eje and (loop.first or loop.previtem.eje != c.eje) %}<h3>{{ c.eje }}</h3>{% endif %}
     <fieldset class="tarjeta-hallazgo">
       <legend>{{ c.hallazgo.name or "Hallazgo" }} <small class="codigo">{{ c.finding }}</small>
-        {% if c.hallazgo.severity %}<span class="etiqueta gravedad-{{ c.hallazgo.severity }}">{{ c.hallazgo.severity }}</span>{% endif %}</legend>
+        {% if c.hallazgo.severity %}<span class="etiqueta gravedad-{{ c.hallazgo.severity }}">{{ c.hallazgo.gravedad or c.hallazgo.severity }}</span>{% endif %}</legend>
       <p class="pregunta">{{ c.question }}</p>
+      {% if c.hallazgo.pasaje %}<blockquote>{{ c.hallazgo.pasaje }}</blockquote>{% if not c.hallazgo.localizado %}<p class="contexto"><small>Este pasaje no está literalmente en la versión.</small></p>{% endif %}{% endif %}
       {% if c.context %}<p class="contexto">{{ c.context }}</p>{% endif %}
       {% if c.hallazgo.fix %}<p>Corrección propuesta: {{ c.hallazgo.fix }}</p>{% endif %}
       {% if c.hallazgo.alternative %}<p>Si no la aceptas: {{ c.hallazgo.alternative }}</p>{% endif %}
@@ -256,6 +259,23 @@
       <label>Nota (opcional) <textarea name="n_{{ c.finding }}" rows="2" maxlength="2000"></textarea></label>
     </fieldset>
     {% endfor %}
+    {% if t.por_regla %}
+    <details><summary>Se aplican por regla: lo plantean dos o más revisores de la misma mirada ({{ t.por_regla|length }})</summary>
+      <p class="contexto">Ya están decididos. Marca otra opción solo si no quieres que se apliquen.</p>
+      {% for c in t.por_regla %}
+      <fieldset class="tarjeta-hallazgo">
+        <legend>{{ c.eje }}: {{ c.hallazgo.name }} <small class="codigo">{{ c.finding }}</small></legend>
+        {% if c.hallazgo.pasaje %}<blockquote>{{ c.hallazgo.pasaje }}</blockquote>{% endif %}
+        <p>Cambio: {{ c.hallazgo.fix }} <small>({{ c.hallazgo.motivo }})</small></p>
+        {% for o in c.options if o.label != "apply" %}
+        <label class="opcion"><input type="radio" name="d_{{ c.finding }}" value="{{ o.label }}">
+          <strong>{{ o.label }}</strong>: {{ o.consequence }}</label>
+        {% endfor %}
+        <label>Nota (opcional) <textarea name="n_{{ c.finding }}" rows="1" maxlength="2000"></textarea></label>
+      </fieldset>
+      {% endfor %}
+    </details>
+    {% endif %}
     <button>Registrar mis decisiones</button>
   </form>
   {{ corregir_ficha(t) }}

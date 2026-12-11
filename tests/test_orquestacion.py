@@ -52,6 +52,48 @@ def con_contrato_evaluador(datos: dict) -> dict:
     return datos
 
 
+CAMBIO_COMUN = "Add an explicit oral consent step before any recording."
+CAMBIO_A = "Shorten the annex to the three programmes that feed the objective."
+CAMBIO_B = "Remove the public map that names informants and their villages."
+CAMBIO_C = "Keep the annex complete: funders need every programme listed."
+
+
+def _bloque(prompt: str, clave: str) -> str:
+    m = re.search(rf"### {clave}\n(.*?)(?=\n\n### |\n\nAnswer with a single JSON)", prompt, re.S)
+    return m.group(1) if m else ""
+
+
+def frases_de(texto: str) -> list[str]:
+    return [f.strip() for f in re.split(r"(?<=[.!?])\s+|\n+", texto) if len(f.strip()) >= 40 and "|" not in f]
+
+
+def respuesta_mirada(prompt: str, letra: str) -> dict:
+    """Mirada falsa: los tres modelos coinciden en un cambio (se aplica por regla); además,
+    A propone algo que C contradice y B marca un bloqueo (los tres van al dueño)."""
+    cara = _bloque(prompt, "face")
+    frases = frases_de(_bloque(prompt, "version"))
+    hallazgos = [{"id": "F1", "passage": frases[0], "severity": "major", "change": CAMBIO_COMUN,
+                  "problem": f"From the point of view of {cara}, consent is assumed, not asked."}]
+    propio = {"A": (CAMBIO_A, "minor", "The annex is too long to act on."),
+              "B": (CAMBIO_B, "blocker", "Naming informants exposes them."),
+              "C": (CAMBIO_C, "minor", "Funders need the full annex.")}[letra]
+    hallazgos.append({"id": "F2", "passage": frases[1], "change": propio[0], "severity": propio[1], "problem": propio[2]})
+    return {"face": cara, "findings": hallazgos, "top_changes": ["F1", "F2"],
+            "keep": [f"The programme structure, seen as {cara}."],
+            "missing": [{"what": f"A follow-up check by a {cara}", "add": "One review six months after start."}]}
+
+
+def respuesta_agrupacion(prompt: str) -> dict:
+    """Agrupa por cambio idéntico; el cambio de A y el de C se contradicen."""
+    grupos: dict[str, list[str]] = {}
+    for h in _entrada_json(prompt, "findings"):
+        grupos.setdefault(h["change"], []).append(h["id"])
+    a = grupos.get(CAMBIO_A[:300], [])
+    c = grupos.get(CAMBIO_C[:300], [])
+    return {"groups": [{"members": m, "summary": cambio[:60]} for cambio, m in grupos.items()],
+            "contradictions": [{"members": a[:1] + c[:1], "why": "Shorten vs keep the annex."}] if a and c else []}
+
+
 class ModeloFalso(Adaptador):
     """Responde con el fixture que corresponde a la ranura que tiene asignada."""
 
@@ -85,6 +127,8 @@ class ModeloFalso(Adaptador):
             pend = [p for k, p in run.estado["pendientes"].items() if k.endswith("_veredicto")][-1]   # el ciclo actual
             ranura = next(r for r, p in pend.items() if p["asignado"] == self.letra)
             texto = json.dumps(con_contrato_evaluador(json.loads(leer(f"{ranura}.json"))))
+        elif prompt.startswith("You are an expert reviewer"):
+            texto = json.dumps(respuesta_mirada(prompt, self.letra), ensure_ascii=False)
         else:
             raise AssertionError("Papel inesperado: " + prompt[:80])
         return texto, texto
@@ -139,6 +183,8 @@ class VerificadorFalso(Adaptador):
                                 "default": "apply", "recommendation": "apply"} for h in hallazgos]}
         elif tarea == "review":
             datos = respuesta_revision(prompt)
+        elif tarea == "group-reviews":
+            datos = respuesta_agrupacion(prompt)
         elif tarea == "coverage-check":
             datos = {"checks": [{"option": o["id"], "item": i, "status": self.cobertura.get((o["id"], i), "yes"),
                                  "why": "Checked."} for o in _entrada_json(prompt, "options") for i in o["covers"]]}

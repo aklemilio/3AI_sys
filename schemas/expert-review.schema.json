@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "expert-review",
+  "title": "Salida del papel revisor experto, una mirada (skills/expert-review/SKILL.md)",
+  "type": "object",
+  "required": ["findings"],
+  "properties": {
+    "face": {"type": "string"},
+    "findings": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["id", "problem", "severity", "change"],
+        "properties": {
+          "id": {"type": "string"},
+          "passage": {"type": ["string", "null"]},
+          "problem": {"type": "string", "minLength": 1},
+          "severity": {"enum": ["blocker", "major", "minor"]},
+          "change": {"type": "string", "minLength": 1}
+        }
+      }
+    },
+    "top_changes": {"type": "array", "items": {"type": "string"}},
+    "keep": {"type": "array", "items": {"type": "string"}},
+    "missing": {
+      "type": "array",
+      "items": {"anyOf": [
+        {"type": "string"},
+        {"type": "object", "required": ["what"], "properties": {"what": {"type": "string"}, "add": {"type": "string"}}}
+      ]}
+    }
+  }
+}

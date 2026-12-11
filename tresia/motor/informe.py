@@ -146,6 +146,11 @@ def _nombre_hallazgo(run: Ejecucion, d: dict) -> str:
         for h in run.leer(ruta).get("findings", []):
             if h.get("id") == d["hallazgo"]:
                 return f"«{h.get('name') or d['hallazgo']}»"
+    from tresia.motor.fase_b import miradas
+    for m in miradas(run, d["ciclo"]):
+        for e in m["elementos"]:
+            if e["id"] == d["hallazgo"]:
+                return f"mirada «{m['cara']}»: «{e['name']}»"
     return d["hallazgo"]
 
 
@@ -228,6 +233,14 @@ def propuestas(run: Ejecucion) -> list[dict]:
     for p in preguntas_abiertas(run):
         anadir("Decidir", f"{p['texto']} — propuesta: {p['recomendacion']}" if p.get("recomendacion")
                else f"{p['texto']} — sin propuesta del constructor")
+    # Lo que una mirada experta marcó como bloqueo o importante y quedó abierto.
+    from tresia.motor.fase_b import miradas
+    ruta = f"faseB/ciclo_{ciclo}/disposiciones.json"
+    disp = run.leer(ruta) if run.existe(ruta) else {}
+    for m in miradas(run, ciclo):
+        for e in m["elementos"]:
+            if e["gravedad"] in ("blocker", "major") and disp.get(e["id"], {}).get("opcion") == "keep_open":
+                anadir("Decidir", f"Mirada «{m['cara']}»: {e['problem']} — propuesta: {e['fix']}")
     if juicio["version"] == nombre:
         for _, v in juicio["evaluadores"]:
             for paso in v.get("path_to_ready") or []:
@@ -258,6 +271,85 @@ def _seccion_propuestas(run: Ejecucion) -> list[str]:
         partes.append(f"- {p['texto']}")
         if p is lista[-1] or lista[lista.index(p) + 1]["grupo"] != grupo:
             partes.append("")
+    return partes
+
+
+RESULTADO_MIRADA = {"apply": "aplicado", "keep_open": "abierto", "reject": "descartado"}
+
+
+def _celda(texto: str, largo: int = 220) -> str:
+    texto = " ".join(str(texto or "").split()).replace("|", "/")
+    return texto if len(texto) <= largo else texto[:largo].rsplit(" ", 1)[0] + "…"
+
+
+def _resultado_mirada(e: dict, disp: dict) -> str:
+    d = disp.get(e["id"], {})
+    opcion = RESULTADO_MIRADA.get(d.get("opcion"), d.get("opcion") or "sin decidir")
+    if d.get("origen") == "por_regla":
+        return f"{opcion} por regla ({e['votos']} revisores)"
+    if d.get("origen") == "por_defecto":
+        return f"{opcion} por defecto"
+    return f"{opcion} por el dueño" if d else "sin decidir"
+
+
+def seccion_miradas(run: Ejecucion) -> list[str]:
+    """Una sección por experto (ADDENDUM-prueba3 §2): sus hallazgos con el pasaje citado,
+    lo que se aplicó y lo que quedó abierto, sus cambios prioritarios, lo que hay que
+    mantener y lo que falta. Al final, la mirada adversaria (el atacante)."""
+    from tresia.calculo.miradas import GRAVEDAD_LEGIBLE
+    from tresia.motor.fase_b import miradas, revisiones_de_mirada
+    b = run.estado.get("fase_b", {})
+    ciclos = [c for c in range(1, b.get("ciclo", 0) + 1) if miradas(run, c)]
+    if not ciclos:
+        return []
+    partes = ["## Revisión por miradas expertas", "",
+              "Cada mirada la revisaron tres modelos por separado. Lo que plantean dos o más se aplica por regla; "
+              "lo que plantea uno solo, lo que se contradice y cualquier bloqueo lo decide el dueño.", ""]
+    caras = list(dict.fromkeys(m["cara"] for c in ciclos for m in miradas(run, c)))
+    for cara in caras:
+        partes += [f"### {cara}", ""]
+        filas, mantener, falta, prioridad = [], [], [], {}
+        for c in ciclos:
+            ruta = f"faseB/ciclo_{c}/disposiciones.json"
+            disp = run.leer(ruta) if run.existe(ruta) else {}
+            for m in (m for m in miradas(run, c) if m["cara"] == cara):
+                de_miembro = {h: e for e in m["elementos"] for h in e["members"]}
+                for r, d in revisiones_de_mirada(run, c, m["indice"]).items():
+                    mantener += [x for x in d.get("keep", []) if x not in mantener]
+                    for x in d.get("missing", []):
+                        t = x if isinstance(x, str) else f"{x.get('what', '')}: {x.get('add', '')}".strip(": ")
+                        if t not in falta:
+                            falta.append(t)
+                    for i in d.get("top_changes", []):
+                        if (e := de_miembro.get(f"{r}-{i}")):
+                            prioridad[e["fix"]] = prioridad.get(e["fix"], 0) + 1
+                for e in m["elementos"]:
+                    pasaje = f"«{_celda(e['passage'], 160)}»" + ("" if e.get("localizado") or not e["passage"]
+                                                                 else " (no localizado)")
+                    filas.append([f"{c}", pasaje if e["passage"] else "—", _celda(e["problem"]),
+                                  GRAVEDAD_LEGIBLE.get(e["gravedad"], e["gravedad"]), _celda(e["fix"]),
+                                  f"{e['votos']} de 3", _resultado_mirada(e, disp)])
+        partes += [_tabla(filas, ["Ciclo", "Pasaje citado", "Problema", "Gravedad", "Cambio propuesto",
+                                  "Revisores", "Resultado"]), ""]
+        if prioridad:
+            partes += ["**Cambios prioritarios:**", ""]
+            partes += [f"{i}. {t}" for i, t in enumerate(sorted(prioridad, key=lambda t: -prioridad[t])[:3], 1)]
+            partes.append("")
+        if mantener:
+            partes += ["**Qué funciona y hay que mantener:**", ""] + [f"- {x}" for x in mantener[:5]] + [""]
+        if falta:
+            partes += ["**Qué falta por completo:**", ""] + [f"- {x}" for x in falta[:5]] + [""]
+    partes += ["### Mirada adversaria (atacante)", ""]
+    for c in ciclos:
+        ruta = f"faseB/ciclo_{c}/ataque.json"
+        if not run.existe(ruta):
+            continue
+        disp = run.leer(f"faseB/ciclo_{c}/disposiciones.json") if run.existe(f"faseB/ciclo_{c}/disposiciones.json") else {}
+        for h in run.leer(ruta).get("findings", []):
+            d = disp.get(h["id"], {})
+            partes.append(f"- Ciclo {c}, {h['id']} {h.get('name', '')} ({h.get('severity', '')}): "
+                          f"{RESULTADO_MIRADA.get(d.get('opcion'), d.get('opcion') or 'sin decidir')}")
+    partes.append("")
     return partes
 
 
@@ -295,6 +387,8 @@ def generar_informe(run: Ejecucion) -> str:
             partes += ["", "Resueltas durante la validación:", ""]
             partes += [f"- {p['texto']} — resuelta en {p['resuelta_en']}: {p['como']}" for p in resueltas]
         partes.append("")
+
+    partes += seccion_miradas(run)
 
     if enm := ficha.get("enmiendas"):
         def plano(v):

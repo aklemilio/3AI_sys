@@ -28,6 +28,7 @@ ACCION_CIERRE = [
 EJE = {"effectiveness": "Eficacia frente al objetivo", "compliance": "Cumplimiento y coherencia",
        "addition": "Lo que le falta a la versión"}
 SIRVE = {"yes": "sí", "partly": "en parte", "no": "no"}
+GRAVEDAD_MIRADA = {"blocker": "bloqueo", "major": "importante", "minor": "menor"}
 
 
 NOMBRE_CAMPO = {"objetivo": "Objetivo", "objeto_a_validar": "Objeto a validar", "restricciones": "Restricciones",
@@ -116,15 +117,28 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         if b["paso"] == "disposiciones":
             ataque = run.leer(f"{carpeta}/ataque.json") if run.existe(f"{carpeta}/ataque.json") else {"findings": []}
             nombres = {h["id"]: h for h in ataque.get("findings", []) + ataque.get("additions", [])}
+            elementos = {e["id"]: {**e, "cara": m["cara"]} for m in fase_b.miradas(run, b["ciclo"]) for e in m["elementos"]}
             disp = run.leer(f"{carpeta}/disposiciones.json") if run.existe(f"{carpeta}/disposiciones.json") else {}
-            tarjetas = [{**t, "hallazgo": nombres.get(t["finding"], {}),
-                         "eje": EJE.get(nombres.get(t["finding"], {}).get("axis")
-                                        or ("addition" if nombres.get(t["finding"], {}).get("kind") == "addition" else ""), "")}
-                        for t in run.leer(f"{carpeta}/tarjetas.json")["cards"] if t["finding"] not in disp]
-            # Dos listas para el dueño: primero eficacia frente al objetivo, después cumplimiento (§1.4).
+
+            def con_hallazgo(t):
+                if t["finding"] in elementos:     # mirada experta: una lista por experto, después del atacante
+                    e = elementos[t["finding"]]
+                    return {**t, "eje": f"Mirada «{e['cara']}»", "mirada": True,
+                            "hallazgo": {"name": e["name"], "severity": e["severity"],
+                                         "gravedad": GRAVEDAD_MIRADA.get(e["gravedad"], e["gravedad"]),
+                                         "fix": e["fix"], "pasaje": e["passage"], "localizado": e.get("localizado"),
+                                         "votos": e["votos"], "motivo": e["motivo"]}}
+                h = nombres.get(t["finding"], {})
+                return {**t, "hallazgo": h,
+                        "eje": EJE.get(h.get("axis") or ("addition" if h.get("kind") == "addition" else ""), "")}
+
+            todas = [con_hallazgo(t) for t in run.leer(f"{carpeta}/tarjetas.json")["cards"]]
+            tarjetas = [t for t in todas if t["finding"] not in disp]
+            por_regla = [t for t in todas if disp.get(t["finding"], {}).get("origen") == "por_regla"]
+            # Primero eficacia frente al objetivo, después cumplimiento (§1.4); luego cada mirada.
             orden = list(EJE.values()) + [""]
-            tarjetas.sort(key=lambda t: orden.index(t["eje"]))
-            return {"tipo": "disposiciones", "ciclo": b["ciclo"], "tarjetas": tarjetas,
+            tarjetas.sort(key=lambda t: (t.get("mirada", False), orden.index(t["eje"]) if t["eje"] in orden else 0))
+            return {"tipo": "disposiciones", "ciclo": b["ciclo"], "tarjetas": tarjetas, "por_regla": por_regla,
                     "eficacia": ataque.get("effectiveness_review"), "enmendables": campos_enmendables(run),
                     "enmiendas": fase_b.enmiendas(run)}
         if b["paso"] == "adopcion":

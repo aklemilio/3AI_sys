@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "verifier-group-reviews",
+  "title": "Tarea group-reviews del verificador: agrupa los hallazgos de una mirada (skills/verifier/SKILL.md)",
+  "type": "object",
+  "required": ["groups"],
+  "properties": {
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["members"],
+        "properties": {
+          "members": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+          "summary": {"type": "string"}
+        }
+      }
+    },
+    "contradictions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["members"],
+        "properties": {
+          "members": {"type": "array", "minItems": 2, "items": {"type": "string"}},
+          "why": {"type": "string"}
+        }
+      }
+    }
+  }
+}

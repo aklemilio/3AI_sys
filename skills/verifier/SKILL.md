@@ -15,6 +15,10 @@ Output: {"groups": [{"id": "C01", "name": "...", "members": ["E1:O3"], "matches_
 Only when the materials for "framing" do not fit together. Summarize this one material so that the case sheet can still be proposed from it. Copy into "limits", word for word and one per line, every sentence that limits solutions, every number, date, place, provider or amount, and every decision of the owner; never paraphrase them. Summarize the rest in "summary", at most 300 words. If a part note is given, work only on that part.
 Output: {"summary": "...", "limits": ["..."]}
 
+### group-reviews
+Phase B. Several reviewers looked at the same version from the same expert point of view, independently. Group their findings: put in one group the findings that ask for the same change to the same part of the text, even if worded differently; a finding that nobody else raised is a group of one. Every finding id goes in exactly one group. Then list as "contradictions" the pairs (or sets) of findings whose changes cannot both be applied, with one line why. Do not judge whether the findings are right; only group them. Copy ids exactly.
+Output: {"groups": [{"members": ["R1-F2", "R3-F1"], "summary": "one line: the common change"}], "contradictions": [{"members": ["R1-F4", "R2-F3"], "why": "..."}]}
+
 ### coverage-check
 Before the portfolio rule is applied. The explorers tagged some options with items of must_cover that the option is supposed to address. Check each tag: does this option, as described, really deliver that item? "yes" only if the option itself does what the item asks; "partial" if it touches the item but leaves its core undone; "no" if it only mentions the topic, depends on another option for it, or addresses something else. Judge every pair you receive, copying "option" and "item" exactly.
 Output: {"checks": [{"option": "C07", "item": "...", "status": "yes|partial|no", "why": "one line"}]}

@@ -32,7 +32,7 @@ from tresia.calculo.limpieza_json import INSTRUCCION_REINTENTO, JSONIrrecuperabl
 from tresia.motor import consumo, manual
 from tresia.motor.ejecucion import Ejecucion
 
-TAREAS = {"claims", "compliance", "timeline", "arbitrate", "merge", "coverage-check", "framing"}
+TAREAS = {"claims", "compliance", "timeline", "arbitrate", "merge", "coverage-check", "framing", "group-reviews"}
 # Tokens estimados de texto por llamada de «claims»: la respuesta debe caber en num_predict.
 # Con 1500, un trozo denso se cortó por longitud en la prueba 3 (ADDENDUM-prueba3 §1.7).
 MAX_TEXTO_CLAIMS = 1000
@@ -415,6 +415,19 @@ def framing(entradas, llamar, cabe: Cabe, presupuesto):
     return llamar("framing", entradas2)
 
 
+def group_reviews(entradas, llamar, cabe: Cabe):
+    """Agrupar no se puede partir en lotes (se perderían coincidencias entre lotes): si no
+    cabe, se acortan los textos de cada hallazgo; el cambio propuesto es lo último que se acorta."""
+    for pasaje, problema, cambio in ((200, 300, 300), (0, 160, 220), (0, 0, 160)):
+        corto = {**entradas, "findings": [{**h, "passage": (h.get("passage") or "")[:pasaje],
+                                           "problem": h.get("problem", "")[:problema],
+                                           "change": h.get("change", "")[:cambio]}
+                                          for h in entradas.get("findings", [])]}
+        if cabe("group-reviews", corto):
+            return llamar("group-reviews", corto)
+    raise ErrorTroceo("Los hallazgos de la mirada no caben juntos en el contexto del verificador.")
+
+
 def conviene(tarea: str, entradas: dict) -> bool:
     """Trocear aunque la ficha quepa: la respuesta de «claims» a un texto largo no cabe en num_predict."""
     return tarea == "claims" and estimar_tokens(entradas.get("text", "")) > MAX_TEXTO_CLAIMS
@@ -449,6 +462,8 @@ def resolver(tarea: str, entradas: dict, llamar: Llamar, max_prompt: int | Calla
             return coverage_check(entradas, llamar, cabe)
         if tarea == "framing":
             return framing(entradas, llamar, cabe, presupuesto)
+        if tarea == "group-reviews":
+            return group_reviews(entradas, llamar, cabe)
     except TrozoCortado as e:          # solo «claims» sabe partir un trozo cortado
         raise ErrorTroceo(str(e)) from e
     raise ErrorTroceo(f"La tarea «{tarea}» no se puede trocear.")
