@@ -328,7 +328,7 @@ def generar_informe(run: Ejecucion) -> str:
         filas.append(["Cartera", f"{cartera.get('seleccionadas')} seleccionadas ({origenes}); "
                                  + (f"de ellas, {nuevas} no estaban en la línea base; " if nuevas is not None else "")
                                  + f"{cartera.get('archivadas')} archivadas (pueden volver)"
-                                 + ("; sin ninguna opción para: " + ", ".join(f"«{x}»" for x in falta)
+                                 + ("; sin opción confirmada para: " + ", ".join(f"«{x}»" for x in falta)
                                     if (falta := cartera.get("tiene_que_cubrir_sin_opcion")) else "")])
     partes += [_tabla(filas, ["Fase", "Resultado"]) if filas else "Sin métricas todavía.", ""]
 

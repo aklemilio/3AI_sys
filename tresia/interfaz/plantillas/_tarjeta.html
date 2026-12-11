@@ -189,10 +189,17 @@
     y de cada «tiene que cubrir» de la ficha que falte. Puedes añadir o quitar; tu decisión prevalece y queda marcada.</p>
   {% if t.cobertura %}
   {% set faltan = t.cobertura|rejectattr("por")|list %}
-  {% if faltan %}<p class="mensaje aviso"><strong>Sin cubrir:</strong> ninguna opción elegida cubre
-    {% for c in faltan %}«{{ c.item }}»{{ ", " if not loop.last }}{% endfor %}. Añade una de las archivadas o explica en el motivo por qué no hace falta.</p>{% endif %}
-  <details{% if faltan %} open{% endif %}><summary>Lo que la ficha pide cubrir</summary>
-    <ul>{% for c in t.cobertura %}<li>«{{ c.item }}»: {% if c.por %}{{ c.por|join(", ") }}{% else %}<strong>falta</strong>{% endif %}</li>{% endfor %}</ul>
+  {% if faltan %}<p class="mensaje aviso"><strong>Sin opción confirmada:</strong> ninguna opción elegida cubre
+    {% for c in faltan %}«{{ c.item }}»{{ ", " if not loop.last }}{% endfor %}{% if t.comprobada %} según el verificador{% endif %}.
+    Añade una de las archivadas o explica en el motivo por qué no hace falta.</p>{% endif %}
+  <details{% if faltan %} open{% endif %}><summary>Lo que la ficha pide cubrir{% if t.comprobada %} (comprobado por el verificador){% endif %}</summary>
+    <ul>{% for c in t.cobertura %}<li>«{{ c.item }}»: {% if c.por %}{{ c.por|join(", ") }}{% else %}<strong>sin opción confirmada</strong>{% endif %}
+      {% if c.parcial %}<br><small>Lo cubren solo en parte (no cuenta): {{ c.parcial|join(", ") }}</small>{% endif %}
+      {% if c.descartadas %}<br><small>Etiquetadas por los exploradores, pero el verificador dice que no: {{ c.descartadas|join(", ") }}</small>{% endif %}
+      {% if c.sin_comprobar %}<br><small>Sin comprobar (no cuenta): {{ c.sin_comprobar|join(", ") }}</small>{% endif %}</li>{% endfor %}</ul>
+    {% if t.comprobaciones %}<details><summary>Qué dijo el verificador de cada etiqueta</summary>
+      <ul>{% for c in t.comprobaciones %}<li>{{ c.opcion }} · «{{ c.item }}»: {{ c.estado }}{% if c.por_que %}. {{ c.por_que }}{% endif %}</li>{% endfor %}</ul>
+    </details>{% endif %}
   </details>
   {% endif %}
   <form method="post" action="/e/{{ id }}/accion/cartera_cambiar" class="apilado">

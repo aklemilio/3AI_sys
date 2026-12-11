@@ -31,7 +31,7 @@ from tresia.calculo.limpieza_json import INSTRUCCION_REINTENTO, JSONIrrecuperabl
 from tresia.motor import consumo, manual
 from tresia.motor.ejecucion import Ejecucion
 
-TAREAS = {"claims", "compliance", "timeline", "arbitrate", "merge"}
+TAREAS = {"claims", "compliance", "timeline", "arbitrate", "merge", "coverage-check"}
 MAX_TEXTO_CLAIMS = 1500     # tokens estimados de texto por llamada: la respuesta debe caber en num_predict
 MARGEN = 150                # tokens para la nota de la parte y redondeos
 
@@ -216,6 +216,20 @@ def arbitrate(entradas, llamar, cabe: Cabe):
     return {"cards": tarjetas}
 
 
+def coverage_check(entradas, llamar, cabe: Cabe):
+    """Por lotes de opciones: cada lote lleva todas las etiquetas de sus opciones."""
+    def entradas_de(lote):
+        return {**entradas, "options": lote}
+
+    comprobaciones, vistas = [], set()
+    for lote in empaquetar(entradas.get("options", []), lambda l: cabe("coverage-check", entradas_de(l))):
+        for c in llamar("coverage-check", entradas_de(lote))["checks"]:
+            if (c["option"], c["item"]) not in vistas:
+                vistas.add((c["option"], c["item"]))
+                comprobaciones.append(c)
+    return {"checks": comprobaciones}
+
+
 def reparar_cobertura(grupos: list[dict], refs: list[str],
                       nombres: dict[str, str] | None = None) -> tuple[list[dict], list[str]]:
     """Arreglo determinista antes de comprobar: una opción repetida se queda en el primer
@@ -330,6 +344,8 @@ def resolver(tarea: str, entradas: dict, llamar: Llamar, max_prompt: int | Calla
         return arbitrate(entradas, llamar, cabe)
     if tarea == "merge":
         return merge(entradas, llamar, cabe)
+    if tarea == "coverage-check":
+        return coverage_check(entradas, llamar, cabe)
     raise ErrorTroceo(f"La tarea «{tarea}» no se puede trocear.")
 
 

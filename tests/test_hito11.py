@@ -319,3 +319,55 @@ def test_enmienda_de_la_ficha_en_fase_b(entorno):  # noqa: F811
     fase_b.decidir_cierre_ciclo(run, "adoptar", "Vale")
     informe = generar_informe(run)
     assert "## Correcciones de la ficha durante la validación" in informe and "Proceso por API" in informe
+
+
+# --- 1.6 Cobertura comprobada por el verificador ---------------------------------------------------------
+def test_la_cobertura_cuenta_solo_lo_que_confirma_el_verificador(entorno):  # noqa: F811
+    """Aceptación 6: una etiqueta «parcial» o «no» no cuenta; la regla busca una opción confirmada
+    y, si no la hay, el «tiene que cubrir» queda «sin opción confirmada»."""
+    from tresia.interfaz import tarjetas
+    from tresia.motor import pasos
+    run, recursos, modelos, verificador = entorno
+    for m in modelos.values():
+        m.etiquetas = {"E1:O3": ["Rescate de cintas"], "E1:O2": ["Rescate de cintas"],
+                       "E1:O17": ["Consentimiento oral"]}
+    verificador.cobertura = {("C04", "Rescate de cintas"): "partial", ("C35", "Consentimiento oral"): "no"}
+    _hasta_linea_base(run)
+    ficha = run.leer("ficha.json")
+    ficha["cobertura_obligatoria"] = ["Rescate de cintas", "Consentimiento oral"]
+    run.escribir("ficha.json", ficha)
+
+    e = avanzar(run, recursos)
+    assert e.fase == "cartera" and e.espera == "dueno"
+    assert verificador.tareas.count("coverage-check") == 1
+    prompt = run.leer("prompts/cobertura/verificador.md")
+    assert "Run ONLY the task «coverage-check»" in prompt and "C35" in prompt and "C21" not in prompt
+
+    cartera = run.leer("cartera.json")
+    cob = {c["item"]: c for c in cartera["cobertura"]}
+    assert cob["Rescate de cintas"]["por"] == ["C03"]                       # la confirmada, añadida por la regla
+    assert any(s["id"] == "C03" and s["origen"] == "cobertura" for s in cartera["seleccion"])
+    assert "C04" not in cob["Rescate de cintas"]["por"]
+    assert cob["Consentimiento oral"]["por"] == []
+    assert not any(s["id"] == "C35" and s["origen"] == "cobertura" for s in cartera["seleccion"])
+    assert run.leer("metricas.json")["cartera"]["tiene_que_cubrir_sin_opcion"] == ["Consentimiento oral"]
+
+    t = tarjetas.tarjeta(run, {"espera": "dueno"})
+    assert t["comprobada"] and any(c["estado"] == "parcial" for c in t["comprobaciones"])
+    html = tarjetas_html(run, t)
+    assert "Sin opción confirmada" in html and "Consentimiento oral" in html
+
+
+def tarjetas_html(run, t):
+    """La página de la ejecución, servida de verdad, con la tarjeta de la cartera."""
+    import threading
+    from test_interfaz import Cliente
+    from tresia.interfaz.servidor import Aplicacion, crear_servidor
+    run.escribir("interfaz.json", {"estado": {"fase": run.fase_actual, "espera": "dueno"}, "error": None, "fecha": None})
+    app = Aplicacion(run.carpeta.parent, perfil=None)
+    servidor = crear_servidor(app, 0)
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    try:
+        return Cliente(app).get(f"/e/{run.carpeta.name}")[1]
+    finally:
+        servidor.shutdown()

@@ -58,6 +58,7 @@ class ModeloFalso(Adaptador):
     def __init__(self, letra, run_ref):
         super().__init__({"proveedor": "falso"})
         self.letra, self.run_ref, self.llamadas = letra, run_ref, []
+        self.etiquetas = {}
 
     def _ranura(self, fase):
         inversa = {v: k for k, v in self.run_ref[0].estado["asignacion"][fase].items()}
@@ -66,7 +67,13 @@ class ModeloFalso(Adaptador):
     def _llamar(self, prompt):
         self.llamadas.append(prompt[:60])
         if prompt.startswith("You are one of three independent explorers"):
-            texto = leer(f"{self._ranura('fase_a')}.json")
+            ranura = self._ranura("fase_a")
+            texto = leer(f"{ranura}.json")
+            if self.etiquetas:          # «tiene que cubrir» que el explorador atribuye a sus opciones
+                datos = json.loads(texto)
+                for o in datos["options"]:
+                    o["must_cover"] = self.etiquetas.get(f"{ranura}:{o['id']}", [])
+                texto = json.dumps(datos, ensure_ascii=False)
         elif prompt.startswith("You are one of three independent screeners"):
             texto = leer(f"{self._ranura('criba')}.json").replace("S", "S", 1)
         elif prompt.startswith("You are the builder"):
@@ -108,6 +115,7 @@ class VerificadorFalso(Adaptador):
     def __init__(self):
         super().__init__({"proveedor": "falso"})
         self.tareas = []
+        self.cobertura = {}     # (opción, «tiene que cubrir») -> estado; por defecto «yes»
 
     def _llamar(self, prompt):
         tarea = re.search(r"Run ONLY the task «([\w-]+)»", prompt).group(1)
@@ -131,6 +139,9 @@ class VerificadorFalso(Adaptador):
                                 "default": "apply", "recommendation": "apply"} for h in hallazgos]}
         elif tarea == "review":
             datos = respuesta_revision(prompt)
+        elif tarea == "coverage-check":
+            datos = {"checks": [{"option": o["id"], "item": i, "status": self.cobertura.get((o["id"], i), "yes"),
+                                 "why": "Checked."} for o in _entrada_json(prompt, "options") for i in o["covers"]]}
         elif tarea == "plain-version":
             datos = {"text": "Plan en lenguaje llano: " + _primera_frase(prompt)}
         else:

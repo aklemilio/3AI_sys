@@ -21,11 +21,29 @@ def _clave(texto: str) -> str:
     return " ".join(re.sub(r"[^\w]+", " ", texto.casefold()).split())
 
 
-def cubre(fila: dict, item: str) -> bool:
-    """La opción cubre el «tiene que cubrir» si un explorador la etiquetó con él
-    (se tolera mayúsculas, puntuación y que copie solo parte del texto)."""
+def etiquetada(fila: dict, item: str) -> bool:
+    """Un explorador etiquetó la opción con ese «tiene que cubrir» (se tolera mayúsculas,
+    puntuación y que copie solo parte del texto)."""
     k = _clave(item)
     return any(c and (c == k or c in k or k in c) for c in map(_clave, fila.get("covers", [])))
+
+
+def comprobacion(verificadas: dict | None, opcion: str, item: str) -> str | None:
+    """Lo que dijo el verificador de esa etiqueta: «yes», «partial», «no» o None (sin comprobar)."""
+    return (verificadas or {}).get(f"{opcion}|{_clave(item)}")
+
+
+def clave_comprobacion(opcion: str, item: str) -> str:
+    return f"{opcion}|{_clave(item)}"
+
+
+def cubre(fila: dict, item: str, verificadas: dict | None = None) -> bool:
+    """La opción cubre el «tiene que cubrir» si un explorador la etiquetó con él y, cuando
+    hay comprobación del verificador (ADDENDUM-prueba3 §1.6), si este lo confirmó («yes»).
+    Una etiqueta «parcial», «no» o sin comprobar no cuenta como cobertura."""
+    if not etiquetada(fila, item):
+        return False
+    return verificadas is None or comprobacion(verificadas, fila["id"], item) == "yes"
 
 MOTIVOS = {
     "corte": "Entre las {n} primeras",
@@ -46,10 +64,13 @@ def cartera_por_regla(
     anadir_dueno: list[str] | None = None,
     quitar_dueno: list[str] | None = None,
     cobertura: list[str] | None = None,
+    verificadas: dict | None = None,
 ) -> dict:
     """Devuelve ``{"seleccion": [...], "archivo": [...], "cobertura": [...]}``. Cada elemento lleva
     ``id``, ``name``, ``origen`` (corte, empate, etapa, cobertura, combinacion, dueno) y ``motivo``.
-    ``cobertura``: cada «tiene que cubrir» con las opciones elegidas que lo cubren (vacío: falta)."""
+    ``cobertura``: cada «tiene que cubrir» con las opciones elegidas que lo cubren (vacío: falta).
+    ``verificadas``: lo que confirmó el verificador de cada etiqueta (``clave_comprobacion``);
+    con ellas solo cuenta lo confirmado y se ven aparte las parciales y las descartadas."""
     prioritarios = prioritarios or PRIORITARIOS_POR_DEFECTO
     por_id = {f["id"]: f for f in ranking}
     seleccion: list[dict] = []
@@ -78,9 +99,9 @@ def cartera_por_regla(
             elegidas.add(mejor["id"])
 
     for item in cobertura or []:
-        if any(cubre(por_id[i], item) for i in elegidas if i in por_id):
+        if any(cubre(por_id[i], item, verificadas) for i in elegidas if i in por_id):
             continue
-        mejor = next((f for f in ranking if cubre(f, item)), None)
+        mejor = next((f for f in ranking if cubre(f, item, verificadas)), None)
         if mejor:
             meter(mejor, "cobertura", item=item)
             elegidas.add(mejor["id"])
@@ -108,6 +129,14 @@ def cartera_por_regla(
                             "origen": "regla", "motivo": f"Fuera del corte (puesto {pos}); puede volver"})
     # Se comprueba al final, después de las decisiones del dueño: si quita la única opción
     # que cubría algo, el hueco se ve.
-    estado = [{"item": item, "por": [s["id"] for s in seleccion if s["id"] in por_id and cubre(por_id[s["id"]], item)]}
-              for item in cobertura or []]
+    elegidas_filas = [por_id[s["id"]] for s in seleccion if s["id"] in por_id]
+    estado = []
+    for item in cobertura or []:
+        fila = {"item": item, "por": [f["id"] for f in elegidas_filas if cubre(f, item, verificadas)]}
+        if verificadas is not None:
+            etiquetadas = [f for f in elegidas_filas if etiquetada(f, item)]
+            fila["parcial"] = [f["id"] for f in etiquetadas if comprobacion(verificadas, f["id"], item) == "partial"]
+            fila["descartadas"] = [f["id"] for f in etiquetadas if comprobacion(verificadas, f["id"], item) == "no"]
+            fila["sin_comprobar"] = [f["id"] for f in etiquetadas if comprobacion(verificadas, f["id"], item) is None]
+        estado.append(fila)
     return {"seleccion": seleccion, "archivo": archivo, "cobertura": estado}

@@ -106,6 +106,10 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
 
         elif fase == "cartera":
             if not run.existe("cartera.json"):
+                # El verificador confirma las etiquetas de «tiene que cubrir» antes de la regla (§1.6).
+                if pasos.etiquetas_por_comprobar(run):
+                    if (e := _paso_con_modelo(run, pasos.PASO_COBERTURA, pasos.preparar_cobertura, recursos)):
+                        return e
                 pasos.proponer_cartera(run)
             if not _aprobada(run, fase):
                 run.pedir_aprobacion()

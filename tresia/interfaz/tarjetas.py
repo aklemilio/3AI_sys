@@ -101,9 +101,15 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
     if fase == "cartera":
         cartera = run.leer("cartera.json")
         nombres = {s["id"]: s["name"] for s in cartera["seleccion"]}
-        cob = [{"item": c["item"], "por": [nombres.get(i, i) for i in c["por"]]} for c in cartera.get("cobertura", [])]
+        def legibles(ids):
+            return [nombres.get(i, i) for i in ids or []]
+        cob = [{"item": c["item"], "por": legibles(c["por"]), "parcial": legibles(c.get("parcial")),
+                "descartadas": legibles(c.get("descartadas")), "sin_comprobar": legibles(c.get("sin_comprobar"))}
+               for c in cartera.get("cobertura", [])]
         return {"tipo": "cartera", "seleccion": cartera["seleccion"], "archivo": cartera["archivo"], "cobertura": cob,
-                "origen": ORIGEN_CARTERA, "explicaciones": explicaciones(run)}
+                "origen": ORIGEN_CARTERA, "explicaciones": explicaciones(run),
+                "comprobada": pasos.comprobaciones_de_cobertura(run) is not None,
+                "comprobaciones": pasos.detalle_de_cobertura(run)}
     if fase == "fase_b":
         b = fase_b.estado_b(run)
         carpeta = f"faseB/ciclo_{b['ciclo']}"
