@@ -45,6 +45,55 @@ def cubre(fila: dict, item: str, verificadas: dict | None = None) -> bool:
         return False
     return verificadas is None or comprobacion(verificadas, fila["id"], item) == "yes"
 
+def _palabras(texto: str) -> set[str]:
+    return {p for p in _clave(texto).split() if len(p) > 3}
+
+
+def _parecidas(a: dict, b: dict) -> bool:
+    """Dos opciones nuevas plantean lo mismo: la mitad de las palabras del nombre en común,
+    o la mitad de las de la descripción si además se apoyan en las mismas opciones."""
+    na, nb = _palabras(a.get("name", "")), _palabras(b.get("name", ""))
+    if na and nb and len(na & nb) / min(len(na), len(nb)) >= 0.5:
+        return True
+    da, db = _palabras(a.get("description", "")), _palabras(b.get("description", ""))
+    comun = set(a.get("builds_on") or []) & set(b.get("builds_on") or [])
+    return bool(comun) and bool(da and db) and len(da & db) / min(len(da), len(db)) >= 0.5
+
+
+def combinaciones_de_cribadores(nuevas: list[dict]) -> tuple[list[dict], list[dict]]:
+    """Las opciones nuevas de los cribadores (``propuesta_por``: S1, S2…). Entra como
+    combinación la que dos cribadores proponen por separado. Devuelve (combinaciones,
+    estado de cada opción nueva con ``entra`` y ``motivo``) para que el dueño vea por qué."""
+    combinaciones, estado, usadas = [], [], set()
+    for i, a in enumerate(nuevas):
+        if i in usadas:
+            continue
+        pareja = next((j for j in range(i + 1, len(nuevas)) if j not in usadas
+                       and nuevas[j].get("propuesta_por") != a.get("propuesta_por") and _parecidas(a, nuevas[j])), None)
+        if pareja is None:
+            continue
+        usadas |= {i, pareja}
+        cid = f"N{len(combinaciones) + 1}"
+        combinaciones.append({"id": cid, "name": a["name"], "stage": a.get("stage", ""),
+                              "propuesta_por": [a.get("propuesta_por"), nuevas[pareja].get("propuesta_por")],
+                              "description": a.get("description", ""), "builds_on": a.get("builds_on", [])})
+    por_indice = {}
+    for c in combinaciones:
+        for i, o in enumerate(nuevas):
+            if i in usadas and o.get("propuesta_por") in c["propuesta_por"] and i not in por_indice and \
+                    (o["name"] == c["name"] or _parecidas(o, c)):
+                por_indice[i] = c["id"]
+    for i, o in enumerate(nuevas):
+        if i in por_indice:
+            estado.append({**o, "entra": True, "como": por_indice[i],
+                           "motivo": "Entra como combinación: otro cribador propuso lo mismo por separado."})
+        else:
+            estado.append({**o, "entra": False,
+                           "motivo": "No entra sola: solo la propuso un cribador y la regla pide que la propongan "
+                                     "dos por separado. Puedes añadir una de las opciones en que se apoya."})
+    return combinaciones, estado
+
+
 MOTIVOS = {
     "corte": "Entre las {n} primeras",
     "empate": "Empatada en el corte en las tres claves",
@@ -109,7 +158,8 @@ def cartera_por_regla(
     for comb in combinaciones or []:
         seleccion.append({"id": comb["id"], "name": comb["name"], "stage": comb.get("stage", ""),
                           "origen": "combinacion", "motivo": MOTIVOS["combinacion"],
-                          "propuesta_por": comb.get("propuesta_por", [])})
+                          "propuesta_por": comb.get("propuesta_por", []),
+                          **({"description": comb["description"]} if comb.get("description") else {})})
 
     # Decisiones del dueño: prevalecen sobre la regla y quedan marcadas.
     quitar = set(quitar_dueno or [])

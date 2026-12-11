@@ -35,7 +35,7 @@
   <h2>Nueva ejecución</h2>
   <form method="post" action="/nueva">
     <input type="hidden" name="_t" value="{{ token }}">
-    <label>Nombre <input name="nombre" required maxlength="120" placeholder="Por ejemplo: Post sobre el archivo oral"></label>
+    <label>Nombre del caso (no del material: los materiales se añaden después) <input name="nombre" required maxlength="120" placeholder="Por ejemplo: Post sobre el archivo oral"></label>
     <fieldset>
       <legend>¿Cómo se llama a los modelos?</legend>
       <label class="opcion"><input type="radio" name="modo" value="automatico" {{ "disabled" if sin_recursos else "checked" }}>

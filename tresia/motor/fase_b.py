@@ -285,7 +285,7 @@ def _cartera_para_constructor(run: Ejecucion) -> list[dict]:
                         condiciones.append(a["note"])
                     if a.get("rescue"):
                         condiciones.append(f"Rescue: {a['rescue']}")
-        salida.append({"id": s["id"], "name": s["name"], "description": d.get("description", s.get("name")),
+        salida.append({"id": s["id"], "name": s["name"], "description": d.get("description") or s.get("description") or s.get("name"),
                        "variants": d.get("variants", []), "chain_stage": s.get("stage", ""),
                        "why_selected": s["motivo"], "conditions_from_screeners": condiciones})
     return salida

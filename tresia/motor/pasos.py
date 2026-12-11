@@ -182,9 +182,14 @@ def proponer_cartera(run: Ejecucion, n: int | None = None, combinaciones: list[d
     decisiones = run.decisiones("cartera")
     anadir = [i for d in decisiones if d["tipo"] == "anadir" for i in d["ids"]]
     quitar = [i for d in decisiones if d["tipo"] == "quitar" for i in d["ids"]]
+    from tresia.calculo.cartera import combinaciones_de_cribadores
     from tresia.motor.encuadre import cobertura
-    cartera = cartera_por_regla(run.leer("ranking.json"), n, etapas, prioritarios, combinaciones, anadir, quitar,
+    nuevas = run.leer("criba/opciones_nuevas.json") if run.existe("criba/opciones_nuevas.json") else []
+    de_cribadores, estado_nuevas = combinaciones_de_cribadores(nuevas)
+    cartera = cartera_por_regla(run.leer("ranking.json"), n, etapas, prioritarios,
+                                (combinaciones or []) + de_cribadores, anadir, quitar,
                                 cobertura(ficha), comprobaciones_de_cobertura(run))
+    cartera["nuevas_de_cribadores"] = estado_nuevas
     # El motivo del dueño acompaña a cada opción que añadió o quitó, completo (addendum §2).
     motivos = {(d["tipo"], i): d.get("motivo", "") for d in decisiones if d["tipo"] in ("anadir", "quitar")
                for i in d["ids"]}

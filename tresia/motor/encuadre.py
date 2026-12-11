@@ -123,23 +123,87 @@ def materiales_para_papeles(run: Ejecucion, para_fase_a: bool = False) -> list[d
 
 
 def reetiquetar(run: Ejecucion, nombre: str, etiqueta: str) -> dict:
-    """El dueño cambia la etiqueta de un material antes de crear la ficha (por ejemplo,
-    un límite que estaba como contexto y no llegaba a los papeles)."""
-    if etiqueta not in ETIQUETAS:
+    """El dueño cambia la etiqueta de un material en el encuadre (por ejemplo, un límite
+    que estaba como contexto y no llegaba a los papeles)."""
+    return editar_material(run, nombre, etiqueta=etiqueta)
+
+
+def editar_material(run: Ejecucion, nombre: str, nuevo_nombre: str = "", etiqueta: str = "") -> dict:
+    """Renombrar o reetiquetar un material tras cerrar la ingesta, mientras dura el encuadre
+    (también con la ficha ya creada, antes de confirmarla). Queda registrado y la ficha se
+    actualiza (ADDENDUM-prueba3 §3)."""
+    if run.fase_actual not in ("ingesta", "encuadre"):
+        raise ValueError("Los materiales se cambian hasta confirmar la ficha.")
+    if etiqueta and etiqueta not in ETIQUETAS:
         raise ValueError(f"Etiqueta no válida: {etiqueta!r}.")
-    if run.existe("ficha.json"):
-        raise ValueError("La ficha ya existe: las etiquetas se cambian antes de crearla.")
+    nuevo_nombre = (nuevo_nombre or "").strip()
     with run.cerrojo:
         indice = run.leer("materiales/indice.json")
         m = next((x for x in indice if x["nombre"] == nombre), None)
         if m is None:
             raise ValueError(f"No hay ningún material «{nombre}».")
-        antes, m["etiqueta"] = m["etiqueta"], etiqueta
-        if etiqueta == "contexto":
-            m["solo_fase_b"] = False
+        if nuevo_nombre and nuevo_nombre != nombre and any(x["nombre"] == nuevo_nombre for x in indice):
+            raise ValueError(f"Ya hay un material «{nuevo_nombre}».")
+        cambios = {}
+        if etiqueta and etiqueta != m["etiqueta"]:
+            cambios["etiqueta"] = {"antes": m["etiqueta"], "ahora": etiqueta}
+            m["etiqueta"] = etiqueta
+            if etiqueta == "contexto":
+                m["solo_fase_b"] = False
+        if nuevo_nombre and nuevo_nombre != nombre:
+            cambios["nombre"] = {"antes": nombre, "ahora": nuevo_nombre}
+            m["nombre"] = nuevo_nombre
+        if not cambios:
+            return m
         run.escribir("materiales/indice.json", indice)
-    run.registrar_decision("encuadre", "reetiquetar", {"material": nombre, "antes": antes, "ahora": etiqueta})
+        if run.existe("ficha.json"):
+            ficha = run.leer("ficha.json")
+            ficha["materiales"] = [{"nombre": x["nombre"], "etiqueta": x["etiqueta"]} for x in indice]
+            run.escribir("ficha.json", ficha)
+    datos = {"material": nombre, **{k: v for k, v in cambios.items()}}
+    if "etiqueta" in cambios:          # forma antigua, la que lee el informe
+        datos |= {"antes": cambios["etiqueta"]["antes"], "ahora": cambios["etiqueta"]["ahora"]}
+    run.registrar_decision(run.fase_actual, "reetiquetar" if set(cambios) == {"etiqueta"} else "editar_material", datos)
     return m
+
+
+def _palabras(texto: str) -> set[str]:
+    return {p for p in re.findall(r"\w+", (texto or "").casefold()) if len(p) > 3}
+
+
+def criterios_solapados(criterios: dict) -> list[tuple[str, str]]:
+    """Pares de criterios de criba que parecen el mismo (el nombre de uno dentro del otro
+    o definiciones con la mitad de las palabras en común): pesarían doble."""
+    pares, items = [], list(criterios.items())
+    for i, (a, da) in enumerate(items):
+        for b, db in items[i + 1:]:
+            na, nb = a.replace("_", " "), b.replace("_", " ")
+            pa, pb = _palabras(da), _palabras(db)
+            comun = len(pa & pb) / max(1, min(len(pa), len(pb)))
+            if na in nb or nb in na or comun >= 0.5:
+                pares.append((a, b))
+    return pares
+
+
+MAX_CRITERIOS = 6
+
+
+def avisos_de_ficha(ficha: dict) -> list[str]:
+    avisos = []
+    criterios = ficha.get("criterios_criba") or {}
+    if len(criterios) > MAX_CRITERIOS:
+        avisos.append(f"Hay {len(criterios)} criterios de criba: con más de {MAX_CRITERIOS}, los temas repetidos "
+                      "pesan doble en el total. Junta los que midan lo mismo.")
+    for a, b in criterios_solapados(criterios):
+        avisos.append(f"Los criterios «{a}» y «{b}» parecen medir lo mismo: si es así, pesan doble. Júntalos o "
+                      "diferéncialos.")
+    if len(ficha.get("etapas") or []) > 7:
+        avisos.append(f"Hay {len(ficha['etapas'])} etapas: deberían ser de 4 a 7 fases del uso real del entregable, "
+                      "no una por sección del documento.")
+    if len(ficha.get("restricciones") or []) > 8:
+        avisos.append(f"Hay {len(ficha['restricciones'])} restricciones: deja solo los límites duros (ley, dinero, "
+                      "equipos, datos, plazos) y pasa las buenas prácticas a tus principios.")
+    return avisos
 
 
 def cerrar_ingesta(run: Ejecucion) -> None:

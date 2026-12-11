@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 
-from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html
+from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html, nombre_participante
 from tresia.motor import Ejecucion, asistido, derivacion, encuadre, fase_b, pasos
 from tresia.motor.flujo import corregir_fusion
 from tresia.motor.informe import aviso_respaldo, origen_version
@@ -75,6 +75,7 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                     "valores": asistido.valores_de_propuesta(p) if p else {},
                     "numeros": asistido.numeros_de_propuesta(p) if p else [],
                     "propuesta": p, "sugerencias": sugerencias, "etiquetas": ETIQUETAS,
+                    "materiales": encuadre.materiales(run, True),
                     "planteamiento": (run.leer(asistido.PLANTEAMIENTO).get("texto", "")
                                       if run.existe(asistido.PLANTEAMIENTO) else "")}
         ficha = run.leer("ficha.json")
@@ -93,7 +94,8 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         if anexo := (ficha.get("partes") or {}).get("anexo"):
             valores["titulo_anexo"] = (anexo[0] or "").lstrip("#").strip()
         return {"tipo": "ficha", "ficha": ficha, "preguntas": preguntas, "valores": valores,
-                "por_defecto": set(ficha.get("valores_por_defecto", []))}
+                "por_defecto": set(ficha.get("valores_por_defecto", [])), "avisos": encuadre.avisos_de_ficha(ficha),
+                "materiales": encuadre.materiales(run, True), "etiquetas": ETIQUETAS}
     if fase == "linea_base":
         return {"tipo": "linea_base"}
     if fase == "fusion":
@@ -107,7 +109,17 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         cob = [{"item": c["item"], "por": legibles(c["por"]), "parcial": legibles(c.get("parcial")),
                 "descartadas": legibles(c.get("descartadas")), "sin_comprobar": legibles(c.get("sin_comprobar"))}
                for c in cartera.get("cobertura", [])]
-        return {"tipo": "cartera", "seleccion": cartera["seleccion"], "archivo": cartera["archivo"], "cobertura": cob,
+        # La «mejor de una etapa» puede ser desproporcionada: su viabilidad, junto al origen (§3).
+        ranking = {f["id"]: f for f in run.leer("ranking.json")} if run.existe("ranking.json") else {}
+
+        def viabilidad(i):
+            med = ranking.get(i, {}).get("med", {})
+            return next((v for k, v in med.items() if k.startswith(("feasib", "viabil", "factib"))), None)
+        seleccion = [{**s, "viabilidad": viabilidad(s["id"])} for s in cartera["seleccion"]]
+        nuevas = [{**o, "quien": nombre_participante(o.get("propuesta_por", ""))}
+                  for o in cartera.get("nuevas_de_cribadores", [])]
+        return {"tipo": "cartera", "seleccion": seleccion, "archivo": cartera["archivo"], "cobertura": cob,
+                "nuevas": nuevas,
                 "origen": ORIGEN_CARTERA, "explicaciones": explicaciones(run),
                 "comprobada": pasos.comprobaciones_de_cobertura(run) is not None,
                 "comprobaciones": pasos.detalle_de_cobertura(run)}
@@ -283,6 +295,11 @@ def _reetiquetar(run, f):
     return f"«{m['nombre']}» ahora es {ETIQUETAS[m['etiqueta']].lower()}."
 
 
+def _editar_material(run, f):
+    m = encuadre.editar_material(run, f.get("nombre", ""), f.get("nuevo_nombre", ""), f.get("etiqueta", ""))
+    return f"Material «{m['nombre']}»: {ETIQUETAS[m['etiqueta']].lower()}. El cambio queda registrado."
+
+
 def _confirmar_ficha(run, f):
     if not run.existe("ficha.json"):
         raise ValueError("Todavía no hay ficha.")
@@ -353,7 +370,7 @@ def _aprobar_informe(run, f):
 
 ACCIONES = {
     "material": _material, "cerrar_ingesta": _cerrar_ingesta, "encuadre": _encuadre,
-    "confirmar_ficha": _confirmar_ficha, "pedir_propuesta": _pedir_propuesta, "reetiquetar": _reetiquetar,
+    "confirmar_ficha": _confirmar_ficha, "pedir_propuesta": _pedir_propuesta, "reetiquetar": _reetiquetar, "editar_material": _editar_material,
     "linea_base": _linea_base, "corregir_fusion": _corregir_fusion,
     "repetir_fusion": _repetir_fusion, "cartera_cambiar": _cartera_cambiar, "cartera_aprobar": _cartera_aprobar,
     "disposiciones": _disposiciones, "cierre": _cierre, "aprobar_informe": _aprobar_informe,
@@ -363,7 +380,7 @@ CON_LISTAS = {"cartera_cambiar"}
 # En qué fase vale cada acción: una pestaña vieja no puede decidir otra puerta.
 FASE_DE_ACCION = {
     "material": "ingesta", "cerrar_ingesta": "ingesta", "encuadre": "encuadre", "confirmar_ficha": "encuadre",
-    "pedir_propuesta": "encuadre", "reetiquetar": "encuadre",
+    "pedir_propuesta": "encuadre", "reetiquetar": "encuadre", "editar_material": "encuadre",
     "linea_base": "linea_base", "corregir_fusion": "fusion", "repetir_fusion": "fusion",
     "cartera_cambiar": "cartera", "cartera_aprobar": "cartera", "disposiciones": "fase_b", "cierre": "fase_b",
     "enmendar_ficha": "fase_b",
