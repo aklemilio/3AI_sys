@@ -191,6 +191,76 @@ def revision_asistida(run: Ejecucion) -> list[str]:
     return partes
 
 
+GRAVES = ("critical", "high")
+
+
+def propuestas(run: Ejecucion) -> list[dict]:
+    """Lo que el sistema propone hacer ahora, ordenado por impacto (regla «nada sale sin
+    propuesta», 11 dic 2026). Cada elemento: {grupo, texto}. Determinista: solo junta lo
+    que ya propusieron los papeles sobre la versión adoptada (o la última)."""
+    from tresia.motor.asistido import revision
+    from tresia.motor.fase_b import preguntas_abiertas, veredictos
+    b = run.estado.get("fase_b", {})
+    versiones = b.get("versiones", [])
+    if not versiones:
+        return []
+    nombre = b.get("version_adoptada") or versiones[-1]["nombre"]
+    ciclo = next(v["ciclo"] for v in versiones if v["nombre"] == nombre)
+    juicio = veredictos(run, ciclo)
+    salida: list[dict] = []
+    vistos: set[str] = set()
+
+    def anadir(grupo: str, texto: str) -> None:
+        clave = " ".join(texto.lower().split())
+        if texto.strip() and clave not in vistos:
+            vistos.add(clave)
+            salida.append({"grupo": grupo, "texto": texto.strip()})
+
+    if juicio["version"] == nombre:
+        for _, v in juicio["evaluadores"]:
+            for p in v.get("new_problems", []):
+                if p.get("severity") in GRAVES:
+                    anadir("Resolver antes de usarla", f"{p.get('name') or p.get('problem', '')}: {p.get('fix', '')}")
+        for _, v in juicio["evaluadores"]:
+            for f in v.get("finding_status", []):
+                if f.get("status") != "resolved" and f.get("next_fix"):
+                    anadir("Terminar lo que quedó a medias", f["next_fix"])
+    for p in preguntas_abiertas(run):
+        anadir("Decidir", f"{p['texto']} — propuesta: {p['recomendacion']}" if p.get("recomendacion")
+               else f"{p['texto']} — sin propuesta del constructor")
+    if juicio["version"] == nombre:
+        for _, v in juicio["evaluadores"]:
+            for paso in v.get("path_to_ready") or []:
+                anadir("Pasos para dejarla lista", paso)
+    r = revision(run)
+    if r and r.get("version") == nombre:
+        for c in r["contraste"]:
+            if c["status"] in ("partial", "missing") and c.get("proposal"):
+                anadir("Cubrir lo que pide la ficha", f"«{c['item']}»: {c['proposal']}")
+        prop = r.get("proporcionalidad") or {}
+        if prop.get("oversized") and prop.get("suggestion"):
+            anadir("Ajustar el tamaño", prop["suggestion"])
+    return salida
+
+
+def _seccion_propuestas(run: Ejecucion) -> list[str]:
+    lista = propuestas(run)
+    if not lista:
+        return []
+    partes = ["## Qué proponemos ahora", "",
+              "Ordenado por impacto. Sale de lo que propusieron los evaluadores, el constructor y el verificador "
+              "sobre la versión final; tú decides qué se hace.", ""]
+    grupo = None
+    for p in lista:
+        if p["grupo"] != grupo:
+            grupo = p["grupo"]
+            partes += [f"**{grupo}**", ""]
+        partes.append(f"- {p['texto']}")
+        if p is lista[-1] or lista[lista.index(p) + 1]["grupo"] != grupo:
+            partes.append("")
+    return partes
+
+
 def generar_informe(run: Ejecucion) -> str:
     ficha = run.leer("ficha.json") if run.existe("ficha.json") else {}
     metricas = run.leer("metricas.json") if run.existe("metricas.json") else {}
@@ -199,6 +269,7 @@ def generar_informe(run: Ejecucion) -> str:
     partes += [f"**Objetivo:** {ficha.get('objetivo', '')}", ""]
     if aviso := aviso_respaldo(run):
         partes += [f"> **Atención:** {aviso}", ""]
+    partes += _seccion_propuestas(run)
 
     adoptada = b.get("version_adoptada")
     ruta = next((v["ruta"] for v in b.get("versiones", []) if v["nombre"] == adoptada), None)
@@ -217,7 +288,8 @@ def generar_informe(run: Ejecucion) -> str:
         lista = preguntas(run)
         abiertas = [p for p in lista if not p.get("resuelta_en")]
         partes += ["## Preguntas abiertas para el dueño", ""]
-        partes += [f"{i}. {p['texto']}" for i, p in enumerate(abiertas, 1)] or ["Ninguna."]
+        partes += [f"{i}. {p['texto']}" + (f" Propuesta: {p['recomendacion']}" if p.get("recomendacion") else "")
+                   for i, p in enumerate(abiertas, 1)] or ["Ninguna."]
         resueltas = [p for p in lista if p.get("resuelta_en")]
         if resueltas:
             partes += ["", "Resueltas durante la validación:", ""]

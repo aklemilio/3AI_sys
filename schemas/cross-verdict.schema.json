@@ -13,7 +13,8 @@
         "properties": {
           "id": {"type": "string"},
           "status": {"enum": ["resolved", "partial", "not_resolved"]},
-          "why": {"type": "string"}
+          "why": {"type": "string"},
+          "next_fix": {"type": "string"}
         }
       }
     },
@@ -35,6 +36,7 @@
     },
     "open_items": {"type": "object"},
     "verdict": {"enum": ["ready", "ready with conditions", "not ready"]},
-    "verdict_reason": {"type": "string"}
+    "verdict_reason": {"type": "string"},
+    "path_to_ready": {"type": "array", "items": {"type": "string"}}
   }
 }

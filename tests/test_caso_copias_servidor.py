@@ -176,11 +176,12 @@ def _respuesta(afirmaciones):
 def _hasta_la_adopcion_con_veredictos_finales(run):
     """Desde el hito 11 los evaluadores juzgan la versión de la última pasada antes de la
     adopción (ADDENDUM-prueba3 §1.3). Se pegan los veredictos reales del ciclo."""
+    from test_orquestacion import con_contrato_evaluador
     from tresia.motor import manual
     e = fase_b.avanzar_fase_b(run)
     assert e.paso == "veredicto_final" and e.espera == "respuestas"
     for i in (1, 2):
-        texto = (CICLO / f"veredicto_V{i}.json").read_text(encoding="utf-8")
+        texto = json.dumps(con_contrato_evaluador(json.loads((CICLO / f"veredicto_V{i}.json").read_text(encoding="utf-8"))))
         assert manual.recibir_respuesta(run, "b1_veredicto_final", f"V{i}", texto).ok
     e = fase_b.avanzar_fase_b(run)
     assert e.paso == "adopcion"

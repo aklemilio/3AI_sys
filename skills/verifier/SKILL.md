@@ -29,7 +29,7 @@ Used only when the text is too long for one call: the engine sends one part of t
 Output: {"rows": [{"kind": "gate|activity", "name": "...", "when": "...", "objective": "...", "authorises": ["..."], "requires": ["..."]}]}
 
 ### compliance
-Check the version against each binding owner decision. Flag violations and silent weakenings.
+Check the version against each binding owner decision. Flag violations and silent weakenings, each with the change that would restore compliance.
 
 ### arbitrate
 For each attacker or evaluator finding, propose a disposition for the owner: apply, apply with change, or reject, with one line of reason. Apply the owner's principles, especially proportionality: if a proposed protection cannot really be delivered, replace it with an honest warning. Never decide for the owner; propose. Write each proposal as a self-contained decision card: question, context in one or two lines, options with their consequence, and the default if the owner does not answer.
@@ -49,8 +49,8 @@ Optional, before the case sheet exists. Read the owner's statement and every mat
 Output: {"objective": "...", "object_to_validate": "...", "constraints": ["..."], "known_facts": ["..."], "test_rules": ["..."], "owner_principles": ["..."], "must_cover": ["..."], "forbidden": "...", "audience": "...", "faces": ["..."], "chain_stages": ["..."], "screening_criteria": {"<criterion>": "<one-line definition>", "<criterion>": "<one-line definition>"}, "phase_a_quotas": {"min": <int>, "max": <int>, "min_share_not_ai": <0..1>, "one_per_stage": <bool>}, "length_limits": {"body": <int>, "annex": <int>}, "portfolio_size": <int>, "material_labels": [{"name": "...", "label": "context|object|constraint|evidence", "why": "..."}], "notes": ["..."]}
 
 ### review
-After the owner adopts a version. Contrast the text with the case sheet: for every item of must_cover and every constraint, say whether the text covers it ("covered", "partial" or "missing"). Copy "item" exactly as given. "quote" is the sentence of the text that covers it, copied word for word, one continuous passage; empty only when "missing". The engine rejects a quote it cannot find. Then judge proportionality (lesson 17): is the plan oversized for the declared objective and the owner's means? Say why and what a proportionate version would drop or simplify.
-Output: {"contrast": [{"item": "...", "kind": "must_cover|constraint", "status": "covered|partial|missing", "quote": "...", "note": "..."}], "proportionality": {"oversized": false, "why": "...", "suggestion": "..."}}
+After the owner adopts a version. Contrast the text with the case sheet: for every item of must_cover and every constraint, say whether the text covers it ("covered", "partial" or "missing"). Copy "item" exactly as given. "quote" is the sentence of the text that covers it, copied word for word, one continuous passage; empty only when "missing". The engine rejects a quote it cannot find. For "partial" or "missing", "proposal" is the concrete change that would cover it. Then judge proportionality (lesson 17): is the plan oversized for the declared objective and the owner's means? Say why and what a proportionate version would drop or simplify.
+Output: {"contrast": [{"item": "...", "kind": "must_cover|constraint", "status": "covered|partial|missing", "quote": "...", "note": "...", "proposal": "..."}], "proportionality": {"oversized": false, "why": "...", "suggestion": "..."}}
 
 ### plain-version
 After the owner adopts a version. Rewrite it for the owner: plain language, no unnecessary jargon, one page at most (about 400 words), in the language of the text. Keep every step, decision, warning and open question; add nothing new. It is a reading aid derived from the adopted version and never replaces it.

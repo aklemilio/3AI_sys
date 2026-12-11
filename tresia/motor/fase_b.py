@@ -159,21 +159,32 @@ def _actualizar_preguntas(run: Ejecucion, version: dict) -> list[dict]:
             p["resuelta_en"], p["como"] = version["nombre"], resueltas[p["id"]]
     abiertas = {citas.normalizar(p["texto"]) for p in lista if not p.get("resuelta_en")}
     for q in cambios.get("open_questions_for_owner", []):
-        if isinstance(q, str) and q.strip() and citas.normalizar(q) not in abiertas:
-            abiertas.add(citas.normalizar(q))
-            lista.append({"id": f"P{len(lista) + 1}", "texto": q.strip(), "desde": version["nombre"],
-                          "resuelta_en": None, "como": ""})
+        # Desde el hito 11 cada pregunta llega con la respuesta que recomienda el constructor.
+        texto = q if isinstance(q, str) else (q.get("question") or "") if isinstance(q, dict) else ""
+        if texto.strip() and citas.normalizar(texto) not in abiertas:
+            abiertas.add(citas.normalizar(texto))
+            lista.append({"id": f"P{len(lista) + 1}", "texto": texto.strip(), "desde": version["nombre"],
+                          "resuelta_en": None, "como": "",
+                          "recomendacion": (q.get("recommended_answer") or "").strip() if isinstance(q, dict) else "",
+                          "por_que": (q.get("why") or "").strip() if isinstance(q, dict) else ""})
     run.escribir(PREGUNTAS, lista)
     run.escribir(version["ruta"], pendientes.poner(run.leer(version["ruta"]),
-                                                   [p["texto"] for p in lista if not p.get("resuelta_en")]))
+                                                   [con_recomendacion(p) for p in lista if not p.get("resuelta_en")]))
     return lista
+
+
+def con_recomendacion(p: dict) -> str:
+    """La pregunta con la respuesta que se propone, para la sección del entregable."""
+    return f"{p['texto']} → {p['recomendacion']}" if p.get("recomendacion") else p["texto"]
 
 
 def _preguntas_para_constructor(run: Ejecucion) -> dict:
     abiertas = preguntas_abiertas(run)
     if not abiertas:
         return {}
-    return {"open_questions": [{"id": p["id"], "question": p["texto"]} for p in abiertas]}
+    return {"open_questions": [{"id": p["id"], "question": p["texto"],
+                                **({"recommended_answer": p["recomendacion"]} if p.get("recomendacion") else {})}
+                               for p in abiertas]}
 
 
 def registrar_decision_vinculante(run: Ejecucion, texto: str) -> None:
@@ -358,10 +369,12 @@ def _preparar(run: Ejecucion, paso: str) -> None:
                               tarea="claims", asignado="verificador")
 
     elif paso == "ataque":
+        # El motivo del dueño para otro ciclo es el primer enfoque del ataque (ADDENDUM-prueba3 §3).
+        motivos = [h["problem"] for h in _motivo_de_derivacion(run, ciclo) + _motivo_del_dueno(run, ciclo - 1, "otro_ciclo")]
         entradas = {"version": run.leer(actual["ruta"]), "change_register": run.leer(actual["cambios"]),
                     "verifier_notes": _notas_verificador(run, ciclo, actual["nombre"]), **comunes,
                     "faces": ficha.get("caras", []),
-                    "focus": ficha.get("foco_ataque", []) + [h["problem"] for h in _motivo_de_derivacion(run, ciclo)]}
+                    "focus": [f"Owner's reason for this cycle: {m}" for m in motivos] + ficha.get("foco_ataque", [])}
         manual.preparar_ficha(run, np, "atacante", "attacker", entradas, f"{carpeta}/ataque.json",
                               asignado=rot["atacante"])
 

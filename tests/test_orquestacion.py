@@ -29,6 +29,29 @@ def grupos_formato_verificador():
                        for k, v in g.items()]}
 
 
+def con_contrato_atacante(datos: dict) -> dict:
+    """Las salidas reales del ciclo 4 son anteriores a la regla «nada sale sin propuesta»
+    (hito 11): se completan con lo que ahora se exige, sin tocar el resto."""
+    for i, h in enumerate(datos["findings"]):
+        h.setdefault("axis", "effectiveness" if i % 3 == 0 else "compliance")
+        if h.get("severity") == "critical":
+            h.setdefault("alternative", "Keep the option and warn honestly about the limit.")
+    datos.setdefault("effectiveness_review", {"result_needed": "Spoken heritage preserved and usable.",
+                                              "parts": [{"part": "Programmes", "feeds_result": "partly"}],
+                                              "can_decide_at_exit": "partly", "why": "Some parts are generic."})
+    datos.setdefault("path_to_ready", ["Apply the high findings.", "Recount the annex."])
+    return datos
+
+
+def con_contrato_evaluador(datos: dict) -> dict:
+    for f in datos.get("finding_status", []):
+        if f["status"] != "resolved":
+            f.setdefault("next_fix", "Apply the original fix in full.")
+    if datos.get("verdict") != "ready":
+        datos.setdefault("path_to_ready", ["Resolve the partial findings.", "Restore the lost sources."])
+    return datos
+
+
 class ModeloFalso(Adaptador):
     """Responde con el fixture que corresponde a la ranura que tiene asignada."""
 
@@ -49,12 +72,12 @@ class ModeloFalso(Adaptador):
         elif prompt.startswith("You are the builder"):
             texto = leer("v4_builder.txt") if "### mode\nbuild" in prompt else leer("v41_builder.txt")
         elif prompt.startswith("You are the attacker"):
-            texto = "Here is my attack:\n```json\n" + leer("atacante_c4.json") + "\n```"
+            texto = "Here is my attack:\n```json\n" + json.dumps(con_contrato_atacante(json.loads(leer("atacante_c4.json")))) + "\n```"
         elif prompt.startswith("You did not build this version"):
             run = self.run_ref[0]
             pend = [p for k, p in run.estado["pendientes"].items() if k.endswith("_veredicto")][-1]   # el ciclo actual
             ranura = next(r for r, p in pend.items() if p["asignado"] == self.letra)
-            texto = leer(f"{ranura}.json")
+            texto = json.dumps(con_contrato_evaluador(json.loads(leer(f"{ranura}.json"))))
         else:
             raise AssertionError("Papel inesperado: " + prompt[:80])
         return texto, texto

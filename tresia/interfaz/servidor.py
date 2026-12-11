@@ -51,7 +51,7 @@ class Aplicacion:
         self.env.filters["md"] = lambda t: Markup(V.md_a_html(t or ""))
         self.env.filters["fase"] = lambda k: V.NOMBRE_FASE.get(k, k)
         self.env.filters["fecha"] = lambda f: (f or "")[:16].replace("T", " ")
-        self.env.globals.update(etiquetas=V.ETIQUETAS, nombre_ranura=V.nombre_ranura)
+        self.env.globals.update(etiquetas=V.ETIQUETAS, nombre_ranura=V.nombre_ranura, sirve=T.SIRVE)
 
     # --- recursos y estado ------------------------------------------------------------------
     def recursos_para(self, run: Ejecucion):

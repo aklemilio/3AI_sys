@@ -25,6 +25,11 @@ ACCION_CIERRE = [
 ]
 
 
+EJE = {"effectiveness": "Eficacia frente al objetivo", "compliance": "Cumplimiento y coherencia",
+       "addition": "Lo que le falta a la versión"}
+SIRVE = {"yes": "sí", "partly": "en parte", "no": "no"}
+
+
 def _lineas(texto: str) -> list[str]:
     return [l.strip() for l in (texto or "").splitlines() if l.strip()]
 
@@ -86,11 +91,17 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         carpeta = f"faseB/ciclo_{b['ciclo']}"
         if b["paso"] == "disposiciones":
             ataque = run.leer(f"{carpeta}/ataque.json") if run.existe(f"{carpeta}/ataque.json") else {"findings": []}
-            nombres = {h["id"]: h for h in ataque.get("findings", [])}
+            nombres = {h["id"]: h for h in ataque.get("findings", []) + ataque.get("additions", [])}
             disp = run.leer(f"{carpeta}/disposiciones.json") if run.existe(f"{carpeta}/disposiciones.json") else {}
-            tarjetas = [{**t, "hallazgo": nombres.get(t["finding"], {})} for t in run.leer(f"{carpeta}/tarjetas.json")["cards"]
-                        if t["finding"] not in disp]
-            return {"tipo": "disposiciones", "ciclo": b["ciclo"], "tarjetas": tarjetas}
+            tarjetas = [{**t, "hallazgo": nombres.get(t["finding"], {}),
+                         "eje": EJE.get(nombres.get(t["finding"], {}).get("axis")
+                                        or ("addition" if nombres.get(t["finding"], {}).get("kind") == "addition" else ""), "")}
+                        for t in run.leer(f"{carpeta}/tarjetas.json")["cards"] if t["finding"] not in disp]
+            # Dos listas para el dueño: primero eficacia frente al objetivo, después cumplimiento (§1.4).
+            orden = list(EJE.values()) + [""]
+            tarjetas.sort(key=lambda t: orden.index(t["eje"]))
+            return {"tipo": "disposiciones", "ciclo": b["ciclo"], "tarjetas": tarjetas,
+                    "eficacia": ataque.get("effectiveness_review")}
         if b["paso"] == "adopcion":
             actual = fase_b.version_actual(run)
             notas_ruta = f"{carpeta}/notas_verificador_{actual['nombre']}.json"

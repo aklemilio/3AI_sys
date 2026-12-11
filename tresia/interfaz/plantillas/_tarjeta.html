@@ -204,14 +204,24 @@
   <h2>Hallazgos del atacante (ciclo {{ t.ciclo }})</h2>
   <p class="contexto">El árbitro propone qué hacer con cada hallazgo. Elige una opción en las que quieras decidir;
     las que dejes sin marcar toman su valor por defecto y quedan registradas como tales.</p>
+  {% if t.eficacia %}{% set ef = t.eficacia %}
+  <details open><summary>¿Logra la versión su objetivo? (revisión de eficacia del atacante)</summary>
+    {% if ef.result_needed %}<p><strong>Resultado que hace falta:</strong> {{ ef.result_needed }}</p>{% endif %}
+    {% if ef.parts %}<ul>{% for p in ef.parts %}<li>{{ p.part }}: {{ sirve.get(p.feeds_result, p.feeds_result) }}{% if p.note %}. {{ p.note }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% if ef.can_decide_at_exit %}<p><strong>¿Se puede decidir al salir?</strong> {{ sirve.get(ef.can_decide_at_exit, ef.can_decide_at_exit) }}{% if ef.why %}. {{ ef.why }}{% endif %}</p>{% endif %}
+  </details>
+  {% endif %}
   <form method="post" action="/e/{{ id }}/accion/disposiciones">
     {{ control() }}
     {% for c in t.tarjetas %}
+    {% if c.eje and (loop.first or loop.previtem.eje != c.eje) %}<h3>{{ c.eje }}</h3>{% endif %}
     <fieldset class="tarjeta-hallazgo">
       <legend>{{ c.hallazgo.name or "Hallazgo" }} <small class="codigo">{{ c.finding }}</small>
         {% if c.hallazgo.severity %}<span class="etiqueta gravedad-{{ c.hallazgo.severity }}">{{ c.hallazgo.severity }}</span>{% endif %}</legend>
       <p class="pregunta">{{ c.question }}</p>
       {% if c.context %}<p class="contexto">{{ c.context }}</p>{% endif %}
+      {% if c.hallazgo.fix %}<p>Corrección propuesta: {{ c.hallazgo.fix }}</p>{% endif %}
+      {% if c.hallazgo.alternative %}<p>Si no la aceptas: {{ c.hallazgo.alternative }}</p>{% endif %}
       {% for o in c.options %}
       <label class="opcion"><input type="radio" name="d_{{ c.finding }}" value="{{ o.label }}">
         <strong>{{ o.label }}</strong>: {{ o.consequence }}</label>
@@ -233,7 +243,7 @@
   <div class="mensaje dueno">
     <p><strong>Preguntas abiertas para ti ({{ t.preguntas|length }}).</strong> Siguen en la sección «Pendiente del dueño» del entregable;
       puedes responderlas en el motivo si pides otra vuelta.</p>
-    <ol>{% for p in t.preguntas %}<li>{{ p.texto }}</li>{% endfor %}</ol>
+    <ol>{% for p in t.preguntas %}<li>{{ p.texto }}{% if p.recomendacion %}<br><em>Propuesta: {{ p.recomendacion }}</em>{% if p.por_que %} ({{ p.por_que }}){% endif %}{% endif %}</li>{% endfor %}</ol>
   </div>
   {% else %}<p class="contexto">No hay preguntas abiertas para ti.</p>{% endif %}
   {% if t.alertas %}

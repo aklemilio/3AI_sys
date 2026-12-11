@@ -203,7 +203,8 @@ def cerrar_revision(run: Ejecucion) -> dict:
         lugar = citas.localizar(f.get("quote", ""), texto) if f.get("quote") else None
         contraste.append({"item": item, "kind": clase, "status": f.get("status", "sin_evaluar"),
                           "quote": f.get("quote", ""), "located": lugar is not None,
-                          "start": lugar[0] if lugar else None, "note": f.get("note", "")})
+                          "start": lugar[0] if lugar else None, "note": f.get("note", ""),
+                          "proposal": f.get("proposal", "")})
     prop = modelo.get("proportionality") or {}
 
     llana = (run.leer(LLANA_MODELO) if run.existe(LLANA_MODELO) else {}).get("text", "").strip()

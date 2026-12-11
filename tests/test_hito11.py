@@ -192,3 +192,89 @@ def test_veredictos_anteriores_marcados(entorno):  # noqa: F811
         run.estado["fase_b"]["paso"] = "adopcion"
     t = tarjetas.tarjeta(run, {"espera": "dueno"})
     assert t["version"] == "v1.2" and t["veredictos_de"] == "v1.1" and not t["veredictos_de_la_actual"]
+
+
+# --- 1.4 El atacante revisa primero la eficacia; nada sale sin propuesta ----------------------------------
+def test_contrato_del_atacante():
+    from tresia.calculo.contratos import problemas_de_contrato as P
+    base = {"findings": [{"id": "A1", "name": "x", "axis": "compliance", "severity": "high", "problem": "p", "fix": "f"}],
+            "verdict": "ready"}
+    assert any("effectiveness_review" in p for p in P("attacker", None, base))
+    revision = {"result_needed": "Una decisión al salir", "parts": [{"part": "Parte 4", "feeds_result": "no"}],
+                "can_decide_at_exit": "partly"}
+    assert any("no effectiveness finding" in p for p in P("attacker", None, {**base, "effectiveness_review": revision}))
+    bien = {**base, "effectiveness_review": revision,
+            "findings": base["findings"] + [{"id": "A2", "axis": "effectiveness", "severity": "critical",
+                                             "problem": "p", "fix": "f", "alternative": "a"}]}
+    assert P("attacker", None, bien) == []
+    assert any("path_to_ready" in p for p in P("attacker", None, {**bien, "verdict": "not ready"}))
+    sin_alternativa = {**bien, "findings": [dict(bien["findings"][1], alternative="")]}
+    assert any('no "alternative"' in p for p in P("attacker", None, sin_alternativa))
+
+
+def test_contrato_del_evaluador():
+    from tresia.calculo.contratos import problemas_de_contrato as P
+    v = {"finding_status": [{"id": "A1", "status": "partial", "why": "w"}], "verdict": "ready with conditions"}
+    errores = P("cross-verdict", None, v)
+    assert any("next_fix" in e for e in errores) and any("path_to_ready" in e for e in errores)
+    v = {**v, "finding_status": [{"id": "A1", "status": "partial", "next_fix": "n"}], "path_to_ready": ["Paso 1"]}
+    assert P("cross-verdict", None, v) == []
+
+
+def test_reintento_por_contrato_y_aceptacion_con_aviso(entorno):  # noqa: F811
+    import json
+    from tresia.motor import manual as M
+    run, _, _, _ = entorno
+    M.preparar_ficha(run, "b1_veredicto", "V1", "cross-verdict", {"version": "x"}, "faseB/ciclo_1/veredicto_V1.json")
+    malo = json.dumps({"finding_status": [{"id": "A1", "status": "not_resolved"}], "verdict": "not ready"})
+    r = M.recibir_respuesta(run, "b1_veredicto", "V1", malo)
+    assert not r.ok and "next_fix" in r.ficha_reintento
+    r = M.recibir_respuesta(run, "b1_veredicto", "V1", malo)   # tras el reintento se acepta, con aviso
+    assert r.ok and any("reglas de contenido" in a["texto"] for a in run.estado["avisos"])
+
+
+def test_tarjetas_por_eje_preguntas_con_propuesta_e_informe(entorno):  # noqa: F811
+    import json
+    from tresia.interfaz import tarjetas
+    from tresia.motor import fase_b, pasos
+    from tresia.motor.informe import generar_informe
+    run, recursos, modelos, _ = entorno
+    _hasta_linea_base(run)
+    avanzar(run, recursos)
+    run.aprobar("Cartera")
+    e = avanzar(run, recursos)
+    t = tarjetas.tarjeta(run, {"espera": e.espera})
+    ejes = [c["eje"] for c in t["tarjetas"]]
+    assert ejes[0] == "Eficacia frente al objetivo" and ejes == sorted(ejes, key=lambda x: (x != ejes[0], x == ""))
+    assert t["eficacia"]["can_decide_at_exit"] == "partly"
+
+    # El constructor deja una pregunta con su respuesta recomendada.
+    version = fase_b.version_actual(run)
+    cambios = run.leer(version["cambios"])
+    cambios["open_questions_for_owner"] = [{"question": "¿Quién custodia las cintas?",
+                                            "recommended_answer": "El archivo municipal", "why": "Ya tiene sala"}]
+    run.escribir(version["cambios"], cambios)
+    fase_b._actualizar_preguntas(run, version)
+    assert "¿Quién custodia las cintas? → El archivo municipal" in run.leer(version["ruta"])
+
+    fase_b.decidir_tarjetas(run, usar_por_defecto=True)
+    avanzar(run, recursos)
+    fase_b.decidir_cierre_ciclo(run, "adoptar", "Suficiente")
+    informe = generar_informe(run)
+    propuestas = informe.split("## Qué proponemos ahora", 1)[1].split("\n## ", 1)[0]
+    assert "El archivo municipal" in propuestas and "Resolve the partial findings." in propuestas
+    assert informe.index("## Qué proponemos ahora") < informe.index("## Propuesta final")
+
+
+def test_el_motivo_de_otro_ciclo_llega_al_atacante(entorno):  # noqa: F811
+    from tresia.motor import fase_b
+    run, recursos, _, _ = entorno
+    _hasta_linea_base(run)
+    avanzar(run, recursos)
+    run.aprobar("Cartera")
+    avanzar(run, recursos)
+    fase_b.decidir_tarjetas(run, usar_por_defecto=True)
+    avanzar(run, recursos)
+    fase_b.decidir_cierre_ciclo(run, "otro_ciclo", "Prioriza la eficacia del cuestionario")
+    avanzar(run, recursos)
+    assert "Owner's reason for this cycle: Prioriza la eficacia del cuestionario" in run.leer("prompts/b2_ataque/atacante.md")

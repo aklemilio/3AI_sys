@@ -130,8 +130,17 @@ def _recibir(run: Ejecucion, paso: str, ranura: str, texto: str, comprobar_citas
     if not errores and comprobar_citas and pend["intentos"] <= MAX_REINTENTOS:
         errores = problemas_de_citas(run, paso, ranura, datos)
     if not errores:
+        # Reglas de contenido («nada sale sin propuesta»): un reintento; si siguen sin
+        # cumplirse, la respuesta se acepta con un aviso visible (no se pierde el trabajo).
         from tresia.calculo.contratos import problemas_de_contrato
-        errores = problemas_de_contrato(pend.get("papel"), pend.get("tarea"), datos)
+        from tresia.motor.ejecucion import _ahora
+        contrato = problemas_de_contrato(pend.get("papel"), pend.get("tarea"), datos)
+        if contrato and pend["intentos"] <= MAX_REINTENTOS:
+            errores = contrato
+        elif contrato:
+            run.estado.setdefault("avisos", []).append(
+                {"fecha": _ahora(), "texto": f"{paso} {ranura}: la respuesta se aceptó sin cumplir todas las reglas "
+                                             f"de contenido tras el reintento ({len(contrato)} pendientes)."})
 
     if not errores:
         run.escribir(pend["destino"], datos)
