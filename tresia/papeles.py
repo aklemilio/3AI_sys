@@ -14,12 +14,13 @@ from dataclasses import dataclass
 
 from tresia import SKILLS
 
-PAPELES = ["explorer", "screener", "builder", "attacker", "cross-verdict", "verifier"]
+PAPELES = ["explorer", "screener", "builder", "attacker", "expert-review", "cross-verdict", "verifier"]
 ESQUEMA_POR_PAPEL = {
     "explorer": "explorer",
     "screener": "screener",
     "builder": "builder",
     "attacker": "attacker",
+    "expert-review": "expert-review",
     "cross-verdict": "cross-verdict",
 }
 ESQUEMA_POR_TAREA_VERIFICADOR = {
@@ -33,6 +34,7 @@ ESQUEMA_POR_TAREA_VERIFICADOR = {
     "plain-version": "verifier-plain-version",
     "coverage-check": "verifier-coverage-check",
     "material-summary": "verifier-material-summary",
+    "group-reviews": "verifier-group-reviews",
 }
 
 _FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)

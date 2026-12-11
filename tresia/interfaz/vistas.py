@@ -53,6 +53,10 @@ def nombre_ranura(paso: str, ranura: str) -> str:
         return "Verificador: " + TAREA.get(paso.removeprefix("verificador_"), "tarea")
     if m := re.fullmatch(r"b(\d+)_(\w+)", paso):
         ciclo, sub = m.groups()
+        if sub == "ataque" and (mm := re.fullmatch(r"M(\d+)R(\d)", ranura)):
+            return f"Mirada experta {mm[1]}, revisor {mm[2]} (ciclo {ciclo})"
+        if sub == "agrupacion":
+            return f"Verificador: agrupa la mirada {ranura.removeprefix('M')} (ciclo {ciclo})"
         nombre = {
             "constructor": "Constructor", "correccion": "Constructor: corrección",
             "ultima_pasada": "Constructor: última pasada", "ataque": "Atacante", "arbitraje": "Árbitro",

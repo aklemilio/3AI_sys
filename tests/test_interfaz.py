@@ -176,7 +176,7 @@ def test_recorrido_completo_por_la_interfaz(entorno):
     pagina = accion(app, cliente, ident, "cartera_aprobar")
 
     # Fase B: tarjetas del árbitro.
-    assert "Hallazgos del atacante (ciclo 1)" in pagina and "Si no respondes: apply" in pagina
+    assert "Hallazgos del atacante y de las miradas expertas (ciclo 1)" in pagina and "Si no respondes: apply" in pagina
     pagina = accion(app, cliente, ident, "disposiciones", {"d_A1": "reject", "n_A1": "Fuera de alcance"})
     assert "¿adoptas la versión v1.1?" in pagina and "Evaluador 1" in pagina
     run = Ejecucion.abrir(app.base / ident)

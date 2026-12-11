@@ -1,9 +1,12 @@
 """Ciclo de la fase B (SPEC §4.10), con la rotación en cuadrado latino.
 
 Pasos de cada ciclo:
-  constructor → verificacion → ataque → verificacion_ataque → arbitraje →
-  disposiciones (⛔ tarjetas) → correccion → verificacion_correccion → veredicto →
-  adopcion (⛔: adoptar, última pasada u otro ciclo)
+  constructor → verificacion → ataque (con las miradas expertas) → verificacion_ataque →
+  agrupacion (miradas) → arbitraje → disposiciones (⛔ tarjetas) → correccion →
+  verificacion_correccion → veredicto → adopcion (⛔: adoptar, última pasada u otro ciclo)
+Cada «cara» de la ficha es una mirada experta que revisan los tres modelos en el mismo
+paso que el atacante (la mirada adversaria); el verificador agrupa sus hallazgos y el
+motor los consolida por regla (ADDENDUM-prueba3 §2, ``tresia/calculo/miradas.py``).
 La última pasada vuelve a la adopción a través de ``verificacion_final`` y
 ``veredicto_final``: los evaluadores juzgan la versión nueva, no la anterior
 (ADDENDUM-prueba3 §1.3).
@@ -32,10 +35,13 @@ from tresia.motor.verificador import (anotar_citas, aplicar_comprobacion_a_afirm
                                       estado_de_fuentes,
                                       registrar_fuentes_de_salida, verificar_version)
 
-PASOS_B = ["constructor", "verificacion", "ataque", "verificacion_ataque", "arbitraje", "disposiciones",
+PASOS_B = ["constructor", "verificacion", "ataque", "verificacion_ataque", "agrupacion", "arbitraje", "disposiciones",
            "correccion", "verificacion_correccion", "veredicto", "adopcion"]
 PASOS_CON_MODELO = {"constructor", "verificacion", "ataque", "arbitraje", "correccion", "verificacion_correccion",
                     "veredicto", "ultima_pasada", "verificacion_final", "veredicto_final"}
+MAX_MIRADAS = 6                 # caras revisadas como mirada experta; las demás solo orientan la fase A
+REVISORES = ("R1", "R2", "R3")  # cada mirada, por los tres modelos (decisión del dueño, 11 dic 2026)
+NO_APLICAR = {"keep_open", "reject"}
 # Lo que se rehace en cada última pasada (ADDENDUM-prueba3 §1.3: los evaluadores juzgan la versión nueva).
 PASOS_ULTIMA_PASADA = ("ultima_pasada", "verificacion_final", "veredicto_final")
 PASOS_AFIRMACIONES = ("verificacion", "verificacion_correccion", "verificacion_final")
@@ -360,6 +366,18 @@ def _hallazgos_con_disposiciones(run: Ejecucion, ciclo: int) -> list[dict]:
         d = disp.get(h.get("id")) or disp.get(h.get("name"), {})    # ejecuciones antiguas: tarjeta por nombre
         salida.append({**h, "owner_disposition": d.get("opcion", "not decided"), "owner_note": d.get("nota", ""),
                        "disposition_by_default": d.get("origen") == "por_defecto"})
+    # Las miradas expertas: lo que se deja abierto o se descarta no llega a nadie más.
+    for m in miradas(run, ciclo):
+        for e in m["elementos"]:
+            d = disp.get(e["id"], {})
+            if d.get("opcion") in NO_APLICAR:
+                continue
+            salida.append({"id": e["id"], "name": e["name"], "face": m["cara"], "severity": e["severity"],
+                           "section": e["passage"][:200], "problem": e["problem"], "fix": e["fix"],
+                           "raised_by_reviewers": e["votos"],
+                           "owner_disposition": d.get("opcion", "not decided"), "owner_note": d.get("nota", ""),
+                           "disposition_by_rule": d.get("origen") == "por_regla",
+                           "disposition_by_default": d.get("origen") == "por_defecto"})
     return salida
 
 
@@ -387,6 +405,101 @@ def _validacion_entregable(ficha: dict, anterior: dict | None) -> dict:
     versión anterior (tamaño) y los títulos de parte que el motor pide (no son repeticiones)."""
     marcas = sorted({m for desde, hasta in (ficha.get("partes") or {}).values() for m in (desde, hasta) if m})
     return {"anterior": anterior["ruta"] if anterior else None, "marcas": marcas}
+
+
+# --- miradas expertas (ADDENDUM-prueba3 §2) -------------------------------------------------------
+def caras_revisadas(ficha: dict) -> list[str]:
+    return [c for c in (ficha.get("caras") or []) if str(c).strip()][:MAX_MIRADAS]
+
+
+def _ranura_mirada(k: int, revisor: str) -> str:
+    return f"M{k}{revisor}"
+
+
+def _modelo_de_revisor(k: int, revisor: str, ciclo: int) -> str:
+    """Cada mirada la revisan los tres modelos; quién es R1, R2 o R3 rota por cara y ciclo
+    (la pantalla nunca dice el modelo)."""
+    return "ABC"[(REVISORES.index(revisor) + k + ciclo) % 3]
+
+
+def _ruta_mirada(ciclo: int, k: int, revisor: str) -> str:
+    return f"{_carpeta(ciclo)}/mirada_{k}_{revisor}.json"
+
+
+def revisiones_de_mirada(run: Ejecucion, ciclo: int, k: int) -> dict[str, dict]:
+    return {r: run.leer(_ruta_mirada(ciclo, k, r)) for r in REVISORES if run.existe(_ruta_mirada(ciclo, k, r))}
+
+
+def _hallazgos_para_agrupar(revisiones: dict[str, dict]) -> list[dict]:
+    """Lo justo para agrupar: el texto largo no hace falta y la ficha debe caber en el servidor."""
+    from tresia.calculo.miradas import hallazgos
+    return [{"id": i, "severity": h.get("severity"), "passage": (h.get("passage") or "")[:200],
+             "problem": h["problem"][:300], "change": h["change"][:300]} for i, h in hallazgos(revisiones).items()]
+
+
+def _necesita_agrupar(revisiones: dict[str, dict]) -> bool:
+    return sum(1 for d in revisiones.values() if d.get("findings")) >= 2
+
+
+def miradas(run: Ejecucion, ciclo: int) -> list[dict]:
+    ruta = f"{_carpeta(ciclo)}/miradas.json"
+    return run.leer(ruta) if run.existe(ruta) else []
+
+
+def _consolidar_miradas(run: Ejecucion, ciclo: int) -> list[dict]:
+    """Aplica la regla a cada mirada, localiza los pasajes citados y deja decidido por
+    regla lo que plantean dos o más revisores (queda registrado «por regla»)."""
+    from tresia.calculo.miradas import consolidar
+    carpeta = _carpeta(ciclo)
+    texto = run.leer(version_actual(run)["ruta"])
+    salida = []
+    for k, cara in enumerate(caras_revisadas(run.leer("ficha.json")), 1):
+        revisiones = revisiones_de_mirada(run, ciclo, k)
+        ruta = f"{carpeta}/agrupacion_M{k}.json"
+        agrupacion = run.leer(ruta) if run.existe(ruta) else {"groups": []}
+        m = consolidar(k, cara, revisiones, agrupacion)
+        for e in m["elementos"]:
+            e["localizado"] = bool(e["passage"]) and citas.localizar(e["passage"], texto) is not None
+        for a in m["avisos"]:
+            _anotar_aviso(run, f"Mirada «{cara}» del ciclo {ciclo}: {a}")
+        salida.append(m)
+    run.escribir(f"{carpeta}/miradas.json", salida)
+    ruta = f"{carpeta}/disposiciones.json"
+    disp = run.leer(ruta) if run.existe(ruta) else {}
+    por_regla = [e["id"] for m in salida for e in m["elementos"] if e["resultado"] == "por_regla"]
+    for i in por_regla:
+        disp.setdefault(i, {"opcion": "apply", "nota": "", "origen": "por_regla"})
+    run.escribir(ruta, disp)
+    if salida:
+        run.registrar_decision("fase_b", "consolidacion_miradas", {
+            "ciclo": ciclo, "por_regla": por_regla,
+            "al_dueno": [e["id"] for m in salida for e in m["elementos"] if e["resultado"] == "dueno"]}, origen="regla")
+    return salida
+
+
+OPCIONES_MIRADA = [
+    {"label": "apply", "consequence": "El constructor hace el cambio propuesto."},
+    {"label": "keep_open", "consequence": "No se aplica en este ciclo; queda abierto en el informe."},
+    {"label": "reject", "consequence": "Se descarta."},
+]
+
+
+def tarjetas_de_miradas(run: Ejecucion, ciclo: int) -> list[dict]:
+    """Una tarjeta por elemento consolidado. Las que van «por regla» ya tienen disposición;
+    el dueño puede cambiarla. Un bloqueo propone aplicar; lo demás, dejarlo abierto."""
+    salida = []
+    for m in miradas(run, ciclo):
+        for e in m["elementos"]:
+            otros = f" Otros revisores proponen: {' / '.join(e['otros_cambios'])}." if e["otros_cambios"] else ""
+            salida.append({
+                "finding": e["id"], "origen": "miradas", "cara": m["cara"],
+                "question": f"¿Aplicamos el cambio que propone la mirada «{m['cara']}»?",
+                "context": f"{e['problem']}{otros} {e['motivo']}".strip(),
+                "options": OPCIONES_MIRADA,
+                "default": "apply" if e["resultado"] == "por_regla" or e["gravedad"] == "blocker" else "keep_open",
+                "recommendation": "apply" if e["votos"] >= 2 or e["gravedad"] == "blocker" else "",
+            })
+    return salida
 
 
 # --- preparación de cada paso con modelo -------------------------------------------------------
@@ -442,6 +555,21 @@ def _preparar(run: Ejecucion, paso: str) -> None:
                     "focus": [f"Owner's reason for this cycle: {m}" for m in motivos] + ficha.get("foco_ataque", [])}
         manual.preparar_ficha(run, np, "atacante", "attacker", entradas, f"{carpeta}/ataque.json",
                               asignado=rot["atacante"])
+        # Las miradas expertas, en el mismo paso: cada cara por los tres modelos.
+        foco = [f"Owner's reason for this cycle: {m}" for m in motivos]
+        for k, cara in enumerate(caras_revisadas(ficha), 1):
+            mirada = {"face": cara, "version": entradas["version"], **comunes, **({"focus": foco} if foco else {})}
+            for r in REVISORES:
+                manual.preparar_ficha(run, np, _ranura_mirada(k, r), "expert-review", mirada,
+                                      _ruta_mirada(ciclo, k, r), asignado=_modelo_de_revisor(k, r, ciclo))
+
+    elif paso == "agrupacion":
+        for k, cara in enumerate(caras_revisadas(ficha), 1):
+            revisiones = revisiones_de_mirada(run, ciclo, k)
+            if _necesita_agrupar(revisiones):
+                manual.preparar_ficha(run, np, f"M{k}", "verifier",
+                                      {"face": cara, "findings": _hallazgos_para_agrupar(revisiones)},
+                                      f"{carpeta}/agrupacion_M{k}.json", tarea="group-reviews", asignado="verificador")
 
     elif paso == "arbitraje":
         ataque = run.leer(f"{carpeta}/ataque.json")
@@ -574,9 +702,13 @@ def _al_completar(run: Ejecucion, paso: str) -> None:
         for a in avisos:
             _anotar_aviso(run, f"Ataque del ciclo {ciclo}: {a}")
         registrar_fuentes_de_salida(run, datos, f"ataque_ciclo_{ciclo}")
+    elif paso == "agrupacion":
+        _consolidar_miradas(run, ciclo)
     elif paso == "arbitraje":
         ruta = f"{carpeta}/tarjetas.json"
-        run.escribir(ruta, normalizar_tarjetas(run.leer(ruta), run.leer(f"{carpeta}/ataque.json")))
+        tarjetas = normalizar_tarjetas(run.leer(ruta), run.leer(f"{carpeta}/ataque.json"))
+        tarjetas["cards"] = [t for t in tarjetas["cards"] if t.get("origen") != "miradas"] + tarjetas_de_miradas(run, ciclo)
+        run.escribir(ruta, tarjetas)
     elif paso in PASOS_AFIRMACIONES:
         actual = version_actual(run)
         r = f"{carpeta}/verificador_claims_{actual['nombre']}.json"
@@ -590,7 +722,8 @@ def _al_completar(run: Ejecucion, paso: str) -> None:
 
 SIGUIENTE = {
     "constructor": "verificacion", "verificacion": "ataque", "ataque": "verificacion_ataque",
-    "verificacion_ataque": "arbitraje", "arbitraje": "disposiciones", "disposiciones": "correccion",
+    "verificacion_ataque": "agrupacion", "agrupacion": "arbitraje", "arbitraje": "disposiciones",
+    "disposiciones": "correccion",
     "correccion": "verificacion_correccion", "verificacion_correccion": "veredicto", "veredicto": "adopcion",
     "ultima_pasada": "verificacion_final", "verificacion_final": "veredicto_final", "veredicto_final": "adopcion",
 }
@@ -634,6 +767,19 @@ def avanzar_fase_b(run: Ejecucion, recursos=None) -> EstadoB:
             _ir_a(run, siguiente)
         elif paso == "verificacion_ataque":
             _ir_a(run, SIGUIENTE[paso])     # las fuentes del ataque ya se registraron al recibirlo
+        elif paso == "agrupacion":
+            # Con el verificador solo si alguna mirada tiene hallazgos de dos revisores o más.
+            np = nombre_paso(ciclo, paso)
+            if not manual.paso_preparado(run, np):
+                _preparar(run, paso)
+            if manual.paso_preparado(run, np):
+                if recursos is not None and not manual.paso_completo(run, np):
+                    ejecutar_paso(run, np, recursos)
+                if not manual.paso_completo(run, np):
+                    faltan = manual.ranuras_sin_respuesta(run, np)
+                    return EstadoB(ciclo, paso, "respuestas", f"Faltan respuestas: {', '.join(faltan)}.")
+            _al_completar(run, paso)
+            _ir_a(run, SIGUIENTE[paso])
         elif paso == "disposiciones":
             tarjetas = run.leer(f"{_carpeta(ciclo)}/tarjetas.json")["cards"]
             disp = run.leer(f"{_carpeta(ciclo)}/disposiciones.json") if run.existe(f"{_carpeta(ciclo)}/disposiciones.json") else {}
