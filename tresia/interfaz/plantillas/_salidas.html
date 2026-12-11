@@ -11,7 +11,7 @@
     {% endif %}
     <label class="opcion"><input type="radio" name="salida" value="reabrir" required> <strong>Reabrir desde una fase</strong>:
       se reutiliza lo anterior y se rehace lo posterior.
-      <select name="desde">{% for k, n in s.reabribles %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+      <select name="desde">{% for k, n in s.reabribles %}<option value="{{ k }}"{{ " selected" if k == "linea_base" }}>{{ n }}</option>{% endfor %}</select></label>
     <label class="opcion"><input type="radio" name="salida" value="reiniciar" required> <strong>Reiniciar completo</strong>:
       los mismos materiales y la ficha para que la edites.</label>
     <label>Motivo (obligatorio; queda en el registro de la nueva ejecución y se pasa al constructor)

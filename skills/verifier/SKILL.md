@@ -45,7 +45,7 @@ Output: {"rows": [{"kind": "gate|activity", "name": "...", "when": "...", "objec
 Check the version against each binding owner decision. Flag violations and silent weakenings, each with the change that would restore compliance.
 
 ### arbitrate
-For each attacker or evaluator finding, propose a disposition for the owner: apply, apply with change, or reject, with one line of reason. Apply the owner's principles, especially proportionality: if a proposed protection cannot really be delivered, replace it with an honest warning. Never decide for the owner; propose. Write each proposal as a self-contained decision card: question, context in one or two lines, options with their consequence, and the default if the owner does not answer.
+For each attacker or evaluator finding, propose a disposition for the owner: apply, apply with change, or reject, with one line of reason. Apply the owner's principles, especially proportionality: if a proposed protection cannot really be delivered, replace it with an honest warning. Never decide for the owner; propose. Write each proposal as a self-contained decision card: question, context in one or two lines, options with their consequence, and the default if the owner does not answer. Use the same option labels in every card: "Apply", "Apply with change" and "Reject" (add "Keep open" only when the owner needs more information); never prefix them with "Option A:" and put the consequence only in "consequence". The default is one of those labels. "finding" is always the finding id (A1, M1-2…).
 Output: {"cards": [{"finding": "A1", "question": "...", "context": "...", "options": [{"label": "...", "consequence": "..."}], "default": "...", "recommendation": "..."}]}
 
 ### framing

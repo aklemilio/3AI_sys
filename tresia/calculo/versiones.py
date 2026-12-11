@@ -176,9 +176,16 @@ def emparejar_secciones(anteriores: list[dict], nuevas: list[dict]) -> tuple[lis
 
 
 def _en_texto(titulo: str, documento: str) -> bool:
-    """El encabezado desapareció pero su título abre una línea del texto («Opciones aplazadas: ninguna.»)."""
+    """El encabezado desapareció pero su título abre una línea del texto («Opciones aplazadas: ninguna.»)
+    o una celda de una tabla (un elemento de lista que pasó a fila de tabla no es una sección perdida)."""
     norm = normalizar_titulo(titulo)
-    return bool(norm) and any(normalizar_titulo(l).startswith(norm) for l in documento.splitlines())
+    if not norm:
+        return False
+    for linea in documento.splitlines():
+        trozos = linea.strip().strip("|").split("|") if linea.lstrip().startswith("|") else [linea]
+        if any(normalizar_titulo(t).startswith(norm) for t in trozos):
+            return True
+    return False
 
 
 def _palabras_medidas(documento: str, partes: dict | None) -> tuple[int, str]:

@@ -113,3 +113,28 @@ def test_cuerpo_por_encima_del_limite_sin_recortar_pide_reintento(tmp_path):
     assert problemas_de_recorte(run, pend) == []
     pend["texto_entregable"] = "# Plan\n\n" + "palabra " * 90
     assert problemas_de_recorte(run, pend) == []
+
+# --- árbitro y secciones ------------------------------------------------------------------------------
+def test_opciones_del_arbitro_unificadas_y_hallazgos_con_titulo():
+    from tresia.motor import fase_b
+    ataque, _ = fase_b.normalizar_ataque({"findings": [
+        {"id": "A10", "problem": "The budget table double counts the radio slot. It adds 400 USD.", "severity": "major"},
+        {"id": "A11", "name": "  ", "problem": "", "severity": "minor"}]})
+    assert ataque["findings"][0]["name"] == "The budget table double counts the radio slot"
+    assert ataque["findings"][1]["name"] == "Hallazgo A11"
+    tarjetas = fase_b.normalizar_tarjetas({"cards": [{"finding": "A10", "question": "?", "default": "Option B: Reject",
+        "options": [{"label": "**Option A: Apply with change** — remove the duplicate", "consequence": ""},
+                    {"label": "Option B: Reject", "consequence": "The total stays wrong."},
+                    {"label": "apply", "consequence": "As proposed."}]}]}, ataque)
+    opciones = tarjetas["cards"][0]["options"]
+    assert [o["label"] for o in opciones] == ["Apply with change", "Reject", "apply"]
+    assert opciones[0]["consequence"] == "remove the duplicate"
+    assert tarjetas["cards"][0]["default"] == "Reject"
+
+
+def test_elemento_de_lista_que_pasa_a_tabla_no_es_seccion_perdida():
+    from tresia.calculo.versiones import comparar
+    antes = "# Plan\n\n## 1. Objetivo\n\nTexto del objetivo.\n\n## 2. Fases\n\n3. Grabación de testimonios\n\nTexto.\n"
+    despues = ("# Plan\n\n## 1. Objetivo\n\nTexto del objetivo.\n\n## 2. Fases\n\n| Fase | Qué |\n|---|---|\n"
+               "| Grabación de testimonios | Texto. |\n")
+    assert comparar(antes, despues).secciones_perdidas == []

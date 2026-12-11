@@ -21,6 +21,8 @@ se ejecutan solos; los ⛔ esperan una decisión registrada del dueño.
 
 from __future__ import annotations
 
+import re
+
 import json
 from dataclasses import dataclass
 
@@ -334,6 +336,8 @@ def normalizar_ataque(datos: dict) -> tuple[dict, list[str]]:
         if not h.get("severity"):
             h["severity"] = "medium"
             avisos.append(f"Hallazgo {h['id']} sin severidad: se toma «medium» por defecto.")
+        if not str(h.get("name") or "").strip():      # §3: ningún hallazgo sin título
+            h["name"] = titulo_de(h.get("problem") or h.get("fix") or "", h["id"])
         usados.add(h["id"])
         hallazgos.append(h)
     adiciones = []
@@ -342,19 +346,60 @@ def normalizar_ataque(datos: dict) -> tuple[dict, list[str]]:
         if not a.get("id") or a["id"] in usados:
             a["id"] = siguiente()
         a["kind"] = "addition"
+        if not str(a.get("name") or "").strip():
+            a["name"] = titulo_de(a.get("description") or a.get("proposal") or "", a["id"])
         usados.add(a["id"])
         adiciones.append(a)
     return {**datos, "findings": hallazgos, "additions": adiciones}, avisos
 
 
+def titulo_de(texto: str, ident: str = "", palabras: int = 8) -> str:
+    """Un título corto sacado del problema cuando el modelo no dio nombre."""
+    primera = re.split(r"(?<=[.;:!?])\s", " ".join(str(texto).split()), maxsplit=1)[0].rstrip(".;:")
+    trozo = primera.split()
+    if not trozo:
+        return f"Hallazgo {ident}".strip()
+    return " ".join(trozo[:palabras]) + ("…" if len(trozo) > palabras else "")
+
+
+_PREFIJO_OPCION = re.compile(r"^\s*(?:\*\*)?\s*(?:option|opción|opcion)?\s*(?:[A-Z]|\d{1,2})?\s*[).:\-–—]\s+", re.IGNORECASE)
+
+
+def _opcion_unificada(o) -> dict:
+    """Las opciones del árbitro en un solo formato: etiqueta corta sin «Option A:» ni
+    marcas, y la consecuencia aparte (prueba 3: formatos mezclados)."""
+    if isinstance(o, str):
+        o = {"label": o, "consequence": ""}
+    etiqueta = str(o.get("label") or "").replace("**", "").strip()
+    consecuencia = str(o.get("consequence") or "").strip()
+    sin_prefijo = _PREFIJO_OPCION.sub("", etiqueta, count=1).strip()
+    if sin_prefijo:
+        etiqueta = sin_prefijo
+    if not consecuencia:
+        for sep in (" — ", " – ", ": ", " - "):
+            if sep in etiqueta:
+                etiqueta, consecuencia = (x.strip() for x in etiqueta.split(sep, 1))
+                break
+    etiqueta = etiqueta.rstrip(".:;")
+    return {**o, "label": etiqueta[:1].upper() + etiqueta[1:] if etiqueta not in ("apply", "reject", "keep_open")
+            else etiqueta, "consequence": consecuencia}
+
+
 def normalizar_tarjetas(datos: dict, ataque: dict) -> dict:
-    """El árbitro a veces nombra una propuesta nueva por su nombre y no por su ID."""
+    """El árbitro a veces nombra una propuesta nueva por su nombre y no por su ID, y
+    mezcla formatos en las opciones: se unifican (§3)."""
     por_nombre = {" ".join(str(x.get("name", "")).split()).lower(): x["id"]
                   for x in ataque.get("findings", []) + ataque.get("additions", []) if x.get("id")}
     for t in datos.get("cards", []):
         clave = " ".join(str(t.get("finding", "")).split()).lower()
         if clave in por_nombre:
             t["finding"] = por_nombre[clave]
+        t["options"] = [_opcion_unificada(o) for o in t.get("options", [])]
+        etiquetas = [o["label"] for o in t["options"]]
+        # El valor por defecto apunta a una opción: si el árbitro la escribió con prefijo, se corrige.
+        defecto = _opcion_unificada({"label": t.get("default", "")})["label"]
+        if t.get("default") not in etiquetas and defecto in etiquetas:
+            t["default"] = defecto
     return datos
 
 
