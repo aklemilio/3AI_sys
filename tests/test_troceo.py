@@ -263,3 +263,77 @@ def test_sin_respaldo_queda_para_el_modo_manual(tmp_path):
     r = ejecutar_paso(run, "b1_verificacion", Recursos(modelos={}, verificadores=lambda r, f: [(servidor, "srv")]))
     assert r[0].pasa_a_manual and not manual.paso_completo(run, "b1_verificacion")
     assert run.estado["pendientes"]["b1_verificacion"]["claims"]["estado"] == "esperando"
+
+
+# --- hito 11 §1.7 ----------------------------------------------------------------------------------
+def test_claims_parte_en_dos_un_trozo_cortado_por_longitud():
+    """En la prueba 3 un trozo denso se cortó por longitud: ahora se parte y se repite."""
+    cortados = []
+
+    def llamar(subtarea, sub):
+        if estimar_tokens(sub["text"]) > 500:      # «la respuesta no cabe en num_predict»
+            cortados.append(estimar_tokens(sub["text"]))
+            raise troceo.TrozoCortado("cortada")
+        return responder(papeles.componer_ficha("verifier", sub, subtarea))
+
+    resultado = troceo.resolver("claims", {"text": V42}, llamar, MAX)
+    assert cortados and troceo.MAX_TEXTO_CLAIMS == 1000
+    obtenidas = {c["text"] for c in resultado["claims"]}
+    esperadas = {c["text"] for c in entera("claims", {"text": V42})["claims"]}
+    # Partir una línea muy larga por caracteres puede dejar una frase en dos trozos: nada se pierde.
+    assert all(e in obtenidas or any(o in e for o in obtenidas) for e in esperadas)
+    assert all(o in esperadas or any(o in e for e in esperadas) for o in obtenidas)
+
+
+def test_un_corte_en_otra_tarea_es_error_de_troceo():
+    def llamar(subtarea, sub):
+        raise troceo.TrozoCortado("cortada")
+    with pytest.raises(troceo.ErrorTroceo):
+        troceo.resolver("compliance", {"text": V42}, llamar, MAX)
+
+
+def test_merge_parte_una_etapa_que_no_cabe_sola():
+    """Una sola etapa con todas las opciones: antes, «Un elemento no cabe solo»."""
+    opciones = [dict(o, chain_stage="detect") for o in _opciones()]
+    entradas = {"baseline": ["registry"], "options": opciones, "group_ids": "Use C01, C02, … in order."}
+    resultado, v = troceado("merge", entradas, 3000)
+    assert sorted(m for g in resultado["groups"] for m in g["members"]) == sorted(o["ref"] for o in opciones)
+    unico = entera("merge", entradas)
+    assert {(g["name"], frozenset(g["members"])) for g in resultado["groups"]} == \
+           {(g["name"], frozenset(g["members"])) for g in unico["groups"]}
+    assert any("no cabía entera" in r for r in resultado["engine_repairs"])
+
+
+def test_merge_acorta_las_descripciones_si_la_segunda_pasada_no_cabe():
+    opciones = []
+    for k in range(60):
+        opciones.append({"ref": f"E1:O{k}", "name": f"mechanism {k} / v", "chain_stage": f"stage {k % 6}",
+                         "description": "Detailed text about how this mechanism works in practice. " * 12,
+                         "depends_on_ai": False})
+    entradas = {"baseline": [], "options": opciones, "group_ids": "Use C01, C02, … in order."}
+    resultado, v = troceado("merge", entradas, 2600)
+    assert sorted(m for g in resultado["groups"] for m in g["members"]) == sorted(o["ref"] for o in opciones)
+    assert any("acortaron" in r for r in resultado["engine_repairs"])
+
+
+def test_framing_resume_los_materiales_largos_y_conserva_los_limites():
+    limite = "The server is at home in Tripoli and nothing may leave it."
+    largo = ("Background paragraph about the project and its history. " * 400) + "\n\n" + limite
+    entradas = {"owner_statement": "Validate the plan.",
+                "materials": [{"name": "Long notes", "current_label": "context (other roles never see it)", "text": largo},
+                              {"name": "Short rule", "current_label": "constraint", "text": "Budget 500 USD."}]}
+    tareas = []
+
+    def llamar(subtarea, sub):
+        prompt = papeles.componer_ficha("verifier", sub, subtarea)
+        assert estimar_tokens(prompt) <= 3000
+        tareas.append(subtarea)
+        if subtarea == "material-summary":
+            return {"summary": "Notes about the project.",
+                    "limits": [l for l in [limite] if l in sub["text"]]}
+        return {"objective": "x", "object_to_validate": "y", "materials_seen": sub["materials"]}
+
+    r = troceo.resolver("framing", entradas, llamar, 3000)
+    assert tareas.count("material-summary") >= 2 and tareas[-1] == "framing"
+    vistos = {m["name"]: m["text"] for m in r["materials_seen"]}
+    assert limite in vistos["Long notes"] and vistos["Short rule"] == "Budget 500 USD."

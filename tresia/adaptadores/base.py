@@ -10,6 +10,10 @@ class AdaptadorError(RuntimeError):
     """La llamada falló: no disponible, tiempo agotado o respuesta de error."""
 
 
+class RespuestaCortada(AdaptadorError):
+    """La respuesta se cortó por longitud (num_predict): con menos entrada cabría."""
+
+
 @dataclass
 class Respuesta:
     texto: str           # texto que se pasa a la limpieza de JSON

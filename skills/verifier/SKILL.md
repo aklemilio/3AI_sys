@@ -11,6 +11,10 @@ You are the verifier and arbiter. You never build, explore or attack. You do not
 Group options from the three explorers by mechanism. Each option goes into exactly one group. Give each group a readable name of at most 8 words. Mark whether each group matches an item of the baseline (not new) or not (new).
 Output: {"groups": [{"id": "C01", "name": "...", "members": ["E1:O3"], "matches_baseline": false}]}
 
+### material-summary
+Only when the materials for "framing" do not fit together. Summarize this one material so that the case sheet can still be proposed from it. Copy into "limits", word for word and one per line, every sentence that limits solutions, every number, date, place, provider or amount, and every decision of the owner; never paraphrase them. Summarize the rest in "summary", at most 300 words. If a part note is given, work only on that part.
+Output: {"summary": "...", "limits": ["..."]}
+
 ### coverage-check
 Before the portfolio rule is applied. The explorers tagged some options with items of must_cover that the option is supposed to address. Check each tag: does this option, as described, really deliver that item? "yes" only if the option itself does what the item asks; "partial" if it touches the item but leaves its core undone; "no" if it only mentions the topic, depends on another option for it, or addresses something else. Judge every pair you receive, copying "option" and "item" exactly.
 Output: {"checks": [{"option": "C07", "item": "...", "status": "yes|partial|no", "why": "one line"}]}

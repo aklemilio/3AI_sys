@@ -98,6 +98,7 @@ class _Verificador:
         self.llamadas = 0
         if max_tokens is not None:
             self.a.cabe = lambda prompt: (len(prompt) // 3 < max_tokens, "no cabe")
+            self.a.max_prompt = max_tokens
 
         def _llamar(prompt):
             self.llamadas += 1

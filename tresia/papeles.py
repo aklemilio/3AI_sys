@@ -32,6 +32,7 @@ ESQUEMA_POR_TAREA_VERIFICADOR = {
     "review": "verifier-review",
     "plain-version": "verifier-plain-version",
     "coverage-check": "verifier-coverage-check",
+    "material-summary": "verifier-material-summary",
 }
 
 _FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)

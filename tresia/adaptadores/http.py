@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 from functools import lru_cache
 
-from tresia.adaptadores.base import Adaptador, AdaptadorError
+from tresia.adaptadores.base import Adaptador, AdaptadorError, RespuestaCortada
 
 
 @lru_cache(maxsize=1)
@@ -175,5 +175,5 @@ class AdaptadorOllama(Adaptador):
                 raise AdaptadorError(
                     f"Ollama recortó el prompt (evaluó {evaluados} tokens de ≈{estimar_tokens(prompt)}). Se descarta la respuesta.")
         if datos.get("done_reason") == "length":
-            raise AdaptadorError("La respuesta de Ollama se cortó por longitud. Se descarta.")
+            raise RespuestaCortada("La respuesta de Ollama se cortó por longitud. Se descarta.")
         return texto, json.dumps(datos, ensure_ascii=False)
