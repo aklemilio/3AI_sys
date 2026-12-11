@@ -75,6 +75,24 @@ def test_reiniciar_deja_la_ficha_editable(cerrada):
     assert t["tipo"] == "ficha" and t["ficha"]["objetivo"] == cerrada.leer("ficha.json")["objetivo"]
 
 
+def test_reabrir_desde_el_encuadre_deja_la_ficha_y_los_materiales_editables(cerrada):
+    """ADDENDUM-prueba3 §3: reabrir también desde el encuadre."""
+    from tresia.interfaz import tarjetas
+    from tresia.motor import encuadre
+    nueva = derivacion.derivar(cerrada, "reabrir", "Las etapas eran una por sección", "encuadre")
+    e = avanzar(nueva)
+    assert e.fase == "encuadre" and e.espera == "dueno" and nueva.estado["deriva_de"]["desde"] == "encuadre"
+    t = tarjetas.tarjeta(nueva, {"espera": "dueno"})
+    assert t["tipo"] == "ficha" and t["materiales"]
+    m = t["materiales"][0]
+    encuadre.editar_material(nueva, m["nombre"], m["nombre"] + " (rev.)")
+    assert nueva.leer("ficha.json")["materiales"][0]["nombre"] == m["nombre"] + " (rev.)"
+    from test_hito11 import tarjetas_html
+    html = tarjetas_html(nueva, tarjetas.tarjeta(nueva, {"espera": "dueno"}))
+    assert "Materiales: cambiar nombre o etiqueta" in html and "Título del anexo" in html
+    assert "<li>" in html                     # campos de varias líneas como lista
+
+
 def test_motivo_obligatorio_y_solo_desde_el_informe(cerrada, entorno):  # noqa: F811
     with pytest.raises(ValueError, match="motivo"):
         derivacion.derivar(cerrada, "otro_ciclo", "  ")
@@ -145,7 +163,7 @@ def test_la_interfaz_ofrece_las_salidas_y_lleva_a_la_nueva(tmp_path):
     original = Ejecucion.abrir(base / "20261130-000000_caso-2")
     s = tarjetas.salidas(original)
     assert s["cerrada"] and s["hay_adoptada"] and s["adoptada"] == "v1.2"
-    assert [k for k, _ in s["reabribles"]] == ["linea_base", "fase_a", "criba", "cartera"]
+    assert [k for k, _ in s["reabribles"]] == ["encuadre", "linea_base", "fase_a", "criba", "cartera"]
     assert s["coste"].endswith("USD") and s["llamadas"] > 0
     antes = huella(original.carpeta)
 

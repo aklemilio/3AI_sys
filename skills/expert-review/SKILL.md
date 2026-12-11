@@ -23,6 +23,7 @@ You are an expert reviewer. You review the version below only from the point of 
 4. What is missing entirely from your point of view (at most 5), each with what to add.
 
 ## Rules
+- The last section of the version, titled "Pendiente del dueño", "Pending owner decisions" or its equivalent in the language of the case, is written by the engine from the open questions. It does not count toward the length limits and is not the builder's text: do not report its presence, length or format as a defect. You may comment on a question in it only if its recommended answer contradicts an owner decision.
 - Every finding carries a concrete change: a critique without a proposal is not accepted. A blocker also says what minimum change would unblock it.
 - Quote only text that is in the version, copied exactly; the engine checks it. Leave "passage" empty only when the problem is something absent; then put it under "missing".
 - Stay in your field. Do not repeat generic remarks (style, length) unless they matter from your point of view.

@@ -21,6 +21,8 @@ se ejecutan solos; los ⛔ esperan una decisión registrada del dueño.
 
 from __future__ import annotations
 
+import re
+
 import json
 from dataclasses import dataclass
 
@@ -228,12 +230,14 @@ def _actualizar_preguntas(run: Ejecucion, version: dict) -> list[dict]:
     for p in lista:
         if not p.get("resuelta_en") and p["id"] in resueltas:
             p["resuelta_en"], p["como"] = version["nombre"], resueltas[p["id"]]
-    abiertas = {citas.normalizar(p["texto"]) for p in lista if not p.get("resuelta_en")}
+    abiertas = [p["texto"] for p in lista if not p.get("resuelta_en")]
     for q in cambios.get("open_questions_for_owner", []):
         # Desde el hito 11 cada pregunta llega con la respuesta que recomienda el constructor.
         texto = q if isinstance(q, str) else (q.get("question") or "") if isinstance(q, dict) else ""
-        if texto.strip() and citas.normalizar(texto) not in abiertas:
-            abiertas.add(citas.normalizar(texto))
+        # Una pregunta que repite otra abierta con otras palabras no se añade (§3).
+        if texto.strip() and not any(citas.normalizar(texto) == citas.normalizar(a) or pendientes.parecidas(texto, a)
+                                     for a in abiertas):
+            abiertas.append(texto)
             lista.append({"id": f"P{len(lista) + 1}", "texto": texto.strip(), "desde": version["nombre"],
                           "resuelta_en": None, "como": "",
                           "recomendacion": (q.get("recommended_answer") or "").strip() if isinstance(q, dict) else "",
@@ -285,7 +289,7 @@ def _cartera_para_constructor(run: Ejecucion) -> list[dict]:
                         condiciones.append(a["note"])
                     if a.get("rescue"):
                         condiciones.append(f"Rescue: {a['rescue']}")
-        salida.append({"id": s["id"], "name": s["name"], "description": d.get("description", s.get("name")),
+        salida.append({"id": s["id"], "name": s["name"], "description": d.get("description") or s.get("description") or s.get("name"),
                        "variants": d.get("variants", []), "chain_stage": s.get("stage", ""),
                        "why_selected": s["motivo"], "conditions_from_screeners": condiciones})
     return salida
@@ -332,6 +336,8 @@ def normalizar_ataque(datos: dict) -> tuple[dict, list[str]]:
         if not h.get("severity"):
             h["severity"] = "medium"
             avisos.append(f"Hallazgo {h['id']} sin severidad: se toma «medium» por defecto.")
+        if not str(h.get("name") or "").strip():      # §3: ningún hallazgo sin título
+            h["name"] = titulo_de(h.get("problem") or h.get("fix") or "", h["id"])
         usados.add(h["id"])
         hallazgos.append(h)
     adiciones = []
@@ -340,19 +346,60 @@ def normalizar_ataque(datos: dict) -> tuple[dict, list[str]]:
         if not a.get("id") or a["id"] in usados:
             a["id"] = siguiente()
         a["kind"] = "addition"
+        if not str(a.get("name") or "").strip():
+            a["name"] = titulo_de(a.get("description") or a.get("proposal") or "", a["id"])
         usados.add(a["id"])
         adiciones.append(a)
     return {**datos, "findings": hallazgos, "additions": adiciones}, avisos
 
 
+def titulo_de(texto: str, ident: str = "", palabras: int = 8) -> str:
+    """Un título corto sacado del problema cuando el modelo no dio nombre."""
+    primera = re.split(r"(?<=[.;:!?])\s", " ".join(str(texto).split()), maxsplit=1)[0].rstrip(".;:")
+    trozo = primera.split()
+    if not trozo:
+        return f"Hallazgo {ident}".strip()
+    return " ".join(trozo[:palabras]) + ("…" if len(trozo) > palabras else "")
+
+
+_PREFIJO_OPCION = re.compile(r"^\s*(?:\*\*)?\s*(?:option|opción|opcion)?\s*(?:[A-Z]|\d{1,2})?\s*[).:\-–—]\s+", re.IGNORECASE)
+
+
+def _opcion_unificada(o) -> dict:
+    """Las opciones del árbitro en un solo formato: etiqueta corta sin «Option A:» ni
+    marcas, y la consecuencia aparte (prueba 3: formatos mezclados)."""
+    if isinstance(o, str):
+        o = {"label": o, "consequence": ""}
+    etiqueta = str(o.get("label") or "").replace("**", "").strip()
+    consecuencia = str(o.get("consequence") or "").strip()
+    sin_prefijo = _PREFIJO_OPCION.sub("", etiqueta, count=1).strip()
+    if sin_prefijo:
+        etiqueta = sin_prefijo
+    if not consecuencia:
+        for sep in (" — ", " – ", ": ", " - "):
+            if sep in etiqueta:
+                etiqueta, consecuencia = (x.strip() for x in etiqueta.split(sep, 1))
+                break
+    etiqueta = etiqueta.rstrip(".:;")
+    return {**o, "label": etiqueta[:1].upper() + etiqueta[1:] if etiqueta not in ("apply", "reject", "keep_open")
+            else etiqueta, "consequence": consecuencia}
+
+
 def normalizar_tarjetas(datos: dict, ataque: dict) -> dict:
-    """El árbitro a veces nombra una propuesta nueva por su nombre y no por su ID."""
+    """El árbitro a veces nombra una propuesta nueva por su nombre y no por su ID, y
+    mezcla formatos en las opciones: se unifican (§3)."""
     por_nombre = {" ".join(str(x.get("name", "")).split()).lower(): x["id"]
                   for x in ataque.get("findings", []) + ataque.get("additions", []) if x.get("id")}
     for t in datos.get("cards", []):
         clave = " ".join(str(t.get("finding", "")).split()).lower()
         if clave in por_nombre:
             t["finding"] = por_nombre[clave]
+        t["options"] = [_opcion_unificada(o) for o in t.get("options", [])]
+        etiquetas = [o["label"] for o in t["options"]]
+        # El valor por defecto apunta a una opción: si el árbitro la escribió con prefijo, se corrige.
+        defecto = _opcion_unificada({"label": t.get("default", "")})["label"]
+        if t.get("default") not in etiquetas and defecto in etiquetas:
+            t["default"] = defecto
     return datos
 
 
@@ -404,7 +451,9 @@ def _validacion_entregable(ficha: dict, anterior: dict | None) -> dict:
     """Con qué se valida el entregable antes de aceptarlo (ADDENDUM-prueba3 §1.1): la
     versión anterior (tamaño) y los títulos de parte que el motor pide (no son repeticiones)."""
     marcas = sorted({m for desde, hasta in (ficha.get("partes") or {}).values() for m in (desde, hasta) if m})
-    return {"anterior": anterior["ruta"] if anterior else None, "marcas": marcas}
+    return {"anterior": anterior["ruta"] if anterior else None, "marcas": marcas,
+            # §3: si el cuerpo se pasa del límite y no se recortó, un reintento con el recuento del motor.
+            "limites": ficha.get("limites") or {}, "partes": ficha.get("partes") or {}}
 
 
 # --- miradas expertas (ADDENDUM-prueba3 §2) -------------------------------------------------------
@@ -713,7 +762,12 @@ def _al_completar(run: Ejecucion, paso: str) -> None:
         actual = version_actual(run)
         r = f"{carpeta}/verificador_claims_{actual['nombre']}.json"
         if run.existe(r):   # fuentes que el verificador encontró en el texto, con su fragmento
-            registrar_fuentes_de_salida(run, run.leer(r), f"afirmaciones:{actual['nombre']}")
+            from tresia.calculo.afirmaciones import depurar
+            datos_claims = run.leer(r)
+            if "engine_cleanup" not in datos_claims:      # referencias internas y posturas repetidas (§3)
+                depurar(datos_claims)
+                run.escribir(r, datos_claims)
+            registrar_fuentes_de_salida(run, datos_claims, f"afirmaciones:{actual['nombre']}")
             aplicar_comprobacion_a_afirmaciones(run, r)
             if faltan := anotar_citas(run, r, run.leer(actual["ruta"])):
                 _anotar_aviso(run, f"Afirmaciones de {actual['nombre']}: {faltan} citas no están literalmente en el "

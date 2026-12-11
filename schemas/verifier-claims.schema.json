@@ -9,7 +9,7 @@
       "type": "array",
       "items": {
         "type": "object",
-        "required": ["quote", "text", "type", "strength"],
+        "required": ["quote", "text", "type"],
         "properties": {
           "quote": {"type": "string", "minLength": 1},
           "text": {"type": "string"},
@@ -17,7 +17,7 @@
           "url": {"type": ["string", "null"]},
           "fragment": {"type": ["string", "null"]},
           "premises": {"type": ["array", "null"], "items": {"type": "string"}},
-          "strength": {"enum": ["strong", "weak", "unsupported"]},
+          "strength": {"enum": ["strong", "weak", "unsupported", null]},
           "note": {"type": ["string", "null"]}
         }
       }

@@ -1,5 +1,21 @@
 {% set t = tarjeta %}
 {% macro control() %}<input type="hidden" name="_t" value="{{ token }}">{% endmacro %}
+{% macro materiales_editables(t) %}
+  {% if t.materiales %}
+  <details class="enmienda"><summary>Materiales: cambiar nombre o etiqueta ({{ t.materiales|length }})</summary>
+    <p class="contexto">Hasta confirmar la ficha puedes renombrar o reetiquetar un material; el cambio queda registrado.
+      El <strong>contexto</strong> nunca llega a los modelos.</p>
+    {% for m in t.materiales %}
+    <form method="post" action="/e/{{ id }}/accion/editar_material" class="en-linea">
+      {{ control() }}<input type="hidden" name="nombre" value="{{ m.nombre }}">
+      <label>Nombre <input name="nuevo_nombre" value="{{ m.nombre }}" maxlength="120"></label>
+      <label>Etiqueta <select name="etiqueta">{% for k, n in t.etiquetas.items() %}<option value="{{ k }}"{{ " selected" if k == m.etiqueta }}>{{ n }}</option>{% endfor %}</select></label>
+      <button class="secundario">Guardar</button>
+    </form>
+    {% endfor %}
+  </details>
+  {% endif %}
+{% endmacro %}
 {% macro corregir_ficha(t) %}
   <details class="enmienda"><summary>Corregir la ficha{% if t.enmiendas %} ({{ t.enmiendas|length }} corrección{{ "es" if t.enmiendas|length > 1 }} hasta ahora){% endif %}</summary>
     <p class="contexto">Si un campo de la ficha está mal (por ejemplo, una restricción que no lo es), corrígelo aquí. Queda como
@@ -34,7 +50,7 @@
   {% endif %}
   <form method="post" action="/e/{{ id }}/accion/material" class="apilado">
     {{ control() }}
-    <label>Nombre (si lo dejas vacío, se toma del archivo o del primer título) <input name="nombre" maxlength="120"></label>
+    <label>Nombre de este material (no el del caso; si lo dejas vacío, se toma del archivo o del primer título) <input name="nombre" maxlength="120"></label>
     <label>Etiqueta
       <select name="etiqueta">{% for k, n in t.etiquetas.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select>
     </label>
@@ -56,26 +72,30 @@
     <h2>¿Confirmas la ficha del caso?</h2>
     <p class="contexto">La ficha guía a todos los papeles. Los campos marcados como <em>por defecto</em> no los respondiste tú.
       {% if t.ficha.partio_de_propuesta_del_verificador %}Partió de la propuesta del verificador, revisada por ti.{% endif %}</p>
+    {% if t.avisos %}<div class="mensaje aviso"><ul>{% for a in t.avisos %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
+    {% macro lista(v) %}{% if not v %}—{% elif v is string %}{{ v }}{% else %}<ul>{% for x in v %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endmacro %}
     <dl class="ficha">
       <dt>Objetivo</dt><dd>{{ t.ficha.objetivo }}</dd>
       {% for p in t.preguntas %}
       <dt>{{ p.pregunta }}{% if p.clave in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt>
-      <dd>{% if t.ficha[p.clave] is string %}{{ t.ficha[p.clave] or "—" }}{% else %}{{ t.ficha[p.clave]|join("; ") }}{% endif %}</dd>
+      <dd>{{ lista(t.ficha[p.clave]) }}</dd>
       {% endfor %}
       <dt>Objeto a validar</dt><dd>{{ t.ficha.objeto_a_validar or "—" }}</dd>
-      <dt>Hechos que ya sabes</dt><dd>{{ t.ficha.hechos_conocidos|join("; ") if t.ficha.hechos_conocidos else "—" }}</dd>
-      <dt>Restricciones (limitan cualquier solución)</dt><dd>{{ t.ficha.restricciones|join("; ") if t.ficha.restricciones else "—" }}</dd>
-      <dt>Reglas de esta prueba (no limitan el entregable)</dt><dd>{{ t.ficha.reglas_de_la_prueba|join("; ") if t.ficha.reglas_de_la_prueba else "—" }}</dd>
-      <dt>Tus principios{% if "principios" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt><dd>{{ t.ficha.principios|join("; ") }}</dd>
+      <dt>Hechos que ya sabes</dt><dd>{{ lista(t.ficha.hechos_conocidos) }}</dd>
+      <dt>Restricciones (limitan cualquier solución)</dt><dd>{{ lista(t.ficha.restricciones) }}</dd>
+      <dt>Reglas de esta prueba (no limitan el entregable)</dt><dd>{{ lista(t.ficha.reglas_de_la_prueba) }}</dd>
+      <dt>Tus principios{% if "principios" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt><dd>{{ lista(t.ficha.principios) }}</dd>
       <dt>Criterios de criba{% if "criterios_criba" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt>
-      <dd>{% for c, d in t.ficha.criterios_criba.items() %}{{ c }}: {{ d }}{{ "; " if not loop.last }}{% endfor %}</dd>
+      <dd><ul>{% for c, d in t.ficha.criterios_criba.items() %}<li>{{ c }}: {{ d }}</li>{% endfor %}</ul></dd>
       {% set q = t.ficha.cuotas_fase_a %}
       <dt>Cuotas de la fase A{% if "cuotas_fase_a" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt>
       <dd>{{ q.opciones_min }}–{{ q.opciones_max }} opciones por explorador; al menos {{ (q.min_sin_ia * 100)|round|int }} % sin IA{% if q.una_por_etapa %}; al menos una por etapa{% endif %}.</dd>
-      <dt>Etapas de la cadena</dt><dd>{{ t.ficha.etapas|join(", ") }}</dd>
+      <dt>Etapas de la cadena</dt><dd>{{ lista(t.ficha.etapas) }}</dd>
       <dt>Opciones en la cartera</dt><dd>{{ t.ficha.cartera_n }}</dd>
-      {% if t.ficha.limites %}<dt>Límites de longitud</dt><dd>{% for k, v in t.ficha.limites.items() %}{{ k }}: {{ v }} palabras{{ "; " if not loop.last }}{% endfor %}{% if t.ficha.partes and t.ficha.partes.anexo %}. El anexo empieza en el título «{{ t.ficha.partes.anexo[0] }}»; el constructor lo sabe{% endif %}.</dd>{% endif %}
+      <dt>Límites de longitud</dt><dd>{% if t.ficha.limites %}{% for k, v in t.ficha.limites.items() %}{{ k }}: {{ v }} palabras{{ "; " if not loop.last }}{% endfor %}{% else %}sin límite{% endif %}.</dd>
+      <dt>Título del anexo</dt><dd>{% if t.ficha.partes and t.ficha.partes.anexo %}«{{ t.ficha.partes.anexo[0].lstrip("# ") }}»: el constructor empieza ahí el anexo y el recuento lo separa{% else %}sin anexo separado{% endif %}.</dd>
     </dl>
+    {{ materiales_editables(t) }}
     <form method="post" action="/e/{{ id }}/accion/confirmar_ficha">
       {{ control() }}
       <label>Comentario (opcional) <input name="comentario" maxlength="300"></label>
@@ -99,6 +119,7 @@
     </form>
     {% endfor %}
     {% endif %}
+    {{ materiales_editables(t) }}
     <details{% if not t.propuesta %} open{% endif %}><summary>{{ "Pedir otra propuesta" if t.propuesta else "Pedir una propuesta de ficha al verificador (opcional)" }}</summary>
       <form method="post" action="/e/{{ id }}/accion/pedir_propuesta" class="apilado">
         {{ control() }}
@@ -206,8 +227,14 @@
     {{ control() }}
     <table class="tabla"><thead><tr><th>Quitar</th><th>Opción</th><th>Por qué entra</th></tr></thead><tbody>
       {% for s in t.seleccion %}<tr><td><input type="checkbox" name="quitar" value="{{ s.id }}" aria-label="Quitar {{ s.name }}"></td>
-        <td>{{ explicable(s, t) }} <small class="codigo">{{ s.id }}</small></td><td>{{ t.origen.get(s.origen, s.origen) }}: {{ s.motivo }}</td></tr>{% endfor %}
+        <td>{{ explicable(s, t) }} <small class="codigo">{{ s.id }}</small></td><td>{{ t.origen.get(s.origen, s.origen) }}: {{ s.motivo }}{% if s.viabilidad is not none and s.origen in ("etapa", "cobertura") %}
+          <br><small{% if s.viabilidad <= 2 %} class="aviso-texto"{% endif %}>Viabilidad: {{ s.viabilidad }} de 5{% if s.viabilidad <= 2 %}; puede ser desproporcionada para lo que aporta{% endif %}.</small>{% endif %}</td></tr>{% endfor %}
     </tbody></table>
+    {% if t.nuevas %}
+    <details><summary>Opciones nuevas de los cribadores ({{ t.nuevas|length }}; entran {{ t.nuevas|selectattr("entra")|list|length }})</summary>
+      <ul>{% for o in t.nuevas %}<li><strong>{{ o.name }}</strong> <small>({{ o.quien }})</small>: {{ o.motivo }}{% if o.description %}<br><small>{{ o.description }}</small>{% endif %}</li>{% endfor %}</ul>
+    </details>
+    {% endif %}
     {% if t.archivo %}
     <details><summary>Archivadas ({{ t.archivo|length }}): pueden volver</summary>
       <table class="tabla"><thead><tr><th>Añadir</th><th>Opción</th><th>Motivo</th></tr></thead><tbody>

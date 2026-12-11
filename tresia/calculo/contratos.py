@@ -60,6 +60,22 @@ def evaluador(datos: dict) -> list[str]:
     return problemas + _camino(datos)
 
 
+MAX_ETAPAS = 7
+MAX_RESTRICCIONES = 8
+
+
+def propuesta_de_ficha(datos: dict) -> list[str]:
+    """ADDENDUM-prueba3 §3: etapas de uso real (4–7) y solo restricciones duras."""
+    problemas = []
+    if len(datos.get("chain_stages") or []) > MAX_ETAPAS:
+        problemas.append(f'"chain_stages" has {len(datos["chain_stages"])} items: give four to seven phases of the '
+                         "real use of the deliverable, not one per section of the object.")
+    if len(datos.get("constraints") or []) > MAX_RESTRICCIONES:
+        problemas.append(f'"constraints" has {len(datos["constraints"])} items: keep only hard limits (law, money, '
+                         'equipment, data, deadlines) and move good practices and preferences to "owner_principles".')
+    return problemas
+
+
 def problemas_de_contrato(papel: str | None, tarea: str | None, datos) -> list[str]:
     if not isinstance(datos, dict):
         return []
@@ -67,4 +83,6 @@ def problemas_de_contrato(papel: str | None, tarea: str | None, datos) -> list[s
         return atacante(datos)
     if papel == "cross-verdict":
         return evaluador(datos)
+    if papel == "verifier" and tarea == "framing":
+        return propuesta_de_ficha(datos)
     return []

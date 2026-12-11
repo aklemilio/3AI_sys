@@ -21,6 +21,7 @@ You did not build this version. Judge whether it is ready to adopt. Be independe
 5. Overall verdict.
 
 ## Rules
+- The last section of the version, titled "Pendiente del dueño", "Pending owner decisions" or its equivalent in the language of the case, is written by the engine from the open questions. It does not count toward the length limits and is not the builder's text: do not report its presence, length or format as a defect. You may comment on a question in it only if its recommended answer contradicts an owner decision.
 - Every new problem carries a minimal fix and support ("source" with URL and exact short fragment, never invented, or "reasoning" with premises).
 - Every finding that is partial or not resolved carries "next_fix": the concrete change still needed.
 - If the verdict is not "ready", "path_to_ready" lists, in order, the concrete steps that would make the version ready. A negative verdict without a way forward is not accepted.

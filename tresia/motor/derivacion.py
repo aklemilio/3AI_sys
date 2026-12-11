@@ -6,8 +6,10 @@ Desde el informe (o desde una ejecución ya cerrada) el dueño puede:
 2. **Otro ciclo de fase B** desde la versión adoptada: atacante → árbitro →
    disposiciones → corrección → veredicto cruzado → pasada final. El ciclo se
    numera a continuación (ciclo 2…) sin borrar los anteriores.
-3. **Reabrir desde una fase** (línea base, fase A, criba o cartera): se reutiliza
-   lo anterior a esa fase y se rehace lo posterior.
+3. **Reabrir desde una fase** (encuadre, línea base, fase A, criba o cartera): se
+   reutiliza lo anterior a esa fase y se rehace lo posterior. Desde el encuadre, la
+   ficha queda como borrador por confirmar (los materiales se pueden renombrar y
+   reetiquetar ahí; ADDENDUM-prueba3 §3).
 4. **Reiniciar completo**: los mismos materiales y la ficha como borrador editable.
 
 Las salidas 2–4 crean una ejecución **nueva**: la original no se toca (ni un byte).
@@ -26,7 +28,7 @@ from tresia.motor import consumo
 from tresia.motor.ejecucion import _CLAVES, EN_CURSO, FASES, HECHA, PENDIENTE, Ejecucion, _ahora
 
 SALIDAS = ("otro_ciclo", "reabrir", "reiniciar")
-REABRIBLES = ("linea_base", "fase_a", "criba", "cartera")
+REABRIBLES = ("encuadre", "linea_base", "fase_a", "criba", "cartera")
 NOMBRE_SALIDA = {"otro_ciclo": "otro ciclo de fase B", "reabrir": "reabierta", "reiniciar": "reinicio completo"}
 NOMBRE_FASE = {k: n for k, n, _ in FASES}
 
@@ -135,7 +137,7 @@ def derivar(run: Ejecucion, salida: str, motivo: str, desde: str | None = None) 
     nueva = Ejecucion.crear(run.carpeta.parent, f"{run.estado['nombre']} ({etiqueta})", dict(run.estado.get("config", {})))
 
     # Archivos de las fases que se reutilizan (y la ficha como borrador si se reinicia).
-    for fase in conservadas + (["encuadre"] if salida == "reiniciar" else []):
+    for fase in conservadas + (["encuadre"] if destino == "encuadre" else []):
         for relativa in ARCHIVOS[fase]:
             _copiar(run.carpeta, nueva.carpeta, relativa)
         for paso in [p for p in run.estado.get("pendientes", {}) if _fase_de_paso(p) == fase]:
