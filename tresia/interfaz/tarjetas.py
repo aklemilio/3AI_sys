@@ -19,7 +19,8 @@ MARCA_ANEXO = "# Anexo"   # título del anexo en el idioma del caso; el dueño p
 
 ACCION_CIERRE = [
     ("adoptar", "Adoptar esta versión", "Se cierra la fase B y se genera el informe."),
-    ("ultima_pasada", "Pedir una última pasada", "El constructor aplica las condiciones de los evaluadores y vuelves a decidir."),
+    ("ultima_pasada", "Pedir una última pasada", "El constructor aplica las condiciones de los evaluadores, "
+     "los evaluadores juzgan la versión nueva y vuelves a decidir."),
     ("otro_ciclo", "Otro ciclo completo", "Empieza un ciclo nuevo con la rotación siguiente: otro constructor y otro atacante."),
 ]
 
@@ -93,17 +94,16 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         if b["paso"] == "adopcion":
             actual = fase_b.version_actual(run)
             notas_ruta = f"{carpeta}/notas_verificador_{actual['nombre']}.json"
-            veredictos = []
-            for i in (1, 2):
-                r = f"{carpeta}/veredicto_V{i}.json"
-                if run.existe(r):
-                    v = run.leer(r)
-                    veredictos.append({"nombre": f"Evaluador {i}", "veredicto": v.get("verdict", ""),
-                                       "motivo": v.get("verdict_reason", ""), "problemas": v.get("new_problems", []),
-                                       "pendientes": [f for f in v.get("finding_status", []) if f.get("status") != "resolved"]})
+            juicio = fase_b.veredictos(run, b["ciclo"])
+            veredictos = [{"nombre": f"Evaluador {i}", "veredicto": v.get("verdict", ""),
+                           "motivo": v.get("verdict_reason", ""), "problemas": v.get("new_problems", []),
+                           "camino": v.get("path_to_ready", []),
+                           "pendientes": [f for f in v.get("finding_status", []) if f.get("status") != "resolved"]}
+                          for i, v in juicio["evaluadores"]]
             return {"tipo": "adopcion", "ciclo": b["ciclo"], "version": actual["nombre"],
                     "alertas": run.leer(notas_ruta).get("alertas", []) if run.existe(notas_ruta) else [],
-                    "veredictos": veredictos, "acciones": ACCION_CIERRE,
+                    "veredictos": veredictos, "veredictos_de": juicio["version"],
+                    "veredictos_de_la_actual": juicio["de_la_actual"], "acciones": ACCION_CIERRE,
                     "preguntas": fase_b.preguntas_abiertas(run), "respaldo": aviso_respaldo(run),
                     "origen": origen_version(actual), **coste_legible(derivacion.acumulado(run))}
     if fase == "informe":

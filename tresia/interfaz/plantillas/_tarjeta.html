@@ -240,9 +240,14 @@
   <p class="contexto">Alertas del verificador determinista:</p>
   <ul>{% for a in t.alertas %}<li>{{ a }}</li>{% endfor %}</ul>
   {% else %}<p class="contexto">El verificador determinista no dio alertas.</p>{% endif %}
+  {% if t.veredictos and not t.veredictos_de_la_actual %}
+  <p class="mensaje error"><strong>Atención: estos veredictos son de la versión {{ t.veredictos_de }}, no de la {{ t.version }}.</strong>
+    Los evaluadores todavía no han juzgado la versión que vas a adoptar.</p>
+  {% elif t.veredictos %}<p class="contexto">Veredictos sobre la versión {{ t.veredictos_de }}, la que vas a adoptar.</p>{% endif %}
   {% for v in t.veredictos %}
   <details {{ "open" if loop.first }}><summary>{{ v.nombre }}: {{ v.veredicto or "sin veredicto" }}</summary>
     {% if v.motivo %}<p>{{ v.motivo }}</p>{% endif %}
+    {% if v.camino %}<p>Qué falta para adoptarla:</p><ol>{% for c in v.camino %}<li>{{ c }}</li>{% endfor %}</ol>{% endif %}
     {% if v.problemas %}<p>Problemas nuevos:</p><ul>{% for p in v.problemas %}<li><strong>{{ p.name or p.id }}</strong>
       {% if p.severity %}({{ p.severity }}){% endif %}: {{ p.problem }} <em>Corrección: {{ p.fix }}</em></li>{% endfor %}</ul>{% endif %}
     {% if v.pendientes %}<p>Hallazgos sin resolver del todo:</p><ul>{% for f in v.pendientes %}<li>{{ f.id }}: {{ f.status }}. {{ f.why }}</li>{% endfor %}</ul>{% endif %}

@@ -139,3 +139,56 @@ def test_solo_local_tarea_que_no_cabe_no_cae_a_la_nube(entorno):  # noqa: F811
     marcar_solo_local(run, False, "prueba")
     r = ejecutar_verificador(run, "encuadre_asistido", "V", ficha, [(local.a, "local"), (nube.a, "nube")])
     assert nube.llamadas >= 1
+
+
+# --- 1.3 Evaluadores tras la última pasada ------------------------------------------------------------
+def test_tras_la_ultima_pasada_los_evaluadores_juzgan_la_version_nueva(entorno):  # noqa: F811
+    """Aceptación 3: tras una última pasada, los veredictos mostrados son de la versión nueva."""
+    from tresia.interfaz import tarjetas
+    from tresia.motor import fase_b, pasos
+    run, recursos, _, verificador = entorno
+    _hasta_linea_base(run)
+    avanzar(run, recursos)
+    pasos.decidir_cartera(run, anadir=["C03"], motivo="Rescate")
+    run.aprobar("Cartera")
+    avanzar(run, recursos)
+    fase_b.decidir_tarjetas(run, usar_por_defecto=True)
+    e = avanzar(run, recursos)
+    t = tarjetas.tarjeta(run, {"espera": e.espera})
+    assert t["veredictos_de"] == "v1.1" and t["veredictos_de_la_actual"]
+
+    fase_b.decidir_cierre_ciclo(run, "ultima_pasada", "Quita la mención a los donantes")
+    e = avanzar(run, recursos)
+    assert e.espera == "dueno" and fase_b.version_actual(run)["nombre"] == "v1.2"
+    assert run.existe("faseB/ciclo_1/veredicto_V1_v1.2.json") and run.existe("faseB/ciclo_1/veredicto_V2_v1.2.json")
+    final = run.leer("prompts/b1_veredicto_final/V1.md")
+    assert "Quita la mención a los donantes" in final            # juzgan si se cumplió lo pedido
+    t = tarjetas.tarjeta(run, {"espera": e.espera})
+    assert t["veredictos_de"] == "v1.2" and t["veredictos_de_la_actual"]
+
+    # Una segunda última pasada rehace afirmaciones y veredictos sobre la v1.3.
+    claims_antes = verificador.tareas.count("claims")
+    fase_b.decidir_cierre_ciclo(run, "ultima_pasada", "Otra vuelta")
+    avanzar(run, recursos)
+    assert fase_b.version_actual(run)["nombre"] == "v1.3"
+    assert verificador.tareas.count("claims") == claims_antes + 1
+    assert fase_b.veredictos(run, 1)["version"] == "v1.3"
+
+
+def test_veredictos_anteriores_marcados(entorno):  # noqa: F811
+    from tresia.interfaz import tarjetas
+    from tresia.motor import fase_b, pasos
+    run, recursos, _, _ = entorno
+    _hasta_linea_base(run)
+    avanzar(run, recursos)
+    run.aprobar("Cartera")
+    avanzar(run, recursos)
+    fase_b.decidir_tarjetas(run, usar_por_defecto=True)
+    avanzar(run, recursos)
+    fase_b.decidir_cierre_ciclo(run, "ultima_pasada", "Una vuelta más")
+    sin_evaluadores = Recursos(modelos={"A": recursos.modelos["A"]}, verificadores=recursos.verificadores)
+    avanzar(run, sin_evaluadores)                    # los evaluadores no responden: quedan a mano
+    with run.cerrojo:                                # el dueño fuerza la adopción sin el veredicto nuevo
+        run.estado["fase_b"]["paso"] = "adopcion"
+    t = tarjetas.tarjeta(run, {"espera": "dueno"})
+    assert t["version"] == "v1.2" and t["veredictos_de"] == "v1.1" and not t["veredictos_de_la_actual"]

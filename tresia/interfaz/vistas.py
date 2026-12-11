@@ -59,6 +59,7 @@ def nombre_ranura(paso: str, ranura: str) -> str:
             "veredicto": f"Evaluador {n}", "verificacion": "Verificador: " + TAREA.get(ranura, "tarea"),
             "verificacion_correccion": "Verificador: afirmaciones de la corrección",
             "verificacion_final": "Verificador: afirmaciones de la última pasada",
+            "veredicto_final": f"Evaluador {n}: versión de la última pasada",
         }.get(sub, "Paso de la fase B")
         return f"{nombre} (ciclo {ciclo})"
     return "Paso del motor"
