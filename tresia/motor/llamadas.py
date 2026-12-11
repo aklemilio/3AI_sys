@@ -122,6 +122,23 @@ class Recursos:
                    verificadores=lambda run, ficha: candidatos_verificador(run, perfil, ficha))
 
 
+AVISO_SOLO_LOCAL = ("Caso «solo local»: la ficha queda para el modo manual porque el modelo asignado no es local. "
+                    "No la pegues en un modelo en la nube; pásala a un modelo propio o anonimízala antes.")
+
+
+def solo_local(run: Ejecucion) -> bool:
+    """Caso con datos de personas reales: ninguna tarea puede salir hacia un modelo en la
+    nube (ADDENDUM-prueba3 §1.2). Se marca al crear la ejecución o en la ingesta."""
+    return bool(run.estado.get("config", {}).get("solo_local"))
+
+
+def marcar_solo_local(run: Ejecucion, valor: bool, motivo: str = "") -> None:
+    with run.cerrojo:
+        run.estado.setdefault("config", {})["solo_local"] = bool(valor)
+        run.guardar()
+    run.registrar_decision(run.fase_actual, "solo_local", {"activado": bool(valor), "motivo": motivo})
+
+
 def ejecutar_paso(run: Ejecucion, paso: str, recursos: Recursos) -> list[ResultadoRanura]:
     """Envía todas las fichas pendientes de un paso a su modelo asignado: las de la
     rotación en paralelo y las del verificador de una en una (el servidor atiende de
@@ -130,6 +147,10 @@ def ejecutar_paso(run: Ejecucion, paso: str, recursos: Recursos) -> list[Resulta
     esperando = [r for r, p in pend.items() if p["estado"] == "esperando" and p.get("asignado")]
     rotacion_ = {r: (recursos.modelos[pend[r]["asignado"]], pend[r]["asignado"])
                  for r in esperando if pend[r]["asignado"] in recursos.modelos}
+    if solo_local(run):
+        for r in [r for r, (a, _) in rotacion_.items() if not a.local]:
+            del rotacion_[r]
+            _avisar_solo_local(run, paso, r)
     fichas = {r: run.leer(f"prompts/{paso}/{r}.md") for r in esperando}
     resultados = ejecutar_en_paralelo(run, paso, rotacion_, fichas) if rotacion_ else []
     for r in esperando:
@@ -142,10 +163,24 @@ def ejecutar_paso(run: Ejecucion, paso: str, recursos: Recursos) -> list[Resulta
     return resultados
 
 
+def _avisar_solo_local(run: Ejecucion, paso: str, ranura: str) -> None:
+    with run.cerrojo:
+        p = run.estado["pendientes"][paso][ranura]
+        if p.get("solo_local_avisado"):
+            return
+        p["solo_local_avisado"] = True
+    _anotar_aviso(run, f"{paso} {ranura}: {AVISO_SOLO_LOCAL}")
+
+
 def ejecutar_verificador(run: Ejecucion, paso: str, ranura: str, ficha: str,
                          candidatos: list[tuple[Adaptador, str]]) -> ResultadoRanura:
     """Verificador del servidor (troceando si la ficha no cabe) y, si falla, el respaldo
     con la ficha completa. Sin candidatos, la ficha queda para el modo manual."""
+    if solo_local(run):
+        locales = [(a, e) for a, e in candidatos if getattr(a, "local", False)]
+        if len(locales) < len(candidatos) and not locales:
+            _avisar_solo_local(run, paso, ranura)
+        candidatos = locales
     if not candidatos:
         return ResultadoRanura(ranura, ok=False, errores=["Sin verificador disponible."], pasa_a_manual=True)
     (adaptador, etiqueta), *resto = candidatos

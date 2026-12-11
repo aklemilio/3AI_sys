@@ -50,7 +50,8 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
     while True:
         fase = run.fase_actual
         if fase == "ingesta":
-            if not run.decisiones("ingesta"):
+            # Solo el cierre explícito: cambiar el modo o la marca «solo local» no cierra la ingesta.
+            if not any(d["tipo"] == "ingesta_cerrada" for d in run.decisiones("ingesta")):
                 return Estado(fase, espera="dueno", detalle="Añade los materiales con su etiqueta y cierra la ingesta.")
             run.avanzar()
 

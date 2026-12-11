@@ -3,6 +3,8 @@
 {% block cabeza %}{% if trabajando %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block contenido %}
 <h1>{{ nombre }}</h1>
+{% if solo_local %}<p class="mensaje aviso"><strong>Caso «solo local».</strong> Ninguna ficha sale hacia un modelo en la nube.
+  Las que no puede hacer un modelo local quedan para el modo manual: no las pegues en un modelo en la nube.</p>{% endif %}
 {% if deriva_de %}<p class="contexto">Deriva de {% if deriva_de.existe %}<a href="/e/{{ deriva_de.carpeta }}">«{{ deriva_de.nombre }}»</a>{% else %}«{{ deriva_de.nombre }}» (ya no está en la carpeta){% endif %}.
   Motivo: {{ deriva_de.motivo }}</p>{% endif %}
 
@@ -91,6 +93,19 @@
     {% else %}
       <p>Modo automático: el motor llama a los modelos. Si alguno falla, su ficha queda para pegarla a mano.</p>
       <input type="hidden" name="modo" value="manual"><button class="secundario">Pasar a manual</button>
+    {% endif %}
+  </form>
+  <h2>Privacidad</h2>
+  <form method="post" action="/e/{{ id }}/solo_local" class="apilado">
+    <input type="hidden" name="_t" value="{{ token }}">
+    {% if solo_local %}
+      <p>Caso «solo local»: solo se llama a modelos locales.</p>
+      <input type="hidden" name="solo_local" value="no">
+      <label>Motivo para quitar la marca (obligatorio) <input name="motivo" maxlength="300" required></label>
+      <button class="secundario">Quitar la marca «solo local»</button>
+    {% else %}
+      <p>Si el caso tiene datos de personas reales, márcalo como «solo local»: ninguna ficha saldrá hacia un modelo en la nube.</p>
+      <input type="hidden" name="solo_local" value="si"><button class="secundario">Marcar como «solo local»</button>
     {% endif %}
   </form>
 </section>

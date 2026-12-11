@@ -302,6 +302,13 @@ def _marcas_de_partes(ficha: dict) -> dict:
                             + "; ".join(f"«{m}»" for m in marcas) + ". The body is everything before it."}
 
 
+def _validacion_entregable(ficha: dict, anterior: dict | None) -> dict:
+    """Con qué se valida el entregable antes de aceptarlo (ADDENDUM-prueba3 §1.1): la
+    versión anterior (tamaño) y los títulos de parte que el motor pide (no son repeticiones)."""
+    marcas = sorted({m for desde, hasta in (ficha.get("partes") or {}).values() for m in (desde, hasta) if m})
+    return {"anterior": anterior["ruta"] if anterior else None, "marcas": marcas}
+
+
 # --- preparación de cada paso con modelo -------------------------------------------------------
 def _preparar(run: Ejecucion, paso: str) -> None:
     b = estado_b(run)
@@ -327,7 +334,8 @@ def _preparar(run: Ejecucion, paso: str) -> None:
         entradas |= {"length_limits": ficha.get("limites", {}), **_marcas_de_partes(ficha),
                      "forbidden_content": ficha.get("prohibiciones"), "source_register": _registro_fuentes_verificadas(run)}
         manual.preparar_ficha(run, np, "constructor", "builder", entradas, f"{carpeta}/cambios_{nombre}.json",
-                              asignado=rot["constructor"], destino_texto=f"{carpeta}/version_{nombre}.md")
+                              asignado=rot["constructor"], destino_texto=f"{carpeta}/version_{nombre}.md",
+                              validar_texto=_validacion_entregable(ficha, actual if entradas["mode"] == "correct" else None))
 
     elif paso == "verificacion":
         texto = run.leer(actual["ruta"])
@@ -373,7 +381,8 @@ def _preparar(run: Ejecucion, paso: str) -> None:
                     "forbidden_content": ficha.get("prohibiciones"),
                     "source_register": _registro_fuentes_verificadas(run)}
         manual.preparar_ficha(run, np, "constructor", "builder", entradas, f"{carpeta}/cambios_{nombre}.json",
-                              asignado=rot["constructor"], destino_texto=f"{carpeta}/version_{nombre}.md")
+                              asignado=rot["constructor"], destino_texto=f"{carpeta}/version_{nombre}.md",
+                              validar_texto=_validacion_entregable(ficha, actual))
 
     elif paso == "veredicto":
         cambios = run.leer(actual["cambios"])

@@ -47,11 +47,13 @@ def separar_entregable(texto: str) -> str:
 
 def preparar_ficha(run: Ejecucion, paso: str, ranura: str, papel: str, entradas: dict,
                    destino: str, tarea: str | None = None, asignado: str | None = None,
-                   destino_texto: str | None = None) -> str:
+                   destino_texto: str | None = None, validar_texto: dict | None = None) -> str:
     """Compone la ficha, la guarda y deja la ranura pendiente de respuesta.
     ``asignado``: letra del modelo de la rotación («A», «B», «C») o «verificador»;
     ``None`` = solo modo manual. ``destino_texto``: dónde guardar el entregable en
-    Markdown que acompaña al JSON (papel constructor)."""
+    Markdown que acompaña al JSON (papel constructor). ``validar_texto``: datos para
+    validar ese entregable (``anterior``: ruta de la versión anterior; ``marcas``:
+    títulos de nivel 1 que pide el motor)."""
     ficha = papeles.componer_ficha(papel, entradas, tarea)
     with run.cerrojo:
         run.escribir(f"prompts/{paso}/{ranura}.md", ficha)
@@ -61,7 +63,7 @@ def preparar_ficha(run: Ejecucion, paso: str, ranura: str, papel: str, entradas:
         run.estado["pendientes"].setdefault(paso, {})[ranura] = {
             "papel": papel, "tarea": tarea, "destino": destino, "destino_texto": destino_texto,
             "asignado": asignado, "esquema": papeles.esquema_de(papel, tarea),
-            "intentos": 0, "estado": "esperando",
+            "intentos": 0, "estado": "esperando", **({"validar_texto": validar_texto} if validar_texto else {}),
         }
         run.guardar()
     return ficha
@@ -99,21 +101,37 @@ def _recibir(run: Ejecucion, paso: str, ranura: str, texto: str, comprobar_citas
     run.escribir(f"respuestas/{paso}/{ranura}_intento{pend['intentos']}.txt", texto)
 
     # El entregable del constructor se conserva aunque el JSON falle: el reintento
-    # pide solo el JSON y no debe perderse el texto ya escrito.
+    # pide solo el JSON y no debe perderse el texto ya escrito. Antes se limpia y se
+    # valida (ADDENDUM-prueba3 §1.1): un entregable con llamadas de herramienta, repetido
+    # o desproporcionado no se acepta nunca tal cual.
+    errores_entregable: list[str] = []
     if pend.get("destino_texto"):
         libre = separar_entregable(texto)
         if len(libre) >= MIN_TEXTO_ENTREGABLE:
             pend["texto_entregable"] = libre
-
     try:
-        datos = extraer_json(texto)
+        from tresia.calculo.salida_constructor import sin_llamadas
+        datos = extraer_json(sin_llamadas(texto))     # el JSON nunca está dentro de una llamada de herramienta
         errores = esquemas.errores(pend["esquema"], datos) if pend["esquema"] else []
     except JSONIrrecuperable as e:
         datos, errores = None, [str(e)]
+    if pend.get("destino_texto"):
+        if not pend.get("texto_entregable") and isinstance(datos, dict):
+            # Hay modelos que meten el documento dentro del JSON («version», «deliverable»…).
+            dentro = next((datos[k] for k in ("deliverable", "version", "document", "markdown")
+                           if isinstance(datos.get(k), str) and len(datos[k]) >= MIN_TEXTO_ENTREGABLE), None)
+            if dentro:
+                pend["texto_entregable"] = dentro.strip()
+        if pend.get("texto_entregable"):
+            errores_entregable = _validar_entregable(run, pend)
     if not errores and pend.get("destino_texto") and not pend.get("texto_entregable"):
         errores = ["The deliverable in Markdown is missing: answer with the full deliverable and then the JSON block."]
+    errores = errores_entregable + errores
     if not errores and comprobar_citas and pend["intentos"] <= MAX_REINTENTOS:
         errores = problemas_de_citas(run, paso, ranura, datos)
+    if not errores:
+        from tresia.calculo.contratos import problemas_de_contrato
+        errores = problemas_de_contrato(pend.get("papel"), pend.get("tarea"), datos)
 
     if not errores:
         run.escribir(pend["destino"], datos)
@@ -125,7 +143,8 @@ def _recibir(run: Ejecucion, paso: str, ranura: str, texto: str, comprobar_citas
 
     if pend["intentos"] <= MAX_REINTENTOS:
         detalle = "\n".join(f"- {e}" for e in errores[:10])
-        ficha = f"{INSTRUCCION_REINTENTO}\n\nProblems found:\n{detalle}\n"
+        instruccion = REINTENTO_ENTREGABLE if errores_entregable else INSTRUCCION_REINTENTO
+        ficha = f"{instruccion}\n\nProblems found:\n{detalle}\n"
         run.escribir(f"prompts/{paso}/{ranura}_reintento{pend['intentos']}.md", ficha)
         pend["estado"] = "reintento"
         run.guardar()
@@ -134,6 +153,30 @@ def _recibir(run: Ejecucion, paso: str, ranura: str, texto: str, comprobar_citas
     pend["estado"] = "agotado"
     run.guardar()
     return ResultadoRespuesta(ok=False, errores=errores, agotado=True)
+
+
+REINTENTO_ENTREGABLE = (
+    "Your deliverable was rejected by the engine. Reply again with the full deliverable in Markdown, "
+    "followed by the JSON block. Write the document directly in your answer: do not call tools, do not write "
+    "files, do not include drafts, logs or commands."
+)
+
+
+def _validar_entregable(run: Ejecucion, pend: dict) -> list[str]:
+    """Limpia el entregable guardado en la ranura y devuelve sus problemas. Si siguen,
+    se descarta para que el reintento no lo reutilice."""
+    from tresia.calculo import salida_constructor
+    from tresia.motor.ejecucion import _ahora
+    limpio, avisos = salida_constructor.limpiar(pend["texto_entregable"])
+    pend["texto_entregable"] = limpio
+    for a in avisos:
+        run.estado.setdefault("avisos", []).append({"fecha": _ahora(), "texto": a})
+    v = pend.get("validar_texto") or {}
+    anterior = run.leer(v["anterior"]) if v.get("anterior") and run.existe(v["anterior"]) else None
+    errores = salida_constructor.problemas(limpio, anterior, v.get("marcas"))
+    if errores:
+        pend.pop("texto_entregable", None)
+    return errores
 
 
 def paso_completo(run: Ejecucion, paso: str) -> bool:

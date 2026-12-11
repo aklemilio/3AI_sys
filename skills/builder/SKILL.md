@@ -26,7 +26,8 @@ You are the builder. Another model will attack your version, so every change mus
 - Questions for the owner go only in "open_questions_for_owner". Do not write a section for them in the deliverable: the engine adds it at the end, and it does not count toward the length limits. A question in {open_questions} stays open until you list it in "resolved_questions" with how it was resolved (an owner decision or an input that answers it). Never drop a question to save words.
 
 ## Output
-1. The deliverable in Markdown.
+Write the answer directly. Never call tools, write files or run commands, and never include drafts, logs or word-count attempts: the engine rejects a deliverable with tool-call markup, a repeated document or a size out of proportion with the previous version.
+1. The deliverable in Markdown, once.
 2. A single JSON code block:
 ```json
 {"changes": [{"section": "...", "change": "...", "addresses": "finding id|owner|portfolio|principle"}],

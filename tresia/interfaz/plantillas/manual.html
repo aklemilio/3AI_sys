@@ -4,6 +4,8 @@
 <p><a href="/e/{{ id }}">← Volver a la ejecución</a></p>
 <h1>{{ rol }}</h1>
 <p>Estado: <span class="etiqueta">{{ estado }}</span></p>
+{% if solo_local %}<p class="mensaje error"><strong>Caso «solo local»:</strong> esta ficha puede llevar datos de personas reales.
+  Pégala solo en un modelo que corra en tus equipos, o anonimízala antes. Nunca en un modelo en la nube.</p>{% endif %}
 
 {% if pend.estado == "recibida" %}
   <p class="mensaje ok">Esta ficha ya tiene respuesta.</p>
