@@ -248,6 +248,9 @@ def test_tarjetas_por_eje_preguntas_con_propuesta_e_informe(entorno):  # noqa: F
     ejes = [c["eje"] for c in t["tarjetas"]]
     assert ejes[0] == "Eficacia frente al objetivo" and ejes == sorted(ejes, key=lambda x: (x != ejes[0], x == ""))
     assert t["eficacia"]["can_decide_at_exit"] == "partly"
+    html = tarjetas_html(run, t)
+    assert html.index("Eficacia frente al objetivo") < html.index("Cumplimiento y coherencia")
+    assert "¿Logra la versión su objetivo?" in html and "Corregir la ficha" in html and "Si no la aceptas:" in html
 
     # El constructor deja una pregunta con su respuesta recomendada.
     version = fase_b.version_actual(run)
