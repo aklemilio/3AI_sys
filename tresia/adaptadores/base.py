@@ -10,6 +10,10 @@ class AdaptadorError(RuntimeError):
     """La llamada falló: no disponible, tiempo agotado o respuesta de error."""
 
 
+class RespuestaCortada(AdaptadorError):
+    """La respuesta se cortó por longitud (num_predict): con menos entrada cabría."""
+
+
 @dataclass
 class Respuesta:
     texto: str           # texto que se pasa a la limpieza de JSON
@@ -24,6 +28,9 @@ class Adaptador:
         self.definicion = definicion
         self.proveedor = definicion.get("proveedor", "")
         self.tiempo_maximo = float(definicion.get("tiempo_maximo", 600))
+        # ¿El modelo corre en equipos propios? Ollama, sí por defecto; los demás, no. En un caso
+        # «solo local» ninguna ficha sale hacia un modelo que no lo sea (ADDENDUM-prueba3 §1.2).
+        self.local = bool(definicion.get("local", definicion.get("tipo") == "ollama"))
 
     def disponible(self) -> tuple[bool, str]:
         """Comprobación rápida sin coste (no llama al modelo)."""

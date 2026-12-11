@@ -25,15 +25,24 @@ from typing import Callable
 
 from tresia import papeles
 from tresia.adaptadores import Adaptador, AdaptadorError
+from tresia.adaptadores.base import RespuestaCortada
 from tresia.adaptadores.http import estimar_tokens
 from tresia.calculo import citas, esquemas
 from tresia.calculo.limpieza_json import INSTRUCCION_REINTENTO, JSONIrrecuperable, extraer_json
 from tresia.motor import consumo, manual
 from tresia.motor.ejecucion import Ejecucion
 
-TAREAS = {"claims", "compliance", "timeline", "arbitrate", "merge"}
-MAX_TEXTO_CLAIMS = 1500     # tokens estimados de texto por llamada: la respuesta debe caber en num_predict
+TAREAS = {"claims", "compliance", "timeline", "arbitrate", "merge", "coverage-check", "framing"}
+# Tokens estimados de texto por llamada de «claims»: la respuesta debe caber en num_predict.
+# Con 1500, un trozo denso se cortó por longitud en la prueba 3 (ADDENDUM-prueba3 §1.7).
+MAX_TEXTO_CLAIMS = 1000
+MIN_TEXTO_CLAIMS = 150      # por debajo no se sigue partiendo un trozo cortado
+DESCRIPCION_CORTA = 160     # caracteres por opción cuando la fusión no cabe
 MARGEN = 150                # tokens para la nota de la parte y redondeos
+
+
+class TrozoCortado(RuntimeError):
+    """La respuesta a un trozo se cortó por longitud: con menos texto cabría."""
 
 
 class ErrorTroceo(RuntimeError):
@@ -173,11 +182,33 @@ def _por_partes(tarea: str, entradas: dict, llamar: Llamar, max_texto: int) -> l
             for i, (t, x) in enumerate(trozos, 1)]
 
 
+def _claims_adaptativo(entradas, llamar, max_texto) -> list[dict]:
+    """Por partes; un trozo cuya respuesta se corta por longitud se parte en dos y se
+    repite (la respuesta de «claims» crece con lo denso que sea el texto)."""
+    pendientes = [(t, x) for t, x in partir_texto(entradas["text"], max_texto)]
+    hechos, total = [], len(pendientes)
+    while pendientes:
+        titulos, texto = pendientes.pop(0)
+        nota = _nota_parte(len(hechos) + 1, max(total, len(hechos) + 1 + len(pendientes)), titulos)
+        try:
+            hechos.append(llamar("claims", {**entradas, "text": texto, "part": nota}))
+        except TrozoCortado:
+            mitad = estimar_tokens(texto) // 2
+            if mitad < MIN_TEXTO_CLAIMS:
+                raise ErrorTroceo("La respuesta se corta por longitud incluso con un trozo mínimo del texto.")
+            trozos = partir_texto(texto, mitad)
+            if len(trozos) < 2:
+                raise ErrorTroceo("Un trozo cortado por longitud no se puede partir más.")
+            pendientes = trozos + pendientes
+            total += len(trozos) - 1
+    return hechos
+
+
 def claims(entradas, llamar, presupuesto):
     max_texto = min(presupuesto("claims", entradas), MAX_TEXTO_CLAIMS)
     unidas = []
     vistos = set()
-    for r in _por_partes("claims", entradas, llamar, max_texto):
+    for r in _claims_adaptativo(entradas, llamar, max_texto):
         for c in r["claims"]:
             clave = (" ".join(c["text"].split()).lower(), c.get("url", ""))
             if clave not in vistos:
@@ -216,6 +247,20 @@ def arbitrate(entradas, llamar, cabe: Cabe):
     return {"cards": tarjetas}
 
 
+def coverage_check(entradas, llamar, cabe: Cabe):
+    """Por lotes de opciones: cada lote lleva todas las etiquetas de sus opciones."""
+    def entradas_de(lote):
+        return {**entradas, "options": lote}
+
+    comprobaciones, vistas = [], set()
+    for lote in empaquetar(entradas.get("options", []), lambda l: cabe("coverage-check", entradas_de(l))):
+        for c in llamar("coverage-check", entradas_de(lote))["checks"]:
+            if (c["option"], c["item"]) not in vistas:
+                vistas.add((c["option"], c["item"]))
+                comprobaciones.append(c)
+    return {"checks": comprobaciones}
+
+
 def reparar_cobertura(grupos: list[dict], refs: list[str],
                       nombres: dict[str, str] | None = None) -> tuple[list[dict], list[str]]:
     """Arreglo determinista antes de comprobar: una opción repetida se queda en el primer
@@ -251,6 +296,15 @@ def _comprobar_cobertura(grupos: list[dict], refs: list[str], cuando: str) -> No
         raise ErrorTroceo(f"Fusión troceada ({cuando}): faltan {faltan[:5]} y sobran o se repiten {sobran[:5]}.")
 
 
+def _acortar(opcion: dict, largo: int = DESCRIPCION_CORTA) -> dict:
+    """La opción con la descripción recortada (0: sin descripción). El resto no se toca."""
+    d = (opcion.get("description") or "").strip()
+    if len(d) <= largo:
+        return opcion
+    corta = d[:largo].rsplit(" ", 1)[0] + "…" if largo else ""
+    return {**opcion, "description": corta}
+
+
 def merge(entradas, llamar, cabe: Cabe):
     opciones = entradas["options"]
     etapas: dict[str, list[dict]] = {}
@@ -260,11 +314,27 @@ def merge(entradas, llamar, cabe: Cabe):
     def entradas_de(lote, prefijo="Pxx"):
         return {**entradas, "options": lote, "group_ids": f"Use {prefijo}-01, {prefijo}-02, … in order."}
 
-    # 1. Dentro de cada etapa (las etapas pequeñas comparten lote; una etapa grande se parte).
-    lotes = empaquetar(list(etapas.values()), lambda l: cabe("merge", entradas_de([o for e in l for o in e])))
-    lotes = [[o for e in l for o in e] for l in lotes]
+    def cabe_lote(lote):
+        return cabe("merge", entradas_de(lote))
+
+    reparaciones = []
+    # 1. Dentro de cada etapa (las etapas pequeñas comparten lote). Una etapa que no cabe
+    #    sola se parte en lotes de opciones; una opción que no cabe sola va con la
+    #    descripción acortada (en la prueba 3 la fusión falló con «Un elemento no cabe solo»).
+    bloques = []
+    for nombre_etapa, de_etapa in etapas.items():
+        if cabe_lote(de_etapa):
+            bloques.append(de_etapa)
+            continue
+        de_etapa = [o if cabe_lote([o]) else _acortar(o) for o in de_etapa]
+        partes = empaquetar(de_etapa, cabe_lote)
+        reparaciones.append(f"La etapa «{nombre_etapa or 'sin etapa'}» no cabía entera: se agrupó en {len(partes)} lotes "
+                            "y la pasada entre etapas une lo que comparte mecanismo.")
+        bloques += partes
+    lotes = empaquetar(bloques, lambda l: cabe_lote([o for b in l for o in b]))
+    lotes = [[o for b in l for o in b] for l in lotes]
     nombres = {o["ref"]: o["name"] for o in opciones}
-    grupos, reparaciones = [], []
+    grupos = []
     for i, lote in enumerate(lotes, 1):
         r = llamar("merge", entradas_de(lote, f"P{i:02d}"))["groups"]
         r, avisos = reparar_cobertura(r, [o["ref"] for o in lote], nombres)
@@ -279,11 +349,19 @@ def merge(entradas, llamar, cabe: Cabe):
                 "description": "Group of: " + "; ".join(nombres[m] for m in g["members"])[:400],
                 "chain_stage": ", ".join(dict.fromkeys(etapa[m] for m in g["members"]))}
                for ref, g in seudo.items()]
-    entradas2 = {**entradas, "options": segunda, "group_ids": "Use C01, C02, … in order.",
-                 "merge_note": "Each option here is already a group of options merged by mechanism within one "
-                               "stage of the chain. Merge only groups that share the same mechanism."}
+    nota = ("Each option here is already a group of options merged by mechanism within one "
+            "stage of the chain. Merge only groups that share the same mechanism.")
+    entradas2 = {**entradas, "options": segunda, "group_ids": "Use C01, C02, … in order.", "merge_note": nota}
+    # Si no cabe, primero descripciones cortas y después solo los nombres.
+    for largo in (DESCRIPCION_CORTA, 0):
+        if cabe("merge", entradas2):
+            break
+        entradas2 = {**entradas2, "options": [_acortar(o, largo) for o in segunda]}
+        reparaciones.append("Entre etapas: no cabía; se acortaron las descripciones de los grupos"
+                            + (" a sus nombres." if not largo else "."))
     if not cabe("merge", entradas2):
-        raise ErrorTroceo("La segunda pasada de la fusión no cabe en el contexto del verificador.")
+        raise ErrorTroceo("La segunda pasada de la fusión no cabe en el contexto del verificador "
+                          "ni con las descripciones acortadas.")
     r2 = llamar("merge", entradas2)["groups"]
     r2, avisos = reparar_cobertura(r2, list(seudo), {ref: g["name"] for ref, g in seudo.items()})
     reparaciones += [f"Entre etapas: {a}" for a in avisos]
@@ -299,6 +377,42 @@ def merge(entradas, llamar, cabe: Cabe):
     if reparaciones:     # quedan en la salida de la fusión para la trazabilidad
         salida["engine_repairs"] = reparaciones
     return salida
+
+
+def framing(entradas, llamar, cabe: Cabe, presupuesto):
+    """Si la propuesta de ficha no cabe, se resumen primero los materiales más largos, uno a
+    uno, copiando literalmente cada límite, número, fecha y decisión del dueño; los cortos van
+    enteros. Un material que no cabe ni solo se resume por partes."""
+    materiales = [dict(m) for m in entradas.get("materials", [])]
+    orden = sorted(range(len(materiales)), key=lambda i: -estimar_tokens(materiales[i].get("text", "")))
+    resumidos = []
+    for i in orden:
+        if cabe("framing", {**entradas, "materials": materiales}):
+            break
+        m = materiales[i]
+        base = {"material_name": m["name"], "current_label": m["current_label"]}
+        partes = partir_texto(m.get("text", ""), presupuesto("material-summary", {**base, "text": ""}))
+        resumen, limites = [], []
+        for k, (titulos, texto) in enumerate(partes, 1):
+            sub = {**base, "text": texto}
+            if len(partes) > 1:
+                sub["part"] = _nota_parte(k, len(partes), titulos)
+            r = llamar("material-summary", sub)
+            resumen.append(r["summary"].strip())
+            limites += [l for l in r.get("limits", []) if l not in limites]
+        texto = "Summary by the verifier (the full material is longer):\n" + "\n".join(resumen)
+        if limites:
+            texto += "\n\nLimits, numbers, dates and owner decisions, copied word for word:\n" + \
+                     "\n".join(f"- {l}" for l in limites)
+        materiales[i] = {**m, "text": texto}
+        resumidos.append(m["name"])
+    entradas2 = {**entradas, "materials": materiales}
+    if resumidos:
+        entradas2["materials_note"] = ("These materials were too long and are given as summaries with their "
+                                       "limits copied word for word: " + "; ".join(resumidos) + ".")
+    if not cabe("framing", entradas2):
+        raise ErrorTroceo("La propuesta de ficha no cabe en el contexto del verificador ni con los materiales resumidos.")
+    return llamar("framing", entradas2)
 
 
 def conviene(tarea: str, entradas: dict) -> bool:
@@ -320,16 +434,23 @@ def resolver(tarea: str, entradas: dict, llamar: Llamar, max_prompt: int | Calla
     def presupuesto(t, e):
         return _presupuesto_texto(tokens, maximo(t), t, e)
 
-    if tarea == "claims":
-        return claims(entradas, llamar, presupuesto)
-    if tarea == "compliance":
-        return compliance(entradas, llamar, presupuesto)
-    if tarea == "timeline":
-        return timeline(entradas, llamar, presupuesto)
-    if tarea == "arbitrate":
-        return arbitrate(entradas, llamar, cabe)
-    if tarea == "merge":
-        return merge(entradas, llamar, cabe)
+    try:
+        if tarea == "claims":
+            return claims(entradas, llamar, presupuesto)
+        if tarea == "compliance":
+            return compliance(entradas, llamar, presupuesto)
+        if tarea == "timeline":
+            return timeline(entradas, llamar, presupuesto)
+        if tarea == "arbitrate":
+            return arbitrate(entradas, llamar, cabe)
+        if tarea == "merge":
+            return merge(entradas, llamar, cabe)
+        if tarea == "coverage-check":
+            return coverage_check(entradas, llamar, cabe)
+        if tarea == "framing":
+            return framing(entradas, llamar, cabe, presupuesto)
+    except TrozoCortado as e:          # solo «claims» sabe partir un trozo cortado
+        raise ErrorTroceo(str(e)) from e
     raise ErrorTroceo(f"La tarea «{tarea}» no se puede trocear.")
 
 
@@ -365,6 +486,8 @@ def ejecutar(run: Ejecucion, paso: str, ranura: str, adaptador: Adaptador, etiqu
         for intento in (1, 2):
             try:
                 r = consumo.llamar(run, paso, f"{ranura}_trozo{n:02d}", adaptador, prompt, etiqueta)
+            except RespuestaCortada as e:
+                raise TrozoCortado(f"Trozo {n}: {e}") from e
             except AdaptadorError as e:
                 raise ErrorTroceo(f"Trozo {n}: {e}") from e
             run.escribir(f"respuestas/{paso}/{ranura}_trozo{n:02d}_intento{intento}.txt", r.texto)

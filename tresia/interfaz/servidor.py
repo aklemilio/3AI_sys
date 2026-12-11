@@ -26,6 +26,7 @@ from tresia.interfaz import vistas as V
 from tresia.interfaz.trabajo import Trabajos, ultimo_estado
 from tresia.motor import Ejecucion, derivacion, manual
 from tresia.motor.ejecucion import FASES
+from tresia.motor.llamadas import marcar_solo_local, solo_local
 
 AQUI = Path(__file__).resolve().parent
 ESTATICOS = {"estilo.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8"}
@@ -50,7 +51,7 @@ class Aplicacion:
         self.env.filters["md"] = lambda t: Markup(V.md_a_html(t or ""))
         self.env.filters["fase"] = lambda k: V.NOMBRE_FASE.get(k, k)
         self.env.filters["fecha"] = lambda f: (f or "")[:16].replace("T", " ")
-        self.env.globals.update(etiquetas=V.ETIQUETAS, nombre_ranura=V.nombre_ranura)
+        self.env.globals.update(etiquetas=V.ETIQUETAS, nombre_ranura=V.nombre_ranura, sirve=T.SIRVE)
 
     # --- recursos y estado ------------------------------------------------------------------
     def recursos_para(self, run: Ejecucion):
@@ -116,7 +117,7 @@ class Aplicacion:
                 "hay_resultados": run.existe("grupos.json"), "hay_propuesta": bool(run.estado.get("fase_b", {}).get("versiones")),
                 "hay_informe": run.existe("informe.md"),
                 "salidas": None if trabajando else T.salidas(run),
-                "deriva_de": self._deriva_de(run)}
+                "deriva_de": self._deriva_de(run), "solo_local": solo_local(run)}
 
     def _deriva_de(self, run: Ejecucion) -> dict | None:
         d = run.estado.get("deriva_de")
@@ -229,7 +230,7 @@ class Manejador(BaseHTTPRequestHandler):
                                           rol=V.nombre_ranura(paso, ranura), pend=pend, ficha=ficha,
                                           estado=V.ESTADO_RANURA.get(pend["estado"], pend["estado"]),
                                           reintento=reintento, mensajes=a.mensajes_de(ident),
-                                          constructor=bool(pend.get("destino_texto"))))
+                                          constructor=bool(pend.get("destino_texto")), solo_local=solo_local(run)))
 
     # --- POST ----------------------------------------------------------------------------
     def do_POST(self):
@@ -255,10 +256,12 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._ir("/")
             modo = "manual" if f.get("modo") == "manual" else "automatico"
             run = Ejecucion.crear(a.base, nombre, {"modo": modo})
+            if f.get("solo_local") == "si":
+                marcar_solo_local(run, True, "Marcado al crear la ejecución")
             a.trabajos.lanzar(run.carpeta)
             return self._ir(f"/e/{run.carpeta.name}")
 
-        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|derivar|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
+        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|solo_local|derivar|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident = m[1]
@@ -290,6 +293,16 @@ class Manejador(BaseHTTPRequestHandler):
             a.avisar(ident, "ok", "Modo manual: copiarás y pegarás las fichas." if modo == "manual"
                      else "Modo automático: el motor llamará a los modelos.")
             a.trabajos.lanzar(carpeta)
+            return self._ir(f"/e/{ident}")
+
+        if m[2] == "solo_local":
+            activar = f.get("solo_local") == "si"
+            motivo = f.get("motivo", "").strip()
+            if not activar and not motivo:
+                a.avisar(ident, "error", "Escribe el motivo para quitar la marca «solo local».")
+                return self._ir(f"/e/{ident}")
+            marcar_solo_local(run, activar, motivo)
+            a.avisar(ident, "ok", "Caso marcado como «solo local»." if activar else "Marca «solo local» quitada.")
             return self._ir(f"/e/{ident}")
 
         if m[3]:

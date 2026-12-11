@@ -117,6 +117,61 @@ def agregar_criba(run: Ejecucion) -> dict:
     return metricas
 
 
+# --- cobertura comprobada (ADDENDUM-prueba3 §1.6) ---------------------------------
+PASO_COBERTURA = "cobertura"
+COBERTURA_MODELO = "cartera/cobertura_verificador.json"
+ESTADO_COBERTURA = {"yes": "sí", "partial": "parcial", "no": "no"}
+
+
+def etiquetas_por_comprobar(run: Ejecucion) -> list[dict]:
+    """Las opciones del ranking que algún explorador etiquetó con un «tiene que cubrir»
+    de la ficha, con su descripción, para que el verificador confirme cada etiqueta."""
+    from tresia.calculo.fusion import indexar_exploradores, normalizar_grupos
+    from tresia.calculo.cartera import etiquetada
+    from tresia.motor.encuadre import cobertura
+    items = cobertura(_ficha(run))
+    if not items or not run.existe("ranking.json"):
+        return []
+    grupos = normalizar_grupos(run.leer("grupos.json"))
+    opciones = indexar_exploradores(_exploradores(run))
+    salida = []
+    for fila in run.leer("ranking.json"):
+        suyos = [i for i in items if etiquetada(fila, i)]
+        if not suyos:
+            continue
+        miembros = grupos.get(fila["id"], {}).get("members", [])
+        descripcion = " / ".join(dict.fromkeys(opciones[m].get("description", "") for m in miembros if m in opciones))
+        salida.append({"id": fila["id"], "name": fila["name"], "description": descripcion[:1200], "covers": suyos})
+    return salida
+
+
+def preparar_cobertura(run: Ejecucion) -> dict[str, str]:
+    from tresia.motor.encuadre import cobertura
+    ficha = _ficha(run)
+    entradas = {"objective": ficha.get("objetivo", ""), "must_cover": cobertura(ficha),
+                "options": etiquetas_por_comprobar(run)}
+    return {"verificador": manual.preparar_ficha(run, PASO_COBERTURA, "verificador", "verifier", entradas,
+                                                  COBERTURA_MODELO, tarea="coverage-check", asignado="verificador")}
+
+
+def comprobaciones_de_cobertura(run: Ejecucion) -> dict | None:
+    """``{clave: estado}`` de lo que confirmó el verificador; ``None`` si no hubo comprobación
+    (casos anteriores al hito 11 o sin «tiene que cubrir»): entonces cuentan las etiquetas."""
+    from tresia.calculo.cartera import clave_comprobacion
+    if not run.existe(COBERTURA_MODELO):
+        return None
+    return {clave_comprobacion(c["option"], c["item"]): c["status"]
+            for c in run.leer(COBERTURA_MODELO).get("checks", [])}
+
+
+def detalle_de_cobertura(run: Ejecucion) -> list[dict]:
+    """Cada etiqueta con lo que dijo el verificador y por qué, para la pantalla y el informe."""
+    if not run.existe(COBERTURA_MODELO):
+        return []
+    return [{"opcion": c["option"], "item": c["item"], "estado": ESTADO_COBERTURA.get(c["status"], c["status"]),
+             "por_que": c.get("why", "")} for c in run.leer(COBERTURA_MODELO).get("checks", [])]
+
+
 # --- cartera -------------------------------------------------------------------
 def proponer_cartera(run: Ejecucion, n: int | None = None, combinaciones: list[dict] | None = None) -> dict:
     """Aplica la regla y deja la cartera esperando al dueño (⛔)."""
@@ -129,7 +184,7 @@ def proponer_cartera(run: Ejecucion, n: int | None = None, combinaciones: list[d
     quitar = [i for d in decisiones if d["tipo"] == "quitar" for i in d["ids"]]
     from tresia.motor.encuadre import cobertura
     cartera = cartera_por_regla(run.leer("ranking.json"), n, etapas, prioritarios, combinaciones, anadir, quitar,
-                                cobertura(ficha))
+                                cobertura(ficha), comprobaciones_de_cobertura(run))
     # El motivo del dueño acompaña a cada opción que añadió o quitó, completo (addendum §2).
     motivos = {(d["tipo"], i): d.get("motivo", "") for d in decisiones if d["tipo"] in ("anadir", "quitar")
                for i in d["ids"]}

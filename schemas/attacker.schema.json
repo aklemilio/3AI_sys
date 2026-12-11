@@ -13,15 +13,29 @@
         "properties": {
           "id": {"type": "string"},
           "name": {"type": "string", "minLength": 1},
+          "axis": {"enum": ["effectiveness", "compliance"]},
           "severity": {"enum": ["critical", "high", "medium", "low"]},
           "section": {"type": "string"},
           "face": {"type": "string"},
           "problem": {"type": "string", "minLength": 1},
           "fix": {"type": "string", "minLength": 1},
+          "alternative": {"type": "string"},
           "support": {"type": "array", "items": {"$ref": "#/$defs/support"}}
         }
       }
     },
+    "effectiveness_review": {
+      "type": "object",
+      "properties": {
+        "result_needed": {"type": "string"},
+        "parts": {"type": "array", "items": {"type": "object", "required": ["part", "feeds_result"],
+                  "properties": {"part": {"type": "string"}, "feeds_result": {"enum": ["yes", "partly", "no"]},
+                                 "note": {"type": "string"}}}},
+        "can_decide_at_exit": {"enum": ["yes", "partly", "no"]},
+        "why": {"type": "string"}
+      }
+    },
+    "path_to_ready": {"type": "array", "items": {"type": "string"}},
     "additions": {
       "type": "array",
       "maxItems": 3,

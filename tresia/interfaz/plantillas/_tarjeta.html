@@ -1,5 +1,23 @@
 {% set t = tarjeta %}
 {% macro control() %}<input type="hidden" name="_t" value="{{ token }}">{% endmacro %}
+{% macro corregir_ficha(t) %}
+  <details class="enmienda"><summary>Corregir la ficha{% if t.enmiendas %} ({{ t.enmiendas|length }} corrección{{ "es" if t.enmiendas|length > 1 }} hasta ahora){% endif %}</summary>
+    <p class="contexto">Si un campo de la ficha está mal (por ejemplo, una restricción que no lo es), corrígelo aquí. Queda como
+      enmienda tuya con fecha y motivo; desde ahora todos los papeles y el verificador usan la ficha corregida.</p>
+    {% for e in t.enmiendas %}<p class="contexto"><small>{{ e.fecha|fecha }} · {{ e.campo }}: {{ e.motivo }}</small></p>{% endfor %}
+    {% for c in t.enmendables %}
+    <details><summary>{{ c.nombre }}</summary>
+      <form method="post" action="/e/{{ id }}/accion/enmendar_ficha" class="apilado">
+        {{ control() }}<input type="hidden" name="campo" value="{{ c.campo }}">
+        <label>Valor corregido{% if c.lista %} (uno por línea){% endif %}
+          <textarea name="valor" rows="{{ 4 if c.lista else 2 }}">{{ c.valor }}</textarea></label>
+        <label>Motivo (obligatorio) <input name="motivo" maxlength="1000" required></label>
+        <button class="secundario">Corregir este campo</button>
+      </form>
+    </details>
+    {% endfor %}
+  </details>
+{% endmacro %}
 <section class="tarjeta decision" id="tarjeta">
 
 {% if t.tipo == "ingesta" %}
@@ -171,10 +189,17 @@
     y de cada «tiene que cubrir» de la ficha que falte. Puedes añadir o quitar; tu decisión prevalece y queda marcada.</p>
   {% if t.cobertura %}
   {% set faltan = t.cobertura|rejectattr("por")|list %}
-  {% if faltan %}<p class="mensaje aviso"><strong>Sin cubrir:</strong> ninguna opción elegida cubre
-    {% for c in faltan %}«{{ c.item }}»{{ ", " if not loop.last }}{% endfor %}. Añade una de las archivadas o explica en el motivo por qué no hace falta.</p>{% endif %}
-  <details{% if faltan %} open{% endif %}><summary>Lo que la ficha pide cubrir</summary>
-    <ul>{% for c in t.cobertura %}<li>«{{ c.item }}»: {% if c.por %}{{ c.por|join(", ") }}{% else %}<strong>falta</strong>{% endif %}</li>{% endfor %}</ul>
+  {% if faltan %}<p class="mensaje aviso"><strong>Sin opción confirmada:</strong> ninguna opción elegida cubre
+    {% for c in faltan %}«{{ c.item }}»{{ ", " if not loop.last }}{% endfor %}{% if t.comprobada %} según el verificador{% endif %}.
+    Añade una de las archivadas o explica en el motivo por qué no hace falta.</p>{% endif %}
+  <details{% if faltan %} open{% endif %}><summary>Lo que la ficha pide cubrir{% if t.comprobada %} (comprobado por el verificador){% endif %}</summary>
+    <ul>{% for c in t.cobertura %}<li>«{{ c.item }}»: {% if c.por %}{{ c.por|join(", ") }}{% else %}<strong>sin opción confirmada</strong>{% endif %}
+      {% if c.parcial %}<br><small>Lo cubren solo en parte (no cuenta): {{ c.parcial|join(", ") }}</small>{% endif %}
+      {% if c.descartadas %}<br><small>Etiquetadas por los exploradores, pero el verificador dice que no: {{ c.descartadas|join(", ") }}</small>{% endif %}
+      {% if c.sin_comprobar %}<br><small>Sin comprobar (no cuenta): {{ c.sin_comprobar|join(", ") }}</small>{% endif %}</li>{% endfor %}</ul>
+    {% if t.comprobaciones %}<details><summary>Qué dijo el verificador de cada etiqueta</summary>
+      <ul>{% for c in t.comprobaciones %}<li>{{ c.opcion }} · «{{ c.item }}»: {{ c.estado }}{% if c.por_que %}. {{ c.por_que }}{% endif %}</li>{% endfor %}</ul>
+    </details>{% endif %}
   </details>
   {% endif %}
   <form method="post" action="/e/{{ id }}/accion/cartera_cambiar" class="apilado">
@@ -204,14 +229,24 @@
   <h2>Hallazgos del atacante (ciclo {{ t.ciclo }})</h2>
   <p class="contexto">El árbitro propone qué hacer con cada hallazgo. Elige una opción en las que quieras decidir;
     las que dejes sin marcar toman su valor por defecto y quedan registradas como tales.</p>
+  {% if t.eficacia %}{% set ef = t.eficacia %}
+  <details open><summary>¿Logra la versión su objetivo? (revisión de eficacia del atacante)</summary>
+    {% if ef.result_needed %}<p><strong>Resultado que hace falta:</strong> {{ ef.result_needed }}</p>{% endif %}
+    {% if ef.parts %}<ul>{% for p in ef.parts %}<li>{{ p.part }}: {{ sirve.get(p.feeds_result, p.feeds_result) }}{% if p.note %}. {{ p.note }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% if ef.can_decide_at_exit %}<p><strong>¿Se puede decidir al salir?</strong> {{ sirve.get(ef.can_decide_at_exit, ef.can_decide_at_exit) }}{% if ef.why %}. {{ ef.why }}{% endif %}</p>{% endif %}
+  </details>
+  {% endif %}
   <form method="post" action="/e/{{ id }}/accion/disposiciones">
     {{ control() }}
     {% for c in t.tarjetas %}
+    {% if c.eje and (loop.first or loop.previtem.eje != c.eje) %}<h3>{{ c.eje }}</h3>{% endif %}
     <fieldset class="tarjeta-hallazgo">
       <legend>{{ c.hallazgo.name or "Hallazgo" }} <small class="codigo">{{ c.finding }}</small>
         {% if c.hallazgo.severity %}<span class="etiqueta gravedad-{{ c.hallazgo.severity }}">{{ c.hallazgo.severity }}</span>{% endif %}</legend>
       <p class="pregunta">{{ c.question }}</p>
       {% if c.context %}<p class="contexto">{{ c.context }}</p>{% endif %}
+      {% if c.hallazgo.fix %}<p>Corrección propuesta: {{ c.hallazgo.fix }}</p>{% endif %}
+      {% if c.hallazgo.alternative %}<p>Si no la aceptas: {{ c.hallazgo.alternative }}</p>{% endif %}
       {% for o in c.options %}
       <label class="opcion"><input type="radio" name="d_{{ c.finding }}" value="{{ o.label }}">
         <strong>{{ o.label }}</strong>: {{ o.consequence }}</label>
@@ -223,6 +258,7 @@
     {% endfor %}
     <button>Registrar mis decisiones</button>
   </form>
+  {{ corregir_ficha(t) }}
 
 {% elif t.tipo == "adopcion" %}
   <h2>Ciclo {{ t.ciclo }}: ¿adoptas la versión {{ t.version }}?</h2>
@@ -233,16 +269,21 @@
   <div class="mensaje dueno">
     <p><strong>Preguntas abiertas para ti ({{ t.preguntas|length }}).</strong> Siguen en la sección «Pendiente del dueño» del entregable;
       puedes responderlas en el motivo si pides otra vuelta.</p>
-    <ol>{% for p in t.preguntas %}<li>{{ p.texto }}</li>{% endfor %}</ol>
+    <ol>{% for p in t.preguntas %}<li>{{ p.texto }}{% if p.recomendacion %}<br><em>Propuesta: {{ p.recomendacion }}</em>{% if p.por_que %} ({{ p.por_que }}){% endif %}{% endif %}</li>{% endfor %}</ol>
   </div>
   {% else %}<p class="contexto">No hay preguntas abiertas para ti.</p>{% endif %}
   {% if t.alertas %}
   <p class="contexto">Alertas del verificador determinista:</p>
   <ul>{% for a in t.alertas %}<li>{{ a }}</li>{% endfor %}</ul>
   {% else %}<p class="contexto">El verificador determinista no dio alertas.</p>{% endif %}
+  {% if t.veredictos and not t.veredictos_de_la_actual %}
+  <p class="mensaje error"><strong>Atención: estos veredictos son de la versión {{ t.veredictos_de }}, no de la {{ t.version }}.</strong>
+    Los evaluadores todavía no han juzgado la versión que vas a adoptar.</p>
+  {% elif t.veredictos %}<p class="contexto">Veredictos sobre la versión {{ t.veredictos_de }}, la que vas a adoptar.</p>{% endif %}
   {% for v in t.veredictos %}
   <details {{ "open" if loop.first }}><summary>{{ v.nombre }}: {{ v.veredicto or "sin veredicto" }}</summary>
     {% if v.motivo %}<p>{{ v.motivo }}</p>{% endif %}
+    {% if v.camino %}<p>Qué falta para adoptarla:</p><ol>{% for c in v.camino %}<li>{{ c }}</li>{% endfor %}</ol>{% endif %}
     {% if v.problemas %}<p>Problemas nuevos:</p><ul>{% for p in v.problemas %}<li><strong>{{ p.name or p.id }}</strong>
       {% if p.severity %}({{ p.severity }}){% endif %}: {{ p.problem }} <em>Corrección: {{ p.fix }}</em></li>{% endfor %}</ul>{% endif %}
     {% if v.pendientes %}<p>Hallazgos sin resolver del todo:</p><ul>{% for f in v.pendientes %}<li>{{ f.id }}: {{ f.status }}. {{ f.why }}</li>{% endfor %}</ul>{% endif %}
@@ -259,6 +300,7 @@
     <p class="consecuencia">Si no respondes, el proceso queda detenido aquí.</p>
     <button>Registrar la decisión</button>
   </form>
+  {{ corregir_ficha(t) }}
 
 {% elif t.tipo == "informe" %}
   <h2>¿Apruebas el informe?</h2>

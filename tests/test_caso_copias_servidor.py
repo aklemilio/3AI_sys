@@ -173,6 +173,21 @@ def _respuesta(afirmaciones):
     return "```json\n" + json.dumps({"claims": afirmaciones}, ensure_ascii=False) + "\n```"
 
 
+def _hasta_la_adopcion_con_veredictos_finales(run):
+    """Desde el hito 11 los evaluadores juzgan la versión de la última pasada antes de la
+    adopción (ADDENDUM-prueba3 §1.3). Se pegan los veredictos reales del ciclo."""
+    from test_orquestacion import con_contrato_evaluador
+    from tresia.motor import manual
+    e = fase_b.avanzar_fase_b(run)
+    assert e.paso == "veredicto_final" and e.espera == "respuestas"
+    for i in (1, 2):
+        texto = json.dumps(con_contrato_evaluador(json.loads((CICLO / f"veredicto_V{i}.json").read_text(encoding="utf-8"))))
+        assert manual.recibir_respuesta(run, "b1_veredicto_final", f"V{i}", texto).ok
+    e = fase_b.avanzar_fase_b(run)
+    assert e.paso == "adopcion"
+    return e
+
+
 def test_sin_afirmaciones_de_la_version_adoptada_hay_aviso_destacado(run):
     from tresia.interfaz import vistas
     p = vistas.propuesta(run)
@@ -195,8 +210,7 @@ def test_afirmaciones_de_v1_2_con_cita_localizada_y_sin_enlaces_falsos(run):
     r = manual.recibir_respuesta(run, "b1_verificacion_final", "claims", _respuesta(AFIRMACIONES_V1_2))
     assert r.ok
 
-    e = fase_b.avanzar_fase_b(run)
-    assert e.paso == "adopcion"
+    _hasta_la_adopcion_con_veredictos_finales(run)
     datos = run.leer(f"{CICLO.relative_to(CASO).as_posix()}/verificador_claims_v1.2.json")["claims"]
     assert all(c["engine_quote"]["located"] for c in datos)
     texto = (CICLO / "version_v1.2.md").read_text(encoding="utf-8")
@@ -291,7 +305,7 @@ def test_la_adopcion_exige_motivo_y_muestra_las_preguntas(run):
     from tresia.motor import manual
     respuesta = "```json\n" + json.dumps({"claims": AFIRMACIONES_V1_2[:2]}, ensure_ascii=False) + "\n```"
     assert manual.recibir_respuesta(run, "b1_verificacion_final", "claims", respuesta).ok
-    e = fase_b.avanzar_fase_b(run)
+    e = _hasta_la_adopcion_con_veredictos_finales(run)
     t = tarjetas.tarjeta(run, {"espera": e.espera})
     assert t["tipo"] == "adopcion" and len(t["preguntas"]) == 6
     with pytest.raises(ValueError, match="motivo"):

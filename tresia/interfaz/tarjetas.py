@@ -19,9 +19,33 @@ MARCA_ANEXO = "# Anexo"   # título del anexo en el idioma del caso; el dueño p
 
 ACCION_CIERRE = [
     ("adoptar", "Adoptar esta versión", "Se cierra la fase B y se genera el informe."),
-    ("ultima_pasada", "Pedir una última pasada", "El constructor aplica las condiciones de los evaluadores y vuelves a decidir."),
+    ("ultima_pasada", "Pedir una última pasada", "El constructor aplica las condiciones de los evaluadores, "
+     "los evaluadores juzgan la versión nueva y vuelves a decidir."),
     ("otro_ciclo", "Otro ciclo completo", "Empieza un ciclo nuevo con la rotación siguiente: otro constructor y otro atacante."),
 ]
+
+
+EJE = {"effectiveness": "Eficacia frente al objetivo", "compliance": "Cumplimiento y coherencia",
+       "addition": "Lo que le falta a la versión"}
+SIRVE = {"yes": "sí", "partly": "en parte", "no": "no"}
+
+
+NOMBRE_CAMPO = {"objetivo": "Objetivo", "objeto_a_validar": "Objeto a validar", "restricciones": "Restricciones",
+                "hechos_conocidos": "Hechos que ya sabes", "principios": "Tus principios",
+                "prohibiciones": "Qué no se puede tocar, usar ni revelar",
+                "cobertura_obligatoria": "Lo que tiene que cubrir", "destinatarios": "Para quién es",
+                "caras": "Caras del problema", "foco_ataque": "Foco del ataque"}
+
+
+def campos_enmendables(run: Ejecucion) -> list[dict]:
+    """Los campos de la ficha que el dueño puede corregir en una puerta de la fase B, con su valor actual."""
+    ficha = run.leer("ficha.json")
+    salida = []
+    for campo, (tipo, _) in fase_b.CAMPOS_ENMENDABLES.items():
+        valor = encuadre.cobertura(ficha) if campo == "cobertura_obligatoria" else ficha.get(campo)
+        texto = "\n".join(valor) if isinstance(valor, list) else str(valor or "")
+        salida.append({"campo": campo, "nombre": NOMBRE_CAMPO[campo], "valor": texto, "lista": tipo is list})
+    return salida
 
 
 def _lineas(texto: str) -> list[str]:
@@ -77,34 +101,47 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
     if fase == "cartera":
         cartera = run.leer("cartera.json")
         nombres = {s["id"]: s["name"] for s in cartera["seleccion"]}
-        cob = [{"item": c["item"], "por": [nombres.get(i, i) for i in c["por"]]} for c in cartera.get("cobertura", [])]
+        def legibles(ids):
+            return [nombres.get(i, i) for i in ids or []]
+        cob = [{"item": c["item"], "por": legibles(c["por"]), "parcial": legibles(c.get("parcial")),
+                "descartadas": legibles(c.get("descartadas")), "sin_comprobar": legibles(c.get("sin_comprobar"))}
+               for c in cartera.get("cobertura", [])]
         return {"tipo": "cartera", "seleccion": cartera["seleccion"], "archivo": cartera["archivo"], "cobertura": cob,
-                "origen": ORIGEN_CARTERA, "explicaciones": explicaciones(run)}
+                "origen": ORIGEN_CARTERA, "explicaciones": explicaciones(run),
+                "comprobada": pasos.comprobaciones_de_cobertura(run) is not None,
+                "comprobaciones": pasos.detalle_de_cobertura(run)}
     if fase == "fase_b":
         b = fase_b.estado_b(run)
         carpeta = f"faseB/ciclo_{b['ciclo']}"
         if b["paso"] == "disposiciones":
             ataque = run.leer(f"{carpeta}/ataque.json") if run.existe(f"{carpeta}/ataque.json") else {"findings": []}
-            nombres = {h["id"]: h for h in ataque.get("findings", [])}
+            nombres = {h["id"]: h for h in ataque.get("findings", []) + ataque.get("additions", [])}
             disp = run.leer(f"{carpeta}/disposiciones.json") if run.existe(f"{carpeta}/disposiciones.json") else {}
-            tarjetas = [{**t, "hallazgo": nombres.get(t["finding"], {})} for t in run.leer(f"{carpeta}/tarjetas.json")["cards"]
-                        if t["finding"] not in disp]
-            return {"tipo": "disposiciones", "ciclo": b["ciclo"], "tarjetas": tarjetas}
+            tarjetas = [{**t, "hallazgo": nombres.get(t["finding"], {}),
+                         "eje": EJE.get(nombres.get(t["finding"], {}).get("axis")
+                                        or ("addition" if nombres.get(t["finding"], {}).get("kind") == "addition" else ""), "")}
+                        for t in run.leer(f"{carpeta}/tarjetas.json")["cards"] if t["finding"] not in disp]
+            # Dos listas para el dueño: primero eficacia frente al objetivo, después cumplimiento (§1.4).
+            orden = list(EJE.values()) + [""]
+            tarjetas.sort(key=lambda t: orden.index(t["eje"]))
+            return {"tipo": "disposiciones", "ciclo": b["ciclo"], "tarjetas": tarjetas,
+                    "eficacia": ataque.get("effectiveness_review"), "enmendables": campos_enmendables(run),
+                    "enmiendas": fase_b.enmiendas(run)}
         if b["paso"] == "adopcion":
             actual = fase_b.version_actual(run)
             notas_ruta = f"{carpeta}/notas_verificador_{actual['nombre']}.json"
-            veredictos = []
-            for i in (1, 2):
-                r = f"{carpeta}/veredicto_V{i}.json"
-                if run.existe(r):
-                    v = run.leer(r)
-                    veredictos.append({"nombre": f"Evaluador {i}", "veredicto": v.get("verdict", ""),
-                                       "motivo": v.get("verdict_reason", ""), "problemas": v.get("new_problems", []),
-                                       "pendientes": [f for f in v.get("finding_status", []) if f.get("status") != "resolved"]})
+            juicio = fase_b.veredictos(run, b["ciclo"])
+            veredictos = [{"nombre": f"Evaluador {i}", "veredicto": v.get("verdict", ""),
+                           "motivo": v.get("verdict_reason", ""), "problemas": v.get("new_problems", []),
+                           "camino": v.get("path_to_ready", []),
+                           "pendientes": [f for f in v.get("finding_status", []) if f.get("status") != "resolved"]}
+                          for i, v in juicio["evaluadores"]]
             return {"tipo": "adopcion", "ciclo": b["ciclo"], "version": actual["nombre"],
                     "alertas": run.leer(notas_ruta).get("alertas", []) if run.existe(notas_ruta) else [],
-                    "veredictos": veredictos, "acciones": ACCION_CIERRE,
+                    "veredictos": veredictos, "veredictos_de": juicio["version"],
+                    "veredictos_de_la_actual": juicio["de_la_actual"], "acciones": ACCION_CIERRE,
                     "preguntas": fase_b.preguntas_abiertas(run), "respaldo": aviso_respaldo(run),
+                    "enmendables": campos_enmendables(run), "enmiendas": fase_b.enmiendas(run),
                     "origen": origen_version(actual), **coste_legible(derivacion.acumulado(run))}
     if fase == "informe":
         r = asistido.revision(run)
@@ -288,6 +325,13 @@ def _cierre(run, f):
     return "Decisión del ciclo registrada."
 
 
+def _enmendar_ficha(run, f):
+    campo = f.get("campo", "")
+    fase_b.enmendar_ficha(run, campo, f.get("valor", ""), f.get("motivo", ""))
+    return (f"Ficha corregida: «{NOMBRE_CAMPO.get(campo, campo)}». Queda como enmienda tuya con fecha y la "
+            "reciben todos los papeles desde ahora.")
+
+
 def _aprobar_informe(run, f):
     run.aprobar(f.get("comentario", "").strip() or "Informe aprobado")
     return "Informe aprobado."
@@ -299,6 +343,7 @@ ACCIONES = {
     "linea_base": _linea_base, "corregir_fusion": _corregir_fusion,
     "repetir_fusion": _repetir_fusion, "cartera_cambiar": _cartera_cambiar, "cartera_aprobar": _cartera_aprobar,
     "disposiciones": _disposiciones, "cierre": _cierre, "aprobar_informe": _aprobar_informe,
+    "enmendar_ficha": _enmendar_ficha,
 }
 CON_LISTAS = {"cartera_cambiar"}
 # En qué fase vale cada acción: una pestaña vieja no puede decidir otra puerta.
@@ -307,5 +352,6 @@ FASE_DE_ACCION = {
     "pedir_propuesta": "encuadre", "reetiquetar": "encuadre",
     "linea_base": "linea_base", "corregir_fusion": "fusion", "repetir_fusion": "fusion",
     "cartera_cambiar": "cartera", "cartera_aprobar": "cartera", "disposiciones": "fase_b", "cierre": "fase_b",
+    "enmendar_ficha": "fase_b",
     "aprobar_informe": "informe",
 }

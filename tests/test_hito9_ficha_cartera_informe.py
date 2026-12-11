@@ -110,7 +110,8 @@ def test_la_tarjeta_de_cartera_avisa_de_lo_que_falta(tmp_path):
     run.guardar()
     t = tarjetas.tarjeta(run, {"espera": "dueno"})
     assert t["tipo"] == "cartera"
-    assert t["cobertura"] == [{"item": "copia local", "por": ["Opción C1"]}, {"item": "rutina mensual", "por": []}]
+    assert [{k: c[k] for k in ("item", "por")} for c in t["cobertura"]] == \
+        [{"item": "copia local", "por": ["Opción C1"]}, {"item": "rutina mensual", "por": []}]
 
 
 # --- informe ----------------------------------------------------------------------------------

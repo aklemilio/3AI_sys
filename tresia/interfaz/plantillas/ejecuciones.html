@@ -43,6 +43,9 @@
       <label class="opcion"><input type="radio" name="modo" value="manual" {{ "checked" if sin_recursos }}>
         Manual: el motor prepara cada ficha y tú la copias en la web del modelo y pegas la respuesta.</label>
     </fieldset>
+    <label class="opcion"><input type="checkbox" name="solo_local" value="si">
+      <strong>Solo local:</strong> el caso tiene datos de personas reales. Ninguna ficha sale hacia un modelo en la nube;
+      lo que no pueda hacer un modelo local queda para el modo manual, con aviso.</label>
     <button>Crear</button>
   </form>
 </section>
