@@ -114,7 +114,72 @@ def decisiones_vinculantes(run: Ejecucion) -> list[str]:
             salida.append(f"Owner, closing cycle {d['ciclo']}: {d['motivo']}")
     salida += [f"Owner, reopening this case after the final report: {d['motivo']}"
                for d in run.decisiones() if d["tipo"] == "derivacion" and d.get("motivo")]
+    salida += [texto_de_enmienda(e) for e in enmiendas(run)]
     return salida
+
+
+# --- enmiendas de la ficha (ADDENDUM-prueba3 §1.5) --------------------------------------------------
+# Campos que el dueño puede corregir en las puertas de la fase B: (tipo, nombre para los papeles).
+CAMPOS_ENMENDABLES = {
+    "objetivo": (str, "objective"), "objeto_a_validar": (str, "object to validate"),
+    "restricciones": (list, "constraints"), "hechos_conocidos": (list, "known facts"),
+    "principios": (list, "owner principles"), "prohibiciones": (str, "forbidden content"),
+    "cobertura_obligatoria": (list, "must cover"), "destinatarios": (str, "audience"),
+    "caras": (list, "faces"), "foco_ataque": (list, "attack focus"),
+}
+
+
+def enmiendas(run: Ejecucion) -> list[dict]:
+    ficha = run.leer("ficha.json") if run.existe("ficha.json") else {}
+    return ficha.get("enmiendas", [])
+
+
+def texto_de_enmienda(e: dict) -> str:
+    def plano(v):
+        return "; ".join(v) if isinstance(v, list) else str(v or "(empty)")
+    nombre = CAMPOS_ENMENDABLES.get(e["campo"], (None, e["campo"]))[1]
+    return (f"Owner amended the case sheet on {e['fecha'][:10]}: «{nombre}» now reads: {plano(e['ahora'])}. "
+            f"Before: {plano(e['antes'])}. Reason: {e['motivo']}. Earlier versions followed the old wording; "
+            "from now on apply and check the new one.")
+
+
+def enmendar_ficha(run: Ejecucion, campo: str, valor, motivo: str) -> dict:
+    """⛔ El dueño corrige un campo de la ficha en una puerta de la fase B. Queda como
+    enmienda con fecha (la ficha original se guarda aparte) y todos los papeles siguientes,
+    el verificador incluido, reciben la ficha enmendada y la enmienda como decisión vinculante."""
+    from tresia.motor.ejecucion import _ahora
+    if run.fase_actual != "fase_b" or estado_b(run)["paso"] not in PASOS_DUENO:
+        raise RuntimeError("La ficha se corrige en una puerta de la fase B (tarjetas o adopción).")
+    if campo not in CAMPOS_ENMENDABLES:
+        raise ValueError(f"Ese campo de la ficha no se puede corregir aquí: {campo}.")
+    motivo = (motivo or "").strip()
+    if not motivo:
+        raise ValueError("Escribe el motivo de la corrección: queda en el registro y llega a los papeles.")
+    tipo = CAMPOS_ENMENDABLES[campo][0]
+    if tipo is list and isinstance(valor, str):
+        valor = [l.strip() for l in valor.splitlines() if l.strip()]
+    elif tipo is str:
+        valor = (valor or "").strip()
+    with run.cerrojo:
+        ficha = run.leer("ficha.json")
+        if not run.existe("ficha_original.json"):
+            run.escribir("ficha_original.json", ficha)
+        antes = ficha.get(campo)
+        if campo == "cobertura_obligatoria":
+            from tresia.motor.encuadre import cobertura
+            antes = cobertura(ficha)
+        if antes == valor:
+            raise ValueError("El valor nuevo es igual al actual.")
+        enmienda = {"fecha": _ahora(), "campo": campo, "antes": antes, "ahora": valor, "motivo": motivo,
+                    "ciclo": estado_b(run)["ciclo"], "paso": estado_b(run)["paso"]}
+        ficha[campo] = valor
+        ficha.setdefault("enmiendas", []).append(enmienda)
+        if campo in ficha.get("valores_por_defecto", []):
+            ficha["valores_por_defecto"].remove(campo)
+        run.escribir("ficha.json", ficha)
+    run.registrar_decision("fase_b", "enmienda_ficha", {"campo": campo, "antes": antes, "ahora": valor,
+                                                        "motivo": motivo})
+    return enmienda
 
 
 def _motivo_de_derivacion(run: Ejecucion, ciclo: int) -> list[dict]:

@@ -278,3 +278,44 @@ def test_el_motivo_de_otro_ciclo_llega_al_atacante(entorno):  # noqa: F811
     fase_b.decidir_cierre_ciclo(run, "otro_ciclo", "Prioriza la eficacia del cuestionario")
     avanzar(run, recursos)
     assert "Owner's reason for this cycle: Prioriza la eficacia del cuestionario" in run.leer("prompts/b2_ataque/atacante.md")
+
+
+# --- 1.5 Corregir la ficha a mitad de ejecución -----------------------------------------------------------
+def test_enmienda_de_la_ficha_en_fase_b(entorno):  # noqa: F811
+    """Aceptación 5: enmienda registrada; el constructor y el verificador usan la ficha enmendada."""
+    import pytest
+    from tresia.interfaz import tarjetas
+    from tresia.motor import fase_b
+    from tresia.motor.informe import generar_informe
+    run, recursos, _, _ = entorno
+    _hasta_linea_base(run)
+    avanzar(run, recursos)
+    run.aprobar("Cartera")
+    with pytest.raises(RuntimeError):                     # fuera de una puerta de la fase B, no
+        fase_b.enmendar_ficha(run, "restricciones", "x", "y")
+    e = avanzar(run, recursos)
+    t = tarjetas.tarjeta(run, {"espera": e.espera})
+    assert any(c["campo"] == "restricciones" for c in t["enmendables"])
+    with pytest.raises(ValueError, match="motivo"):
+        fase_b.enmendar_ficha(run, "restricciones", "Datos en el dispositivo de la persona", "")
+    tarjetas.ACCIONES["enmendar_ficha"](run, {"campo": "restricciones", "valor": "Datos en el dispositivo de la persona\nProceso por API",
+                                              "motivo": "La regla del servidor era de la validación, no del producto"})
+    ficha = run.leer("ficha.json")
+    assert ficha["restricciones"] == ["Datos en el dispositivo de la persona", "Proceso por API"]
+    assert run.existe("ficha_original.json") and run.leer("ficha_original.json")["restricciones"] == []
+    assert ficha["enmiendas"][0]["motivo"].startswith("La regla del servidor")
+    assert any(d["tipo"] == "enmienda_ficha" for d in run.decisiones("fase_b"))
+
+    fase_b.decidir_tarjetas(run, usar_por_defecto=True)
+    avanzar(run, recursos)
+    correccion = run.leer("prompts/b1_correccion/constructor.md")
+    assert "Datos en el dispositivo de la persona" in correccion and "Owner amended the case sheet" in correccion
+    fase_b.decidir_cierre_ciclo(run, "otro_ciclo", "Otra vuelta con la ficha corregida")
+    avanzar(run, recursos)
+    cumplimiento = run.leer("prompts/b2_verificacion/compliance.md")
+    assert "Owner amended the case sheet" in cumplimiento and "Proceso por API" in cumplimiento
+    fase_b.decidir_tarjetas(run, usar_por_defecto=True)
+    avanzar(run, recursos)
+    fase_b.decidir_cierre_ciclo(run, "adoptar", "Vale")
+    informe = generar_informe(run)
+    assert "## Correcciones de la ficha durante la validación" in informe and "Proceso por API" in informe

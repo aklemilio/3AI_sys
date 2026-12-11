@@ -1,5 +1,23 @@
 {% set t = tarjeta %}
 {% macro control() %}<input type="hidden" name="_t" value="{{ token }}">{% endmacro %}
+{% macro corregir_ficha(t) %}
+  <details class="enmienda"><summary>Corregir la ficha{% if t.enmiendas %} ({{ t.enmiendas|length }} corrección{{ "es" if t.enmiendas|length > 1 }} hasta ahora){% endif %}</summary>
+    <p class="contexto">Si un campo de la ficha está mal (por ejemplo, una restricción que no lo es), corrígelo aquí. Queda como
+      enmienda tuya con fecha y motivo; desde ahora todos los papeles y el verificador usan la ficha corregida.</p>
+    {% for e in t.enmiendas %}<p class="contexto"><small>{{ e.fecha|fecha }} · {{ e.campo }}: {{ e.motivo }}</small></p>{% endfor %}
+    {% for c in t.enmendables %}
+    <details><summary>{{ c.nombre }}</summary>
+      <form method="post" action="/e/{{ id }}/accion/enmendar_ficha" class="apilado">
+        {{ control() }}<input type="hidden" name="campo" value="{{ c.campo }}">
+        <label>Valor corregido{% if c.lista %} (uno por línea){% endif %}
+          <textarea name="valor" rows="{{ 4 if c.lista else 2 }}">{{ c.valor }}</textarea></label>
+        <label>Motivo (obligatorio) <input name="motivo" maxlength="1000" required></label>
+        <button class="secundario">Corregir este campo</button>
+      </form>
+    </details>
+    {% endfor %}
+  </details>
+{% endmacro %}
 <section class="tarjeta decision" id="tarjeta">
 
 {% if t.tipo == "ingesta" %}
@@ -233,6 +251,7 @@
     {% endfor %}
     <button>Registrar mis decisiones</button>
   </form>
+  {{ corregir_ficha(t) }}
 
 {% elif t.tipo == "adopcion" %}
   <h2>Ciclo {{ t.ciclo }}: ¿adoptas la versión {{ t.version }}?</h2>
@@ -274,6 +293,7 @@
     <p class="consecuencia">Si no respondes, el proceso queda detenido aquí.</p>
     <button>Registrar la decisión</button>
   </form>
+  {{ corregir_ficha(t) }}
 
 {% elif t.tipo == "informe" %}
   <h2>¿Apruebas el informe?</h2>

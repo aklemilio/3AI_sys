@@ -30,6 +30,24 @@ EJE = {"effectiveness": "Eficacia frente al objetivo", "compliance": "Cumplimien
 SIRVE = {"yes": "sí", "partly": "en parte", "no": "no"}
 
 
+NOMBRE_CAMPO = {"objetivo": "Objetivo", "objeto_a_validar": "Objeto a validar", "restricciones": "Restricciones",
+                "hechos_conocidos": "Hechos que ya sabes", "principios": "Tus principios",
+                "prohibiciones": "Qué no se puede tocar, usar ni revelar",
+                "cobertura_obligatoria": "Lo que tiene que cubrir", "destinatarios": "Para quién es",
+                "caras": "Caras del problema", "foco_ataque": "Foco del ataque"}
+
+
+def campos_enmendables(run: Ejecucion) -> list[dict]:
+    """Los campos de la ficha que el dueño puede corregir en una puerta de la fase B, con su valor actual."""
+    ficha = run.leer("ficha.json")
+    salida = []
+    for campo, (tipo, _) in fase_b.CAMPOS_ENMENDABLES.items():
+        valor = encuadre.cobertura(ficha) if campo == "cobertura_obligatoria" else ficha.get(campo)
+        texto = "\n".join(valor) if isinstance(valor, list) else str(valor or "")
+        salida.append({"campo": campo, "nombre": NOMBRE_CAMPO[campo], "valor": texto, "lista": tipo is list})
+    return salida
+
+
 def _lineas(texto: str) -> list[str]:
     return [l.strip() for l in (texto or "").splitlines() if l.strip()]
 
@@ -101,7 +119,8 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
             orden = list(EJE.values()) + [""]
             tarjetas.sort(key=lambda t: orden.index(t["eje"]))
             return {"tipo": "disposiciones", "ciclo": b["ciclo"], "tarjetas": tarjetas,
-                    "eficacia": ataque.get("effectiveness_review")}
+                    "eficacia": ataque.get("effectiveness_review"), "enmendables": campos_enmendables(run),
+                    "enmiendas": fase_b.enmiendas(run)}
         if b["paso"] == "adopcion":
             actual = fase_b.version_actual(run)
             notas_ruta = f"{carpeta}/notas_verificador_{actual['nombre']}.json"
@@ -116,6 +135,7 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                     "veredictos": veredictos, "veredictos_de": juicio["version"],
                     "veredictos_de_la_actual": juicio["de_la_actual"], "acciones": ACCION_CIERRE,
                     "preguntas": fase_b.preguntas_abiertas(run), "respaldo": aviso_respaldo(run),
+                    "enmendables": campos_enmendables(run), "enmiendas": fase_b.enmiendas(run),
                     "origen": origen_version(actual), **coste_legible(derivacion.acumulado(run))}
     if fase == "informe":
         r = asistido.revision(run)
@@ -299,6 +319,13 @@ def _cierre(run, f):
     return "Decisión del ciclo registrada."
 
 
+def _enmendar_ficha(run, f):
+    campo = f.get("campo", "")
+    fase_b.enmendar_ficha(run, campo, f.get("valor", ""), f.get("motivo", ""))
+    return (f"Ficha corregida: «{NOMBRE_CAMPO.get(campo, campo)}». Queda como enmienda tuya con fecha y la "
+            "reciben todos los papeles desde ahora.")
+
+
 def _aprobar_informe(run, f):
     run.aprobar(f.get("comentario", "").strip() or "Informe aprobado")
     return "Informe aprobado."
@@ -310,6 +337,7 @@ ACCIONES = {
     "linea_base": _linea_base, "corregir_fusion": _corregir_fusion,
     "repetir_fusion": _repetir_fusion, "cartera_cambiar": _cartera_cambiar, "cartera_aprobar": _cartera_aprobar,
     "disposiciones": _disposiciones, "cierre": _cierre, "aprobar_informe": _aprobar_informe,
+    "enmendar_ficha": _enmendar_ficha,
 }
 CON_LISTAS = {"cartera_cambiar"}
 # En qué fase vale cada acción: una pestaña vieja no puede decidir otra puerta.
@@ -318,5 +346,6 @@ FASE_DE_ACCION = {
     "pedir_propuesta": "encuadre", "reetiquetar": "encuadre",
     "linea_base": "linea_base", "corregir_fusion": "fusion", "repetir_fusion": "fusion",
     "cartera_cambiar": "cartera", "cartera_aprobar": "cartera", "disposiciones": "fase_b", "cierre": "fase_b",
+    "enmendar_ficha": "fase_b",
     "aprobar_informe": "informe",
 }

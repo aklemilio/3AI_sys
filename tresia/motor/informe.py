@@ -296,6 +296,16 @@ def generar_informe(run: Ejecucion) -> str:
             partes += [f"- {p['texto']} — resuelta en {p['resuelta_en']}: {p['como']}" for p in resueltas]
         partes.append("")
 
+    if enm := ficha.get("enmiendas"):
+        def plano(v):
+            return "; ".join(v) if isinstance(v, list) else str(v or "—")
+        partes += ["## Correcciones de la ficha durante la validación", "",
+                   "El dueño corrigió estos campos en una puerta de la fase B. Desde ese momento todos los papeles "
+                   "y el verificador usaron la ficha corregida; la original está en `ficha_original.json`.", ""]
+        partes += [f"- {e['fecha'][:16].replace('T', ' ')} · ciclo {e.get('ciclo', '?')} · **{e['campo'].replace('_', ' ')}**: "
+                   f"{plano(e['ahora'])} (antes: {plano(e['antes'])}). Motivo: {e['motivo']}" for e in enm]
+        partes.append("")
+
     partes += revision_asistida(run)
     partes += comparacion_con_anterior(run)
 
@@ -349,7 +359,7 @@ def generar_informe(run: Ejecucion) -> str:
         partes.append("")
 
     decisiones = [d for d in run.decisiones() if d["origen"] in ("dueno",)
-                  and d["tipo"] not in ("aprobacion", "disposicion")]
+                  and d["tipo"] not in ("aprobacion", "disposicion", "enmienda_ficha")]
     partes += ["## Decisiones del dueño", ""]
     partes += [f"- {d['fecha'][:16].replace('T', ' ')} · {NOMBRE_FASE.get(d['fase'], d['fase'])} · {_decision_legible(run, d)}"
                for d in decisiones] or ["- Ninguna además de las aprobaciones."]
