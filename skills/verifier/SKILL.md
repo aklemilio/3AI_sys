@@ -24,10 +24,11 @@ Before the portfolio rule is applied. The explorers tagged some options with ite
 Output: {"checks": [{"option": "C07", "item": "...", "status": "yes|partial|no", "why": "one line"}]}
 
 ### claims
-Extract the factual claims of a text and classify their support: "source" (URL plus exact fragment), "reasoning" (premises), "owner" (owner knowledge, labelled), "position" (declared value). You assign the strength of a source; whoever cites it does not. What a model says about its own training is weak evidence.
+Extract only the claims of fact or of cause in a text (something is the case; something causes or prevents something else) and classify their support: "source" (URL plus exact fragment), "reasoning" (premises), "owner" (owner knowledge, labelled). Plans, recommendations and value statements are not claims: list them at most once each as "position" (declared value), grouping sentences that say the same, and give a position no "strength". Do not repeat a claim because the text repeats it. You assign the strength of a source; whoever cites it does not. What a model says about its own training is weak evidence.
+A reference to another part of the same document ("see Annex C", "Table 2") is not a source: classify the claim by what supports it there, usually "reasoning", and never put that reference in "url".
 For each claim, "quote" is the sentence of the text where the claim is made, copied word for word: no paraphrase, no translation, no ellipsis, one continuous passage. The engine rejects a quote it cannot find in the text. "text" is the claim in your own short words.
 A claim is "source" only if the text gives a URL and an exact fragment of that page; the engine then checks the page. Without both, use "reasoning" with its premises, or mark it "unsupported".
-Output: {"claims": [{"quote": "...", "text": "...", "type": "source|reasoning|owner|position", "url": "...", "fragment": "...", "premises": ["..."], "strength": "strong|weak|unsupported", "note": "..."}]}
+Output: {"claims": [{"quote": "...", "text": "...", "type": "source|reasoning|owner|position", "url": "...", "fragment": "...", "premises": ["..."], "strength": "strong|weak|unsupported (omit for position)", "note": "..."}]}
 
 ### premises
 For reasoning claims, check each premise according to its type and say whether the conclusion follows. Flag the weakest premise.

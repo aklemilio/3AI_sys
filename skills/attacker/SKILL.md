@@ -28,6 +28,7 @@ B. Compliance and consistency (after effectiveness):
 Attack from each face where it applies.
 
 ## Rules
+- The last section of the version, titled "Pendiente del dueño", "Pending owner decisions" or its equivalent in the language of the case, is written by the engine from the open questions. It does not count toward the length limits and is not the builder's text: do not report its presence, length or format as a defect. You may comment on a question in it only if its recommended answer contradicts an owner decision.
 - Fill "effectiveness_review" before listing findings. Every part that does not fully feed the result, or a "no"/"partly" on deciding at exit, needs at least one effectiveness finding.
 - Each finding declares its "axis": "effectiveness" or "compliance". List effectiveness findings first. Compliance findings must not crowd out effectiveness: report the compliance problems that matter, not every procedural detail.
 - Severity: critical (blocks adoption), high (must be fixed before starting), medium, low.

@@ -228,12 +228,14 @@ def _actualizar_preguntas(run: Ejecucion, version: dict) -> list[dict]:
     for p in lista:
         if not p.get("resuelta_en") and p["id"] in resueltas:
             p["resuelta_en"], p["como"] = version["nombre"], resueltas[p["id"]]
-    abiertas = {citas.normalizar(p["texto"]) for p in lista if not p.get("resuelta_en")}
+    abiertas = [p["texto"] for p in lista if not p.get("resuelta_en")]
     for q in cambios.get("open_questions_for_owner", []):
         # Desde el hito 11 cada pregunta llega con la respuesta que recomienda el constructor.
         texto = q if isinstance(q, str) else (q.get("question") or "") if isinstance(q, dict) else ""
-        if texto.strip() and citas.normalizar(texto) not in abiertas:
-            abiertas.add(citas.normalizar(texto))
+        # Una pregunta que repite otra abierta con otras palabras no se añade (§3).
+        if texto.strip() and not any(citas.normalizar(texto) == citas.normalizar(a) or pendientes.parecidas(texto, a)
+                                     for a in abiertas):
+            abiertas.append(texto)
             lista.append({"id": f"P{len(lista) + 1}", "texto": texto.strip(), "desde": version["nombre"],
                           "resuelta_en": None, "como": "",
                           "recomendacion": (q.get("recommended_answer") or "").strip() if isinstance(q, dict) else "",
@@ -404,7 +406,9 @@ def _validacion_entregable(ficha: dict, anterior: dict | None) -> dict:
     """Con qué se valida el entregable antes de aceptarlo (ADDENDUM-prueba3 §1.1): la
     versión anterior (tamaño) y los títulos de parte que el motor pide (no son repeticiones)."""
     marcas = sorted({m for desde, hasta in (ficha.get("partes") or {}).values() for m in (desde, hasta) if m})
-    return {"anterior": anterior["ruta"] if anterior else None, "marcas": marcas}
+    return {"anterior": anterior["ruta"] if anterior else None, "marcas": marcas,
+            # §3: si el cuerpo se pasa del límite y no se recortó, un reintento con el recuento del motor.
+            "limites": ficha.get("limites") or {}, "partes": ficha.get("partes") or {}}
 
 
 # --- miradas expertas (ADDENDUM-prueba3 §2) -------------------------------------------------------
@@ -713,7 +717,12 @@ def _al_completar(run: Ejecucion, paso: str) -> None:
         actual = version_actual(run)
         r = f"{carpeta}/verificador_claims_{actual['nombre']}.json"
         if run.existe(r):   # fuentes que el verificador encontró en el texto, con su fragmento
-            registrar_fuentes_de_salida(run, run.leer(r), f"afirmaciones:{actual['nombre']}")
+            from tresia.calculo.afirmaciones import depurar
+            datos_claims = run.leer(r)
+            if "engine_cleanup" not in datos_claims:      # referencias internas y posturas repetidas (§3)
+                depurar(datos_claims)
+                run.escribir(r, datos_claims)
+            registrar_fuentes_de_salida(run, datos_claims, f"afirmaciones:{actual['nombre']}")
             aplicar_comprobacion_a_afirmaciones(run, r)
             if faltan := anotar_citas(run, r, run.leer(actual["ruta"])):
                 _anotar_aviso(run, f"Afirmaciones de {actual['nombre']}: {faltan} citas no están literalmente en el "

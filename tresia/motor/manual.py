@@ -127,6 +127,18 @@ def _recibir(run: Ejecucion, paso: str, ranura: str, texto: str, comprobar_citas
     if not errores and pend.get("destino_texto") and not pend.get("texto_entregable"):
         errores = ["The deliverable in Markdown is missing: answer with the full deliverable and then the JSON block."]
     errores = errores_entregable + errores
+    if not errores and pend.get("texto_entregable"):
+        # El recorte pedido no se cumplió (prueba 3: 1.975 → 2.112 con orden de recortar):
+        # un reintento con el recuento del motor; si sigue, se acepta con un aviso.
+        if recorte := problemas_de_recorte(run, pend):
+            if pend["intentos"] <= MAX_REINTENTOS:
+                errores = errores_entregable = recorte     # se pide el entregable entero otra vez
+                pend.pop("texto_entregable", None)
+            else:
+                from tresia.motor.ejecucion import _ahora
+                run.estado.setdefault("avisos", []).append(
+                    {"fecha": _ahora(), "texto": f"{paso} {ranura}: la versión sigue por encima del límite de "
+                                                 "palabras tras el reintento; se acepta y el verificador lo señalará."})
     if not errores and comprobar_citas and pend["intentos"] <= MAX_REINTENTOS:
         errores = problemas_de_citas(run, paso, ranura, datos)
     if not errores:
@@ -186,6 +198,42 @@ def _validar_entregable(run: Ejecucion, pend: dict) -> list[str]:
     if errores:
         pend.pop("texto_entregable", None)
     return errores
+
+
+def problemas_de_recorte(run: Ejecucion, pend: dict) -> list[str]:
+    """En una corrección, una parte con límite de palabras que lo supera y que no bajó
+    respecto a la versión anterior: el recorte pedido no se cumplió. La primera versión
+    no se reintenta por tamaño (lo señala el verificador). Devuelve el problema en inglés con
+    el recuento del motor, para el reintento del constructor."""
+    from tresia.calculo import pendientes as P
+    from tresia.calculo.recuento import recuento_por_partes
+    v = pend.get("validar_texto") or {}
+    limites = v.get("limites") or {}
+    if not limites:
+        return []
+    partes = {k: tuple(x) for k, x in (v.get("partes") or {}).items()} or {"cuerpo": (None, None)}
+    anterior = run.leer(v["anterior"]) if v.get("anterior") and run.existe(v["anterior"]) else None
+    if anterior is None:
+        return []
+    try:
+        nuevo = recuento_por_partes(P.quitar(pend["texto_entregable"]), partes, limites)
+        previo = recuento_por_partes(P.quitar(anterior), partes, limites)
+    except ValueError:
+        return []          # falta una marca de parte: lo señala la validación del entregable
+    nombres = {"cuerpo": "body", "anexo": "annex"}
+    problemas = []
+    for parte, r in nuevo.items():
+        if not isinstance(r, dict) or not r.get("excede"):
+            continue
+        antes = (previo.get(parte) or {}).get("palabras")
+        if antes is not None and r["palabras"] < antes:
+            continue       # se pasa todavía, pero recortó: el ciclo siguiente sigue recortando
+        desde = f" (previous version: {antes})" if antes is not None else ""
+        problemas.append(f"The {nombres.get(parte, parte)} has {r['palabras']} words by the engine's count{desde}; "
+                         f"the limit is {r['limite']}. Cut it below the limit: "
+                         "merge repeated points and shorten explanations, keep every source and every owner "
+                         "decision. The engine's count is final; do not report your own.")
+    return problemas
 
 
 def paso_completo(run: Ejecucion, paso: str) -> bool:

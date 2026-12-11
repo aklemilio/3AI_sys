@@ -397,7 +397,8 @@ def propuesta(run: Ejecucion) -> dict | None:
             url = ""
         salida.append({"n": i, "texto": c.get("text", ""), "cita": cita, "localizada": bool(tramo),
                        "icono": icono, "tipo": tipo,
-                       "solidez": SOLIDEZ.get(c.get("strength"), c.get("strength", "")),
+                       "solidez": ("" if c.get("type") == "position" else SOLIDEZ.get(c.get("strength"), c.get("strength") or "")),
+                       "repeticiones": c.get("repeats", 1),
                        "solidez_modelo": SOLIDEZ.get(c.get("model_strength"), c.get("model_strength", "")),
                        "url": url, "fragmento": c.get("fragment", ""), "premisas": c.get("premises", []),
                        "nota": c.get("note", ""), "estado_fuente": estado_fuente,
