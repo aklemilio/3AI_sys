@@ -25,7 +25,7 @@ from tresia import perfiles
 from tresia.interfaz import tarjetas as T
 from tresia.interfaz import vistas as V
 from tresia.interfaz.trabajo import Trabajos, ultimo_estado
-from tresia.motor import Ejecucion, derivacion, manual
+from tresia.motor import Ejecucion, anonimizacion, derivacion, manual
 from tresia.motor.ejecucion import FASES
 from tresia.motor.llamadas import Recursos, _anotar_aviso, fijar_nivel, marcar_solo_local, nivel, solo_local
 
@@ -135,6 +135,8 @@ class Aplicacion:
                 "hay_informe": run.existe("informe.md"),
                 "salidas": None if trabajando else T.salidas(run),
                 "deriva_de": self._deriva_de(run), "solo_local": solo_local(run),
+                "anonimizar": anonimizacion.activa(run), "anonimizada": anonimizacion.aprobada(run),
+                "puede_anonimizar": run.fase_actual == "ingesta" and not anonimizacion.aprobada(run),
                 "nivel": perfiles.NIVELES.get(nivel(run), nivel(run))}
 
     def _deriva_de(self, run: Ejecucion) -> dict | None:
@@ -215,7 +217,7 @@ class Manejador(BaseHTTPRequestHandler):
             if m[1] not in ESTATICOS:
                 return self._error(404, "No existe.")
             return self._enviar(200, (AQUI / "estatico" / m[1]).read_bytes(), ESTATICOS[m[1]])
-        m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|manual/([^/]+)/([^/]+)))?/?", ruta)
+        m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|informe-real|manual/([^/]+)/([^/]+)))?/?", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident, vista = m[1], m[2]
@@ -227,9 +229,13 @@ class Manejador(BaseHTTPRequestHandler):
             return self._enviar(200, a.render("resultados.html", **comun, r=V.resultados(run)))
         if vista == "propuesta":
             return self._enviar(200, a.render("propuesta.html", **comun, p=V.propuesta(run)))
-        if vista == "informe":
+        if vista in ("informe", "informe-real"):
             texto = run.leer("informe.md") if run.existe("informe.md") else ""
-            return self._enviar(200, a.render("informe.html", **comun, html=Markup(V.md_a_html(texto))))
+            real = vista == "informe-real" and anonimizacion.aprobada(run)
+            if real:          # solo en este PC: la interfaz escucha únicamente en 127.0.0.1
+                texto = anonimizacion.desanonimizar(run, texto)
+            return self._enviar(200, a.render("informe.html", **comun, html=Markup(V.md_a_html(texto)),
+                                              anonimizada=anonimizacion.aprobada(run), real=real))
         if vista == "decisiones":
             decisiones = [{**d, "fase_nombre": V.NOMBRE_FASE.get(d["fase"], d["fase"]),
                            "detalle": ", ".join(f"{k}: {v}" for k, v in d.items()
@@ -275,14 +281,17 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._ir("/")
             modo = "manual" if f.get("modo") == "manual" else "automatico"
             run = Ejecucion.crear(a.base, nombre, {"modo": modo})
-            if f.get("solo_local") == "si":
+            datos_reales = f.get("datos_reales", "solo_local" if f.get("solo_local") == "si" else "no")
+            if datos_reales == "solo_local":
                 marcar_solo_local(run, True, "Marcado al crear la ejecución")
+            elif datos_reales == "anonimizar":
+                anonimizacion.marcar(run, True, "Elegido al crear la ejecución")
             if (nv := f.get("nivel", "normal")) != "normal" and nv in a.niveles:
                 fijar_nivel(run, nv, "Elegido al crear la ejecución")
             a.trabajos.lanzar(run.carpeta)
             return self._ir(f"/e/{run.carpeta.name}")
 
-        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|solo_local|derivar|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
+        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|solo_local|anonimizar|derivar|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident = m[1]
@@ -324,6 +333,18 @@ class Manejador(BaseHTTPRequestHandler):
                 return self._ir(f"/e/{ident}")
             marcar_solo_local(run, activar, motivo)
             a.avisar(ident, "ok", "Caso marcado como «solo local»." if activar else "Marca «solo local» quitada.")
+            return self._ir(f"/e/{ident}")
+
+        if m[2] == "anonimizar":
+            activar = f.get("anonimizar") == "si"
+            try:
+                anonimizacion.marcar(run, activar, f.get("motivo", "").strip())
+            except ValueError as e:
+                a.avisar(ident, "error", str(e))
+                return self._ir(f"/e/{ident}")
+            a.avisar(ident, "ok", "Se anonimizará al cerrar la ingesta: revisarás el texto antes de que salga nada."
+                     if activar else "Ya no se anonimiza este caso.")
+            a.trabajos.lanzar(carpeta)
             return self._ir(f"/e/{ident}")
 
         if m[3]:

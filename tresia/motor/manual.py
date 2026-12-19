@@ -54,7 +54,13 @@ def preparar_ficha(run: Ejecucion, paso: str, ranura: str, papel: str, entradas:
     Markdown que acompaña al JSON (papel constructor). ``validar_texto``: datos para
     validar ese entregable (``anterior``: ruta de la versión anterior; ``marcas``:
     títulos de nivel 1 que pide el motor)."""
-    ficha = papeles.componer_ficha(papel, entradas, tarea)
+    from tresia.motor import anonimizacion
+    entradas, tapados = anonimizacion.filtrar(run, entradas)
+    ficha, tapados_ficha = anonimizacion.filtrar(run, papeles.componer_ficha(papel, entradas, tarea))
+    if tapados or tapados_ficha:
+        from tresia.motor.llamadas import _anotar_aviso
+        _anotar_aviso(run, f"{paso} {ranura}: se taparon datos reales que aparecían en la ficha (por ejemplo, en un "
+                           "texto escrito a mano). La ficha guardada es la que se envía.")
     with run.cerrojo:
         run.escribir(f"prompts/{paso}/{ranura}.md", ficha)
         if papel == "verifier":

@@ -280,4 +280,5 @@ def test_ollama_num_predict_por_tarea(servidor):
 def test_el_perfil_del_pc_reserva_4000_para_las_tareas_largas():
     from tresia import perfiles
     v = perfiles.cargar("pc")["verificador"]
-    assert v["contexto"] == 8192 and v["num_predict_por_tarea"] == {"claims": 4000, "arbitrate": 4000, "merge": 4000}
+    assert v["contexto"] == 8192 and v["num_predict_por_tarea"] == {"claims": 4000, "arbitrate": 4000, "merge": 4000,
+                                                                    "personal-data": 3000}

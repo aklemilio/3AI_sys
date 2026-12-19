@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "verifier-personal-data",
+  "title": "Tarea personal-data del verificador: datos personales que se anonimizan (skills/verifier/SKILL.md, PROPUESTA-H14 §3)",
+  "type": "object",
+  "required": ["entities"],
+  "properties": {
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "text"],
+        "properties": {
+          "kind": {"type": "string", "enum": ["patient", "person", "professional", "center", "organization", "place",
+                                              "address", "id_number", "record_number", "phone", "email", "date"]},
+          "text": {"type": "string", "minLength": 1},
+          "mentions": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    }
+  }
+}

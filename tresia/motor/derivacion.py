@@ -34,7 +34,7 @@ NOMBRE_FASE = {k: n for k, n, _ in FASES}
 
 # Qué deja cada fase en la carpeta (archivos, carpetas y pasos con fichas).
 ARCHIVOS = {
-    "ingesta": ["materiales"],
+    "ingesta": ["materiales", "anonimizacion"],      # con la tabla: no sale del PC
     "encuadre": ["ficha.json", "encuadre"],
     "linea_base": ["linea_base.json"],
     "fase_a": ["faseA/E1.json", "faseA/E2.json", "faseA/E3.json"],

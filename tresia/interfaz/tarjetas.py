@@ -11,7 +11,7 @@ import json
 import re
 
 from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html, nombre_participante
-from tresia.motor import Ejecucion, asistido, derivacion, encuadre, fase_b, pasos
+from tresia.motor import Ejecucion, anonimizacion, asistido, derivacion, encuadre, fase_b, pasos
 from tresia.motor.flujo import corregir_fusion
 from tresia.motor.informe import aviso_respaldo, origen_version
 
@@ -59,7 +59,15 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         return None
     fase = run.fase_actual
     if fase == "ingesta":
-        return {"tipo": "ingesta", "materiales": encuadre.materiales(run, True), "etiquetas": ETIQUETAS}
+        if estado.get("paso") == anonimizacion.PASO and (p := anonimizacion.propuesta(run)):
+            veces = anonimizacion.apariciones(run)
+            marcas = [{**m, "nombre_tipo": anonimizacion.TIPOS[m["tipo"]][0], "veces": veces.get(m["id"], 0)}
+                      for m in p["marcas"]]
+            return {"tipo": "anonimizacion", "marcas": marcas, "avisos": p.get("avisos", []),
+                    "materiales": anonimizacion.vista_previa(run), "referencia_anio": p.get("referencia_anio"),
+                    "tipos": {k: v[0] for k, v in anonimizacion.TIPOS.items() if k != "fecha"}}
+        return {"tipo": "ingesta", "materiales": encuadre.materiales(run, True), "etiquetas": ETIQUETAS,
+                "anonimizar": anonimizacion.activa(run)}
     if fase == "encuadre":
         preguntas = [p for p in encuadre.preguntas() if p["clave"] != "materiales"]
         if not run.existe("ficha.json"):
@@ -205,6 +213,8 @@ def nombre_de_material(texto: str, n: int) -> str:
 
 
 def _material(run, f):
+    if any(d["tipo"] == "ingesta_cerrada" for d in run.decisiones("ingesta")):
+        raise ValueError("La ingesta ya está cerrada: no se pueden añadir materiales.")
     nombre, texto = f.get("nombre", "").strip(), f.get("texto", "")
     if not texto.strip():
         raise ValueError("Pega el texto del material o cárgalo desde un archivo.")
@@ -216,7 +226,22 @@ def _material(run, f):
 
 def _cerrar_ingesta(run, f):
     encuadre.cerrar_ingesta(run)
+    if anonimizacion.activa(run):
+        return "Ingesta cerrada. Ahora se buscan los datos personales para que revises la anonimización."
     return "Ingesta cerrada."
+
+
+def _anonimizacion_cambiar(run, f, listas):
+    anonimizacion.cambiar(run, quitar=listas.get("quitar", []), restaurar=listas.get("restaurar", []),
+                          anadir_texto=f.get("anadir_texto", ""), anadir_tipo=f.get("anadir_tipo", ""))
+    return "Marcas actualizadas. Revisa el texto otra vez antes de aprobar."
+
+
+def _anonimizacion_aprobar(run, f):
+    if f.get("revisado") != "si":
+        raise ValueError("Marca la casilla de que has revisado el texto anonimizado.")
+    r = anonimizacion.aprobar(run)
+    return f"Anonimización aprobada: {r['marcas']} datos, {r['sustituciones']} sustituciones. Desde ahora los modelos solo ven el texto anonimizado."
 
 
 CAMPOS_LISTA = ("hechos_conocidos", "restricciones", "reglas_de_la_prueba", "principios")
@@ -375,11 +400,13 @@ ACCIONES = {
     "repetir_fusion": _repetir_fusion, "cartera_cambiar": _cartera_cambiar, "cartera_aprobar": _cartera_aprobar,
     "disposiciones": _disposiciones, "cierre": _cierre, "aprobar_informe": _aprobar_informe,
     "enmendar_ficha": _enmendar_ficha,
+    "anonimizacion_cambiar": _anonimizacion_cambiar, "anonimizacion_aprobar": _anonimizacion_aprobar,
 }
-CON_LISTAS = {"cartera_cambiar"}
+CON_LISTAS = {"cartera_cambiar", "anonimizacion_cambiar"}
 # En qué fase vale cada acción: una pestaña vieja no puede decidir otra puerta.
 FASE_DE_ACCION = {
-    "material": "ingesta", "cerrar_ingesta": "ingesta", "encuadre": "encuadre", "confirmar_ficha": "encuadre",
+    "material": "ingesta", "cerrar_ingesta": "ingesta", "anonimizacion_cambiar": "ingesta",
+    "anonimizacion_aprobar": "ingesta", "encuadre": "encuadre", "confirmar_ficha": "encuadre",
     "pedir_propuesta": "encuadre", "reetiquetar": "encuadre", "editar_material": "encuadre",
     "linea_base": "linea_base", "corregir_fusion": "fusion", "repetir_fusion": "fusion",
     "cartera_cambiar": "cartera", "cartera_aprobar": "cartera", "disposiciones": "fase_b", "cierre": "fase_b",
