@@ -235,20 +235,43 @@ def _numerar(marcas: list[dict]) -> None:
             m["marcador"] = f"[{base}]" if tipo == "paciente" and len(lista) == 1 else f"[{base} {i}]"
 
 
+_TITULO = re.compile(r"^(?:dr|dra|doctor|doctora|prof|profesor|profesora|lic|ldo|lda)\.?\s+")
+_NUMERICOS = {"documento", "historia", "telefono"}
+
+
+def _claves(tipo: str, textos: list[str]) -> set[str]:
+    """Formas que identifican la misma entidad: sin título («Dr. Javier Soto» = «Javier Soto») y,
+    en los números, solo las cifras («NHC: 7788123» = «7788123»)."""
+    claves = set()
+    for t in textos:
+        n = _norm(t)
+        claves |= {n, _TITULO.sub("", n)}
+        if tipo in _NUMERICOS and _digitos(t) >= 5:
+            claves.add("#" + "".join(c for c in t if c.isdigit()))
+    return claves
+
+
 def _unir(marcas: list[dict], nueva: dict, origen: str) -> None:
-    """Junta una entidad con otra igual (mismo texto o una de sus variantes)."""
-    claves = {_norm(nueva["texto"]), *(_norm(v) for v in nueva.get("variantes", []))}
+    """Junta una entidad con otra igual (mismo texto, una de sus variantes, el mismo nombre con o
+    sin título, o el mismo número). Se conserva como texto principal la forma más larga."""
+    claves = _claves(nueva["tipo"], [nueva["texto"], *nueva.get("variantes", [])])
     for m in marcas:
         if m["tipo"] == "fecha" or nueva["tipo"] == "fecha":
             if m["tipo"] == nueva["tipo"] == "fecha" and _norm(m["texto"]) == _norm(nueva["texto"]):
                 return
             continue
-        if claves & {_norm(m["texto"]), *(_norm(v) for v in m["variantes"])}:
+        if claves & _claves(m["tipo"], [m["texto"], *m["variantes"]]):
             for v in [nueva["texto"], *nueva.get("variantes", [])]:
                 if _norm(v) != _norm(m["texto"]) and _norm(v) not in {_norm(x) for x in m["variantes"]}:
                     m["variantes"].append(v)
             if origen not in m["origen"]:
                 m["origen"].append(origen)
+            if origen == "reglas" and m["tipo"] in _NUMERICOS and nueva["tipo"] in _NUMERICOS:
+                m["tipo"] = nueva["tipo"]          # en los números, la regla (por su etiqueta) es más precisa
+            larga = max([m["texto"], *m["variantes"]], key=len)
+            if larga != m["texto"]:
+                m["variantes"] = [v for v in m["variantes"] if v != larga] + [m["texto"]]
+                m["texto"] = larga
             return
     marcas.append({"id": f"M{len(marcas) + 1:02d}", "tipo": nueva["tipo"], "texto": nueva["texto"],
                    "variantes": [v for v in nueva.get("variantes", []) if _norm(v) != _norm(nueva["texto"])],

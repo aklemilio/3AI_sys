@@ -220,3 +220,18 @@ def test_interfaz_revision_y_aprobacion(app):
     assert "[PACIENTE]" in pagina and "informe-real" in pagina
     _, pagina, _ = cliente.get(f"{destino}/informe-real")
     assert "Ana López Pérez" in pagina and "solo para leerla en este PC" in pagina
+
+
+def test_misma_entidad_con_titulo_o_etiqueta_se_une():
+    """Prueba real del 19 dic: «Dr. Javier Soto» (reglas) y «Javier Soto» (verificador) eran dos marcas."""
+    marcas = []
+    A._unir(marcas, {"tipo": "profesional", "texto": "Javier Soto"}, "verificador local")
+    A._unir(marcas, {"tipo": "documento", "texto": "7788123"}, "verificador local")
+    A._unir(marcas, {"tipo": "profesional", "texto": "Dr. Javier Soto"}, "reglas")
+    A._unir(marcas, {"tipo": "historia", "texto": "NHC: 7788123"}, "reglas")
+    assert len(marcas) == 2
+    assert marcas[0]["texto"] == "Dr. Javier Soto" and marcas[0]["variantes"] == ["Javier Soto"]
+    assert marcas[1]["texto"] == "NHC: 7788123"
+    assert marcas[1]["tipo"] == "historia"
+    texto, _ = A.sustituir("El Dr. Javier Soto vio a la paciente. Soto no.", [{**marcas[0], "marcador": "[P]"}])
+    assert texto == "El [P] vio a la paciente. Soto no."
