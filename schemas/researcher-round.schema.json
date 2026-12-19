@@ -1,0 +1,249 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "researcher-round",
+ "title": "Tarea round del investigador: una ronda de investigación (skills/researcher/SKILL.md, PROPUESTA-H14 §4)",
+ "type": "object",
+ "required": [
+  "hypotheses"
+ ],
+ "properties": {
+  "hypotheses": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "likelihood": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "supports": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "against": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "tests": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "refs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "treatments": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "for": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "evidence": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "experimental": {
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "note": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "refs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "trials": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "title"
+    ],
+    "properties": {
+     "title": {
+      "type": "string",
+      "minLength": 1
+     },
+     "registry_id": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "why": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "refs": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "specialists": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "specialty"
+    ],
+    "properties": {
+     "specialty": {
+      "type": "string",
+      "minLength": 1
+     },
+     "why": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "bring": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "ask": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "after": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   }
+  },
+  "references": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "authors": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "year": {
+      "type": [
+       "string",
+       "integer",
+       "null"
+      ]
+     },
+     "journal": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "pmid": {
+      "type": [
+       "string",
+       "integer",
+       "null"
+      ]
+     },
+     "doi": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "url": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   }
+  },
+  "searches": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "gaps": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ }
+}

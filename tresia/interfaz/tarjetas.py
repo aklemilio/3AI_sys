@@ -11,7 +11,7 @@ import json
 import re
 
 from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html, nombre_participante
-from tresia.motor import Ejecucion, anonimizacion, asistido, derivacion, encuadre, fase_b, pasos
+from tresia.motor import Ejecucion, anonimizacion, asistido, derivacion, encuadre, exploracion, fase_b, pasos
 from tresia.motor.flujo import corregir_fusion
 from tresia.motor.informe import aviso_respaldo, origen_version
 
@@ -68,6 +68,17 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                     "tipos": {k: v[0] for k, v in anonimizacion.TIPOS.items() if k != "fecha"}}
         return {"tipo": "ingesta", "materiales": encuadre.materiales(run, True), "etiquetas": ETIQUETAS,
                 "anonimizar": anonimizacion.activa(run)}
+    if fase == "encuadre" and exploracion.es_exploracion(run):
+        if not run.existe("ficha.json"):
+            p = exploracion.propuesta(run)
+            anterior = run.leer("encuadre/ficha_anterior.json") if run.existe("encuadre/ficha_anterior.json") else None
+            valores = (exploracion.valores_de_propuesta(p) if p else
+                       exploracion.valores_de_ficha(anterior) if anterior else {})
+            return {"tipo": "exploracion_ficha", "valores": valores, "propuesta": p,
+                    "rondas_defecto": exploracion.RONDAS_POR_DEFECTO, "max_rondas": exploracion.MAX_RONDAS,
+                    "planteamiento": (run.leer(exploracion.PLANTEAMIENTO).get("texto", "")
+                                      if run.existe(exploracion.PLANTEAMIENTO) else "")}
+        return {"tipo": "exploracion_confirmar", "ficha": run.leer("ficha.json")}
     if fase == "encuadre":
         preguntas = [p for p in encuadre.preguntas() if p["clave"] != "materiales"]
         if not run.existe("ficha.json"):
@@ -195,7 +206,7 @@ def coste_legible(acum: dict) -> dict:
 
 def salidas(run: Ejecucion) -> dict | None:
     """Las salidas finales (addendum §1.1): en el informe, antes o después de aprobarlo."""
-    if run.fase_actual != "informe":
+    if run.fase_actual != "informe" or exploracion.es_exploracion(run):
         return None
     b = run.estado.get("fase_b", {})
     return {"cerrada": run.estado["fases"]["informe"] == "hecha", "hay_adoptada": bool(b.get("version_adoptada")),
@@ -332,6 +343,22 @@ def _confirmar_ficha(run, f):
     return "Ficha confirmada."
 
 
+def _explorar_propuesta(run, f):
+    exploracion.pedir_propuesta(run, f.get("planteamiento", ""))
+    return "Propuesta pedida: un investigador lee los materiales y propone la ficha y el panel."
+
+
+def _explorar_ficha(run, f):
+    exploracion.crear_ficha(run, {k: f.get(k, "") for k in ("pregunta", "hechos", "descartado", "probado",
+                                                             "consultados", "restricciones", "panel", "rondas")})
+    return "Ficha creada. Revísala y confírmala."
+
+
+def _explorar_cambiar(run, f):
+    exploracion.cambiar_ficha(run)
+    return "Puedes cambiar la ficha."
+
+
 def _linea_base(run, f):
     encuadre.registrar_linea_base(run, _lineas(f.get("opciones", "")))
     return "Línea base guardada."
@@ -401,12 +428,14 @@ ACCIONES = {
     "disposiciones": _disposiciones, "cierre": _cierre, "aprobar_informe": _aprobar_informe,
     "enmendar_ficha": _enmendar_ficha,
     "anonimizacion_cambiar": _anonimizacion_cambiar, "anonimizacion_aprobar": _anonimizacion_aprobar,
+    "explorar_propuesta": _explorar_propuesta, "explorar_ficha": _explorar_ficha, "explorar_cambiar": _explorar_cambiar,
 }
 CON_LISTAS = {"cartera_cambiar", "anonimizacion_cambiar"}
 # En qué fase vale cada acción: una pestaña vieja no puede decidir otra puerta.
 FASE_DE_ACCION = {
     "material": "ingesta", "cerrar_ingesta": "ingesta", "anonimizacion_cambiar": "ingesta",
-    "anonimizacion_aprobar": "ingesta", "encuadre": "encuadre", "confirmar_ficha": "encuadre",
+    "anonimizacion_aprobar": "ingesta", "explorar_propuesta": "encuadre", "explorar_ficha": "encuadre",
+    "explorar_cambiar": "encuadre", "encuadre": "encuadre", "confirmar_ficha": "encuadre",
     "pedir_propuesta": "encuadre", "reetiquetar": "encuadre", "editar_material": "encuadre",
     "linea_base": "linea_base", "corregir_fusion": "fusion", "repetir_fusion": "fusion",
     "cartera_cambiar": "cartera", "cartera_aprobar": "cartera", "disposiciones": "fase_b", "cierre": "fase_b",

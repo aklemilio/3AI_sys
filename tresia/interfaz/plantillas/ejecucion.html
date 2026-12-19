@@ -3,6 +3,7 @@
 {% block cabeza %}{% if trabajando %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% block contenido %}
 <h1>{{ nombre }}</h1>
+{% if tipo_encargo == "explorar" %}<p class="contexto">Tipo de encargo: <strong>Explorar opciones</strong>.</p>{% endif %}
 {% if solo_local %}<p class="mensaje aviso"><strong>Caso «solo local».</strong> Ninguna ficha sale hacia un modelo en la nube.
   Las que no puede hacer un modelo local quedan para el modo manual: no las pegues en un modelo en la nube.</p>{% endif %}
 {% if anonimizada %}<p class="contexto"><strong>Caso anonimizado.</strong> Los modelos solo ven el texto con marcadores;

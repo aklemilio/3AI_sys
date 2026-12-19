@@ -14,7 +14,7 @@ from dataclasses import dataclass
 
 from tresia import SKILLS
 
-PAPELES = ["explorer", "screener", "builder", "attacker", "expert-review", "cross-verdict", "verifier"]
+PAPELES = ["explorer", "screener", "builder", "attacker", "expert-review", "cross-verdict", "verifier", "researcher"]
 ESQUEMA_POR_PAPEL = {
     "explorer": "explorer",
     "screener": "screener",
@@ -60,7 +60,12 @@ def cargar(nombre: str) -> Papel:
     return Papel(nombre=meta.get("name", nombre), descripcion=meta.get("description", ""), cuerpo=cuerpo.strip())
 
 
+ESQUEMA_POR_TAREA_INVESTIGADOR = {"panel": "researcher-panel", "round": "researcher-round"}
+
+
 def esquema_de(papel: str, tarea: str | None = None) -> str | None:
+    if papel == "researcher":
+        return ESQUEMA_POR_TAREA_INVESTIGADOR.get(tarea or "")
     if papel == "verifier":
         return ESQUEMA_POR_TAREA_VERIFICADOR.get(tarea or "")
     return ESQUEMA_POR_PAPEL.get(papel)

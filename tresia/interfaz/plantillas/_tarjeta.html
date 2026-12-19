@@ -106,6 +106,57 @@
     <button>Aprobar la anonimización</button>
   </form>
 
+{% elif t.tipo == "exploracion_ficha" %}
+  <h2>Ficha del caso: qué quieres averiguar</h2>
+  <p class="contexto">Tres investigadores estudiarán el caso en rondas; desde la segunda, cada uno ve lo que encontraron los otros.
+    El resultado es una unión: lo que trae uno solo se conserva y se marca. Las especialidades del panel orientan la investigación
+    y la sección «A quién consultar» del informe.</p>
+  {% if not t.propuesta %}
+  <details class="enmienda"{% if not t.valores %} open{% endif %}><summary>Pedir una propuesta de ficha y de panel</summary>
+    <form method="post" action="/e/{{ id }}/accion/explorar_propuesta" class="apilado">
+      {{ control() }}
+      <label>Qué quieres averiguar, con tus palabras (opcional) <textarea name="planteamiento" rows="3">{{ t.planteamiento }}</textarea></label>
+      <p class="consecuencia">Un investigador lee los materiales (sin el contexto) y propone la pregunta, los hechos, lo descartado,
+        lo probado y el panel. Tú lo corriges antes de crear la ficha.</p>
+      <button class="secundario">Pedir propuesta</button>
+    </form>
+  </details>
+  {% else %}<p class="mensaje ok">Propuesta del investigador cargada abajo. Corrígela: nada avanza sin tu confirmación.</p>{% endif %}
+  <form method="post" action="/e/{{ id }}/accion/explorar_ficha" class="apilado">
+    {{ control() }}
+    <label>Pregunta: qué quieres averiguar <textarea name="pregunta" rows="2" required>{{ t.valores.pregunta }}</textarea></label>
+    <label>Hechos clave: cronología, hallazgos, resultados (uno por línea) <textarea name="hechos" rows="6">{{ t.valores.hechos }}</textarea></label>
+    <label>Diagnósticos o explicaciones ya descartados, y cómo (uno por línea) <textarea name="descartado" rows="4">{{ t.valores.descartado }}</textarea></label>
+    <label>Tratamientos o soluciones ya probados y su resultado (uno por línea) <textarea name="probado" rows="4">{{ t.valores.probado }}</textarea></label>
+    <label>Especialistas ya consultados (uno por línea) <textarea name="consultados" rows="3">{{ t.valores.consultados }}</textarea></label>
+    <label>Restricciones: viajes, coste, contraindicaciones... (una por línea) <textarea name="restricciones" rows="3">{{ t.valores.restricciones }}</textarea></label>
+    <label>Panel de especialidades: «Especialidad: por qué», una por línea <textarea name="panel" rows="5" required>{{ t.valores.panel }}</textarea></label>
+    <label>Rondas de investigación (1 a {{ t.max_rondas }}; cada ronda son 3 llamadas a modelos)
+      <input name="rondas" type="number" min="1" max="{{ t.max_rondas }}" value="{{ t.valores.rondas or t.rondas_defecto }}"></label>
+    <button>Crear la ficha</button>
+  </form>
+
+{% elif t.tipo == "exploracion_confirmar" %}
+  {% macro lista(v) %}{% if not v %}—{% else %}<ul>{% for x in v %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endmacro %}
+  <h2>¿Confirmas la ficha del caso?</h2>
+  <p class="contexto">La ficha guía a los investigadores.{% if t.ficha.partio_de_propuesta %} Partió de la propuesta de un investigador, revisada por ti.{% endif %}</p>
+  <dl class="ficha">
+    <dt>Pregunta</dt><dd>{{ t.ficha.pregunta }}</dd>
+    <dt>Hechos clave</dt><dd>{{ lista(t.ficha.hechos) }}</dd>
+    <dt>Descartado</dt><dd>{{ lista(t.ficha.descartado) }}</dd>
+    <dt>Probado</dt><dd>{{ lista(t.ficha.probado) }}</dd>
+    <dt>Ya consultados</dt><dd>{{ lista(t.ficha.consultados) }}</dd>
+    <dt>Restricciones</dt><dd>{{ lista(t.ficha.restricciones) }}</dd>
+    <dt>Panel</dt><dd><ul>{% for p in t.ficha.panel %}<li><strong>{{ p.especialidad }}</strong>{% if p.por_que %}: {{ p.por_que }}{% endif %}</li>{% endfor %}</ul></dd>
+    <dt>Rondas</dt><dd>{{ t.ficha.rondas }} ({{ t.ficha.rondas * 3 }} llamadas a modelos)</dd>
+  </dl>
+  <form method="post" action="/e/{{ id }}/accion/confirmar_ficha" class="apilado">
+    {{ control() }}
+    <p class="consecuencia">Al confirmar empieza la investigación. Si no confirmas, nada avanza.</p>
+    <button>Confirmar la ficha</button>
+  </form>
+  <form method="post" action="/e/{{ id }}/accion/explorar_cambiar">{{ control() }}<button class="secundario">Cambiar la ficha</button></form>
+
 {% elif t.tipo in ("encuadre", "ficha") %}
   {% if t.tipo == "ficha" %}
     <h2>¿Confirmas la ficha del caso?</h2>

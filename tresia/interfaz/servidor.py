@@ -120,7 +120,7 @@ class Aplicacion:
         ui = ultimo_estado(run)
         trabajando = self.trabajos.trabajando(run.carpeta)
         fases = [{"nombre": n, "estado": run.estado["fases"][k], "texto": V.ESTADO_FASE[run.estado["fases"][k]],
-                  "actual": k == run.fase_actual} for k, n, _ in FASES]
+                  "actual": k == run.fase_actual} for k, n, _ in FASES if run.estado["fases"][k] != "no_aplica"]
         avisos = [{"fecha": a["fecha"], "texto": V.aviso_legible(a["texto"], run, self.ocultar)}
                   for a in run.estado.get("avisos", [])]
         return {"id": ident, "run": run, "nombre": run.estado["nombre"], "fases": fases,
@@ -137,7 +137,8 @@ class Aplicacion:
                 "deriva_de": self._deriva_de(run), "solo_local": solo_local(run),
                 "anonimizar": anonimizacion.activa(run), "anonimizada": anonimizacion.aprobada(run),
                 "puede_anonimizar": run.fase_actual == "ingesta" and not anonimizacion.aprobada(run),
-                "nivel": perfiles.NIVELES.get(nivel(run), nivel(run))}
+                "nivel": perfiles.NIVELES.get(nivel(run), nivel(run)),
+                "tipo_encargo": run.tipo_encargo}
 
     def _deriva_de(self, run: Ejecucion) -> dict | None:
         d = run.estado.get("deriva_de")
@@ -286,6 +287,8 @@ class Manejador(BaseHTTPRequestHandler):
                 marcar_solo_local(run, True, "Marcado al crear la ejecución")
             elif datos_reales == "anonimizar":
                 anonimizacion.marcar(run, True, "Elegido al crear la ejecución")
+            if f.get("tipo_encargo") == "explorar":
+                run.fijar_tipo_encargo("explorar", "Elegido al crear la ejecución")
             if (nv := f.get("nivel", "normal")) != "normal" and nv in a.niveles:
                 fijar_nivel(run, nv, "Elegido al crear la ejecución")
             a.trabajos.lanzar(run.carpeta)
