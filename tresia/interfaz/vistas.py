@@ -84,14 +84,29 @@ def nombre_participante(clave: str) -> str:
 GENERICOS = ["claude", "anthropic", "codex", "chatgpt", "openai", "gpt", "gemini", "google"]
 
 
+def _modelos_en_argumentos(args: list[str]) -> list[str]:
+    """Nombres de modelo dentro de los argumentos de un nivel: tras «-m»/«--model» o en «model=…»."""
+    nombres = []
+    for previo, arg in zip(["", *args], args):
+        if previo in ("-m", "--model", "--fallback-model"):
+            nombres.append(arg)
+        elif m := re.fullmatch(r"model=[\"']?([^\"']+)[\"']?", arg):
+            nombres.append(m[1])
+    return nombres
+
+
 class Ocultador:
     """Quita de los textos visibles los nombres de los modelos de la rotación
     (proveedor, ejecutable, modelo e identidades guardadas)."""
 
     def __init__(self, perfil: dict | None = None):
         palabras = set(GENERICOS)
-        for d in (perfil or {}).get("modelos", {}).values():
+        definiciones = list((perfil or {}).get("modelos", {}).values())
+        for cambios in (perfil or {}).get("niveles", {}).values():      # también los modelos de cada nivel
+            definiciones += list(cambios.get("modelos", {}).values())
+        for d in definiciones:
             palabras |= {str(d.get(k, "")) for k in ("proveedor", "ejecutable", "modelo")}
+            palabras |= set(_modelos_en_argumentos(d.get("argumentos_extra", [])))
         self.base = {p.lower() for p in palabras if len(p) >= 3}
 
     def __call__(self, texto: str, run: Ejecucion | None = None) -> str:

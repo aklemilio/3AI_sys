@@ -21,12 +21,13 @@ from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
+from tresia import perfiles
 from tresia.interfaz import tarjetas as T
 from tresia.interfaz import vistas as V
 from tresia.interfaz.trabajo import Trabajos, ultimo_estado
 from tresia.motor import Ejecucion, derivacion, manual
 from tresia.motor.ejecucion import FASES
-from tresia.motor.llamadas import marcar_solo_local, solo_local
+from tresia.motor.llamadas import Recursos, _anotar_aviso, fijar_nivel, marcar_solo_local, nivel, solo_local
 
 AQUI = Path(__file__).resolve().parent
 ESTATICOS = {"estilo.css": "text/css; charset=utf-8", "app.js": "text/javascript; charset=utf-8"}
@@ -40,8 +41,12 @@ class Aplicacion:
         self.base.mkdir(parents=True, exist_ok=True)
         self.token = secrets.token_urlsafe(24)
         self.ocultar = V.Ocultador(perfil)
+        self.perfil = perfil
         self.recursos = recursos
         self.motivo_sin_recursos = motivo_sin_recursos
+        # Recursos por nivel de los modelos (PROPUESTA-H14 §2); se crean la primera vez que hacen falta.
+        self._recursos_nivel = {"normal": recursos}
+        self.niveles = perfiles.niveles_disponibles(perfil) if recursos is not None else ["normal"]
         self.trabajos = Trabajos(self.recursos_para)
         self.mensajes: dict[str, list[tuple[str, str]]] = {}
         self._cerrojo = threading.Lock()
@@ -55,7 +60,19 @@ class Aplicacion:
 
     # --- recursos y estado ------------------------------------------------------------------
     def recursos_para(self, run: Ejecucion):
-        return None if run.estado.get("config", {}).get("modo") == "manual" else self.recursos
+        if run.estado.get("config", {}).get("modo") == "manual" or self.recursos is None:
+            return None
+        nv = nivel(run)
+        with self._cerrojo:
+            if nv not in self._recursos_nivel:
+                try:
+                    self._recursos_nivel[nv] = Recursos.desde_perfil(self.perfil, nv)
+                except Exception as e:
+                    # Nunca se baja de nivel en silencio: sin sus modelos, las fichas quedan para el modo manual.
+                    _anotar_aviso(run, f"No se pudieron preparar los modelos del nivel «{perfiles.NIVELES.get(nv, nv)}»: {e}. "
+                                       "Las fichas quedan para el modo manual.")
+                    return None
+            return self._recursos_nivel[nv]
 
     def carpeta(self, ident: str) -> Path | None:
         if not _ID.fullmatch(ident or "") or ident in (".", ".."):
@@ -117,7 +134,8 @@ class Aplicacion:
                 "hay_resultados": run.existe("grupos.json"), "hay_propuesta": bool(run.estado.get("fase_b", {}).get("versiones")),
                 "hay_informe": run.existe("informe.md"),
                 "salidas": None if trabajando else T.salidas(run),
-                "deriva_de": self._deriva_de(run), "solo_local": solo_local(run)}
+                "deriva_de": self._deriva_de(run), "solo_local": solo_local(run),
+                "nivel": perfiles.NIVELES.get(nivel(run), nivel(run))}
 
     def _deriva_de(self, run: Ejecucion) -> dict | None:
         d = run.estado.get("deriva_de")
@@ -191,7 +209,8 @@ class Manejador(BaseHTTPRequestHandler):
         a = self.app
         if ruta == "/":
             return self._enviar(200, a.render("ejecuciones.html", ejecuciones=a.ejecuciones(),
-                                              sin_recursos=a.recursos is None, motivo_sin_recursos=a.motivo_sin_recursos))
+                                              sin_recursos=a.recursos is None, motivo_sin_recursos=a.motivo_sin_recursos,
+                                              niveles=[(n, perfiles.NIVELES[n]) for n in a.niveles]))
         if m := re.fullmatch(r"/estatico/([\w.]+)", ruta):
             if m[1] not in ESTATICOS:
                 return self._error(404, "No existe.")
@@ -258,6 +277,8 @@ class Manejador(BaseHTTPRequestHandler):
             run = Ejecucion.crear(a.base, nombre, {"modo": modo})
             if f.get("solo_local") == "si":
                 marcar_solo_local(run, True, "Marcado al crear la ejecución")
+            if (nv := f.get("nivel", "normal")) != "normal" and nv in a.niveles:
+                fijar_nivel(run, nv, "Elegido al crear la ejecución")
             a.trabajos.lanzar(run.carpeta)
             return self._ir(f"/e/{run.carpeta.name}")
 

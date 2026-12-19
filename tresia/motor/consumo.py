@@ -53,7 +53,7 @@ def registrar(run: Ejecucion, paso: str, ranura: str, prompt: str, inicio: str, 
               respuesta=None, error: Exception | str | None = None, adaptador=None, etiqueta: str = "") -> dict:
     linea = {"paso": paso, "ranura": ranura, "inicio": inicio, "segundos": round(segundos, 1),
              "caracteres_enviados": len(prompt), "caracteres_recibidos": len(respuesta.texto) if respuesta else 0,
-             "ok": error is None, "modelo": etiqueta}
+             "ok": error is None, "modelo": etiqueta, "nivel": run.estado.get("config", {}).get("nivel", "normal")}
     if error is not None:
         linea["error"] = str(error)[:300]
     if respuesta is not None:

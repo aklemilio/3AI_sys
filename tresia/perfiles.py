@@ -28,6 +28,38 @@ def cargar(nombre: str = "pc", carpeta: Path = CARPETA) -> dict:
     return perfil
 
 
+NIVELES = {"normal": "Normal", "alto": "Alto"}
+# Lo único que un nivel puede cambiar: los modelos de la rotación y el respaldo del verificador.
+# El verificador del servidor no cambia (allí hay un solo modelo).
+_CAMBIA_UN_NIVEL = ("modelos", "verificador_respaldo")
+
+
+def niveles_disponibles(perfil: dict | None) -> list[str]:
+    """«normal» siempre; los demás, solo si el perfil los define con algún cambio."""
+    definidos = (perfil or {}).get("niveles", {})
+    return ["normal"] + [n for n in NIVELES if n != "normal" and definidos.get(n)]
+
+
+def aplicar_nivel(perfil: dict, nivel: str = "normal") -> dict:
+    """El perfil con los cambios de ``[niveles.<nivel>]`` encima. «normal» lo deja igual."""
+    if nivel == "normal":
+        return perfil
+    if nivel not in niveles_disponibles(perfil):
+        raise ValueError(f"El perfil no define el nivel «{nivel}».")
+    cambios = perfil["niveles"][nivel]
+    ajenos = set(cambios) - set(_CAMBIA_UN_NIVEL) - {"descripcion"}
+    if ajenos:
+        raise ValueError(f"El nivel «{nivel}» solo puede cambiar {', '.join(_CAMBIA_UN_NIVEL)}; sobra: {', '.join(sorted(ajenos))}.")
+    salida = dict(perfil)
+    for clave in _CAMBIA_UN_NIVEL:
+        if clave in cambios:
+            salida[clave] = _fusionar(perfil.get(clave, {}), cambios[clave])
+    salida["nivel"] = nivel
+    return salida
+
+
 def identidad(definicion: dict) -> str:
     """Identidad de un modelo para comprobar que el respaldo no está en la rotación."""
-    return f"{definicion.get('proveedor', '')}:{definicion.get('modelo', '') or definicion.get('ejecutable', '')}"
+    base = f"{definicion.get('proveedor', '')}:{definicion.get('modelo', '') or definicion.get('ejecutable', '')}"
+    extra = definicion.get("argumentos_extra")
+    return f"{base}[{' '.join(extra)}]" if extra else base

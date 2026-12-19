@@ -59,3 +59,16 @@ modelo = "gemini-4-carbon"      # distinto del de C
 clave_env = "GEMINI_API_KEY"
 url_base = "https://generativelanguage.googleapis.com/v1beta"
 tiempo_maximo = 600
+
+# Nivel de los modelos (PROPUESTA-H14 §2). «Normal» es lo de arriba. Cada nivel cambia solo
+# los modelos de la rotación y, si hace falta, el respaldo del verificador; el verificador del
+# servidor no cambia. Los nombres concretos van en pc.local.toml. Forma:
+#
+# [niveles.alto.modelos.A]                 # CLI: argumentos que se añaden (antes del «-» final)
+# argumentos_extra = ["--model", "<modelo>"]
+# [niveles.alto.modelos.B]
+# argumentos_extra = ["-m", "<modelo>", "-c", "model_reasoning_effort=high"]
+# [niveles.alto.modelos.C]                 # Gemini: otro nombre de modelo
+# modelo = "<modelo>"
+# [niveles.alto.verificador_respaldo]      # el respaldo nunca puede estar en la rotación
+# modelo = "<modelo>"

@@ -35,6 +35,12 @@ class AdaptadorCLI(Adaptador):
         super().__init__(definicion)
         self.ejecutable = definicion["ejecutable"]
         self.argumentos = list(definicion.get("argumentos", []))
+        # Cambios de un nivel (modelo, esfuerzo): van antes del «-» final que lee stdin.
+        extra = list(definicion.get("argumentos_extra", []))
+        if self.argumentos and self.argumentos[-1] == "-":
+            self.argumentos[-1:] = [*extra, "-"]
+        else:
+            self.argumentos += extra
         self.salida = definicion.get("salida", "texto")   # texto | claude_json | archivo
 
     def _ruta(self) -> str | None:
@@ -71,7 +77,13 @@ class AdaptadorCLI(Adaptador):
             stdout = out.decode("utf-8", errors="replace")
             stderr = err.decode("utf-8", errors="replace")
             if proceso.returncode != 0:
-                raise AdaptadorError(f"«{self.ejecutable}» terminó con código {proceso.returncode}: {stderr.strip()[-500:]}")
+                detalle = stderr.strip()[-500:]
+                if not detalle and self.salida == "claude_json":   # Claude explica el error en el JSON de stdout
+                    try:
+                        detalle = str(json.loads(stdout).get("result", ""))[:500]
+                    except (ValueError, AttributeError):
+                        pass
+                raise AdaptadorError(f"«{self.ejecutable}» terminó con código {proceso.returncode}: {detalle or stdout.strip()[-500:]}")
 
             if self.salida == "archivo":
                 if os.path.exists(archivo_salida):
