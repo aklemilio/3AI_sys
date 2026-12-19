@@ -18,6 +18,9 @@ rondas → informe.
   fuente». El verificador junta lo que es lo mismo escrito de otra forma (``group-findings``).
   Cada referencia se busca por su identificador y el verificador compara su resumen con lo
   que se afirma de ella (``source-check``).
+- **Panel y revisión crítica.** Cada especialidad del panel la revisan los tres modelos
+  (``specialist-review``): valoran cada hallazgo y lo que echan en falta entra en la unión. Un
+  atacante lee el borrador del informe buscando huecos y riesgos.
 - **Informe (§5).** Hipótesis ordenadas con sus fuentes, tratamientos o soluciones descritos,
   ensayos, a quién consultar (por qué, qué llevar, qué preguntar, en qué orden) y fuentes.
   Con un aviso fijo: es material para preparar la conversación con los profesionales.
@@ -36,6 +39,12 @@ PLANTEAMIENTO = "encuadre/planteamiento.json"
 PROPUESTA = "encuadre/propuesta_exploracion.json"
 UNION = "investigacion/union.json"
 PASO_AGRUPAR = "agrupar_hallazgos"
+PASO_REVISION = "revision_panel"
+PANEL_BASE = "investigacion/panel_base.json"
+PASO_ATAQUE = "ataque_exploracion"
+ATAQUE = "investigacion/ataque.json"
+VISTA = {"plausible": "plausible", "doubtful": "dudosa", "unlikely": "poco probable"}
+GRAVEDAD = {"critical": "crítica", "high": "alta", "medium": "media", "low": "baja"}
 AGRUPACION = "investigacion/agrupacion.json"
 LISTAS_AGRUPABLES = {"hipotesis": "hypotheses", "tratamientos": "treatments", "ensayos": "trials",
                      "especialistas": "specialists"}
@@ -278,7 +287,7 @@ def unir(run: Ejecucion) -> dict:
                 salida.append(k)
         return salida
 
-    for modelo, n, datos in _respuestas(run):
+    for modelo, n, datos in _respuestas(run) + _panel_como_ronda(run):
         for r in datos.get("references") or []:
             if isinstance(r, dict) and (k := _clave_ref(r)):
                 previa = refs.setdefault(k, {"clave": k, "estado": "no comprobada", "modelos": []})
@@ -308,6 +317,7 @@ def unir(run: Ejecucion) -> dict:
         for h in datos.get("hypotheses") or []:
             def mas_h(e, h=h):
                 e.setdefault("verosimilitud", []).append(h.get("likelihood") or "")
+                _anadir(e.setdefault("del_panel", []), [h.get("_panel") or ""])
                 for campo, origen in (("apoya", "supports"), ("en_contra", "against"), ("pruebas", "tests")):
                     _anadir(e.setdefault(campo, []), h.get(origen))
             fundir(union["hipotesis"], h["name"], h, mas_h)
@@ -317,7 +327,9 @@ def unir(run: Ejecucion) -> dict:
                 _anadir(e.setdefault("para", []), [nombres_h.get(t.get("for"), t.get("for") or "")])
                 _anadir(e.setdefault("evidencia", []), [t.get("evidence") or ""])
                 _anadir(e.setdefault("notas", []), [t.get("note") or ""])
-                e["experimental"] = bool(e.get("experimental") or t.get("experimental"))
+                e.setdefault("votos_experimental", []).append(bool(t.get("experimental")))
+                e["experimental"] = 2 * sum(e["votos_experimental"]) > len(e["votos_experimental"])   # mayoría
+                _anadir(e.setdefault("del_panel", []), [t.get("_panel") or ""])
             fundir(union["tratamientos"], t["name"], t, mas_t)
         for e_ in datos.get("trials") or []:
             def mas_e(e, x=e_):
@@ -357,17 +369,19 @@ def unir(run: Ejecucion) -> dict:
 def _fundir_dos(a: dict, b: dict) -> None:
     """Junta ``b`` en ``a``: listas sin repetir, el nombre más corto que dice algo."""
     for k, v in b.items():
-        if k == "verosimilitud":
+        if k in ("verosimilitud", "votos_experimental"):
             a.setdefault(k, []).extend(v)
         elif isinstance(v, list):
             lista = a.setdefault(k, [])
             _anadir(lista, [x for x in v if isinstance(x, str)])
             lista.extend(x for x in v if not isinstance(x, str) and x not in lista)
         elif k == "experimental":
-            a[k] = bool(a.get(k) or v)
+            pass
         elif k not in a or not a[k]:
             a[k] = v
     a["nombre"] = min(a["variantes"], key=lambda v: (len(_significativas(_norm(v))) < 2, len(v)))
+    if a.get("votos_experimental"):
+        a["experimental"] = 2 * sum(a["votos_experimental"]) > len(a["votos_experimental"])
 
 
 def _aplicar_agrupacion(union: dict, agrupacion: dict) -> None:
@@ -426,7 +440,149 @@ def resumen_para_ronda(run: Ejecucion) -> dict:
             "gaps": u["huecos"]}
 
 
+# --- revisión del panel y atacante (entrega 3) ---------------------------------------------------------
+def _ruta_revision(ranura: str) -> str:
+    return f"investigacion/panel/{ranura}.json"
+
+
+def ranuras_revision(f: dict) -> list[str]:
+    """«S2-3»: tercer revisor de la segunda especialidad. Nunca dice qué modelo es."""
+    return [f"S{i}-{k}" for i in range(1, len(f["panel"]) + 1) for k in (1, 2, 3)]
+
+
+def preparar_revision_panel(run: Ejecucion) -> None:
+    """Cada especialidad del panel la revisan los tres modelos por separado, con búsqueda web.
+    Los hallazgos llevan ids (H1, T1…) guardados aparte para leer las valoraciones después."""
+    from tresia.motor.llamadas import asignacion_ciega
+    f, u = ficha(run), unir(run)
+    base = {f"H{i}": h["nombre"] for i, h in enumerate(u["hipotesis"], start=1)}
+    base |= {f"T{i}": t["nombre"] for i, t in enumerate(u["tratamientos"], start=1)}
+    run.escribir(PANEL_BASE, base)
+    hallazgos = {
+        "hypotheses": [{"id": f"H{i}", "name": h["nombre"], "brought_by": f"{h['fuentes']} of 3",
+                        "supports": h.get("apoya", [])[:3], "against": h.get("en_contra", [])[:3]}
+                       for i, h in enumerate(u["hipotesis"], start=1)],
+        "treatments": [{"id": f"T{i}", "name": t["nombre"], "for": t.get("para", []), "evidence": t.get("evidencia", []),
+                        "experimental": bool(t.get("experimental"))} for i, t in enumerate(u["tratamientos"], start=1)],
+        "trials": [{"title": e["nombre"], "registry_id": e.get("registro", "")} for e in u["ensayos"]]}
+    for i, p in enumerate(f["panel"], start=1):
+        asignacion = asignacion_ciega(run, f"panel_{i}", ["1", "2", "3"])
+        entradas = {"specialty": p["especialidad"], "why": p["por_que"], "case": _caso(f), "findings": hallazgos}
+        for k in ("1", "2", "3"):
+            ranura = f"S{i}-{k}"
+            manual.preparar_ficha(run, PASO_REVISION, ranura, "specialist-review", entradas, _ruta_revision(ranura),
+                                  asignado=asignacion[k])
+    with run.cerrojo:
+        for r in run.estado["pendientes"][PASO_REVISION].values():
+            r["web"] = True
+        run.guardar()
+
+
+def _revisiones(run: Ejecucion) -> list[tuple[str, dict, dict]]:
+    """(modelo, especialidad de la ficha, datos) de cada revisión recibida."""
+    f = ficha(run)
+    if not f:
+        return []
+    salida = []
+    for i, p in enumerate(f["panel"], start=1):
+        asignacion = run.estado.get("asignacion", {}).get(f"panel_{i}", {})
+        for k in ("1", "2", "3"):
+            ruta = _ruta_revision(f"S{i}-{k}")
+            if run.existe(ruta):
+                salida.append((asignacion.get(k, k), p, run.leer(ruta)))
+    return salida
+
+
+def _panel_como_ronda(run: Ejecucion) -> list[tuple[str, int, dict]]:
+    """Lo que el panel echa en falta entra en la unión como una ronda más (ronda 0), con su
+    especialidad anotada: así también se agrupa y sus fuentes se comprueban."""
+    salida = []
+    for modelo, p, datos in _revisiones(run):
+        faltan = datos.get("missing") or []
+        salida.append((modelo, 0, {
+            "hypotheses": [{"name": m["name"], "likelihood": "", "supports": [m.get("why") or ""], "refs": m.get("refs"),
+                            "_panel": p["especialidad"]} for m in faltan if m.get("kind") == "hypothesis"],
+            "treatments": [{"name": m["name"], "note": m.get("why") or "", "refs": m.get("refs"),
+                            "_panel": p["especialidad"]} for m in faltan if m.get("kind") == "treatment"],
+            "references": datos.get("references") or []}))
+    return salida
+
+
+def vistas_del_panel(run: Ejecucion) -> dict[str, list[dict]]:
+    """Nombre del hallazgo (normalizado) → valoraciones de los especialistas."""
+    if not run.existe(PANEL_BASE):
+        return {}
+    base, salida = run.leer(PANEL_BASE), {}
+    for _, p, datos in _revisiones(run):
+        for a in datos.get("assessments") or []:
+            if a.get("id") in base and a.get("view") in VISTA:
+                salida.setdefault(_norm(base[a["id"]]), []).append(
+                    {"especialidad": p["especialidad"], "vista": a["view"], "por_que": a.get("why", ""),
+                     "prueba": a.get("test", "")})
+    return salida
+
+
+def _vistas_de(vistas: dict, x: dict) -> list[dict]:
+    salida = []
+    for v in x.get("variantes", [x["nombre"]]):
+        salida += vistas.get(_norm(v), [])
+    return salida
+
+
+def resumen_panel(run: Ejecucion) -> list[dict]:
+    """Por especialidad: alarmas, lo que añade, pruebas, preguntas y qué llevar (sin repetir)."""
+    por = {}
+    for _, p, datos in _revisiones(run):
+        e = por.setdefault(p["especialidad"], {"especialidad": p["especialidad"], "revisores": 0, "alarmas": [],
+                                                "anade": [], "pruebas": [], "preguntas": [], "llevar": []})
+        e["revisores"] += 1
+        e["alarmas"] += [x for x in datos.get("red_flags") or [] if isinstance(x, str)]
+        e["preguntas"] += [x for x in datos.get("questions") or [] if isinstance(x, str)]
+        e["llevar"] += [x for x in datos.get("bring") or [] if isinstance(x, str)]
+        for m in datos.get("missing") or []:
+            (e["pruebas"] if m.get("kind") == "test" else e["anade"]).append(m["name"])
+    return list(por.values())
+
+
+def preparar_ataque(run: Ejecucion) -> None:
+    """Un atacante (a ciegas, con búsqueda web) revisa el borrador del informe con el panel."""
+    from tresia.motor.llamadas import asignacion_ciega
+    f = ficha(run)
+    letra = asignacion_ciega(run, "ataque_exploracion", ["X", "Y", "Z"])["X"]
+    entradas = {
+        "objective": f"Help the owner prepare the consultations about this open question: {f['pregunta']}",
+        "object_to_validate": "The draft research report below (case type «Explore options»).",
+        "known_facts": {"key_facts": f["hechos"], "ruled_out": f["descartado"], "tried": f["probado"],
+                        "consulted": f["consultados"]},
+        "version": generar_informe(run, escribir=False),
+        "verifier_notes": "Sources and trial numbers are checked by the engine after this review.",
+        "owner_decisions": f["restricciones"],
+        "faces": [p["especialidad"] for p in f["panel"]],
+        "focus": ["Gaps and risks in the report, following the section «Explore options» case type."]}
+    manual.preparar_ficha(run, PASO_ATAQUE, "X", "attacker", entradas, ATAQUE, asignado=letra)
+    with run.cerrojo:
+        run.estado["pendientes"][PASO_ATAQUE]["X"]["web"] = True
+        run.guardar()
+
+
 # --- informe (§5) --------------------------------------------------------------------------------------
+def _lineas_panel(x: dict, vistas: dict) -> list[str]:
+    """«Panel: plausible para Reumatología y Genética; dudosa para Hematología.» y quién lo propuso."""
+    salida = []
+    if x.get("del_panel") and any(x["del_panel"]):
+        salida.append(f"   - Propuesto por el panel: {', '.join(p for p in x['del_panel'] if p)}.")
+    por_vista: dict[str, list[str]] = {}
+    for v in _vistas_de(vistas, x):
+        _anadir(por_vista.setdefault(v["vista"], []), [v["especialidad"]])
+    if por_vista:
+        partes = [f"{VISTA[k]} para {', '.join(por_vista[k])}" for k in VISTA if k in por_vista]
+        salida.append(f"   - Panel: {'; '.join(partes)}.")
+        dudas = [f"{v['especialidad']}: {v['por_que']}" for v in _vistas_de(vistas, x)
+                 if v["vista"] in ("doubtful", "unlikely") and v["por_que"]]
+        salida += [f"     - {d}" for d in list(dict.fromkeys(dudas))[:3]]
+    return salida
+
+
 def _fuentes(x: dict) -> str:
     return "una sola fuente" if x["una_sola_fuente"] else f"la trajeron {x['fuentes']} de 3 investigadores"
 
@@ -436,9 +592,23 @@ def _citas(u: dict, claves: list[str]) -> str:
     return (" Fuentes: " + ", ".join(f"[{n}]" for n in numeros) + ".") if numeros else " Sin fuentes citadas."
 
 
-def _vinetas(titulo: str, xs: list[str]) -> list[str]:
-    xs = [x for x in xs if x]
-    return [f"  - {titulo}: " + "; ".join(xs)] if xs else []
+def _vinetas(titulo: str, xs: list[str], maximo: int = 4) -> list[str]:
+    """Una línea por concepto, con lo más repetido primero y un máximo: el detalle completo queda
+    en los archivos de la ejecución (investigacion/)."""
+    xs = _por_frecuencia([x for x in xs if x])
+    if not xs:
+        return []
+    resto = len(xs) - maximo
+    return [f"  - {titulo}: " + "; ".join(xs[:maximo]) + (f" (y {resto} más)" if resto > 0 else "")]
+
+
+def _por_frecuencia(xs: list[str]) -> list[str]:
+    """Junta frases parecidas (las dice más de un modelo) y las ordena de más a menos repetidas."""
+    grupos: list[list[str]] = []
+    for x in xs:
+        g = next((g for g in grupos if _mismo(g[0], x)), None)
+        (g.append(x) if g else grupos.append([x]))
+    return [min(g, key=len) for g in sorted(grupos, key=lambda g: -len(g))]
 
 
 ESTADO_ENSAYO = {"RECRUITING": "reclutando", "NOT_YET_RECRUITING": "todavía no recluta", "COMPLETED": "terminado",
@@ -446,9 +616,38 @@ ESTADO_ENSAYO = {"RECRUITING": "reclutando", "NOT_YET_RECRUITING": "todavía no 
                  "SUSPENDED": "suspendido", "ENROLLING_BY_INVITATION": "por invitación", "UNKNOWN": "estado desconocido"}
 
 
-def generar_informe(run: Ejecucion) -> str:
+def _resumen(run: Ejecucion, u: dict, vistas: dict) -> list[str]:
+    """Una página para leer primero: lo principal de cada sección, con el detalle debajo."""
+    from tresia.motor import busqueda
+    lineas = ["## En resumen", ""]
+    if u["hipotesis"]:
+        lineas.append("**Hipótesis principales:**")
+        for h in u["hipotesis"][:5]:
+            vista = {VISTA[v["vista"]] for v in _vistas_de(vistas, h)}
+            lineas.append(f"- {h['nombre']} ({_fuentes(h)}" + (f"; panel: {', '.join(sorted(vista))}" if vista else "") + ").")
+        lineas.append("")
+    if u["tratamientos"]:
+        lineas.append("**Tratamientos más citados:** " + "; ".join(
+            t["nombre"] + (" (experimental)" if t.get("experimental") else "") for t in u["tratamientos"][:5]) + ".")
+        lineas.append("")
+    ensayos = busqueda.estados(run)["ensayos"]
+    reclutan = [e for e in u["ensayos"] if ensayos.get((e.get("registro") or "").strip().upper(), {}).get("estado")
+                in ("RECRUITING", "NOT_YET_RECRUITING")]
+    if reclutan:
+        lineas += ["**Ensayos que reclutan o van a reclutar:** " + "; ".join(
+            f"{e['nombre']} ({e['registro']})" for e in reclutan[:5]) + ".", ""]
+    if u["especialistas"]:
+        lineas += ["**Consultas más señaladas:** " + "; ".join(s["nombre"] for s in u["especialistas"][:4]) + ".", ""]
+    if run.existe(ATAQUE) and (a := run.leer(ATAQUE)).get("verdict_reason"):
+        lineas += [f"**Revisión crítica:** {a['verdict_reason']}", ""]
+    return lineas
+
+
+def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
+    """El informe §5. Con ``escribir=False`` es el borrador que lee el atacante."""
     from tresia.motor import busqueda
     f, u = ficha(run), unir(run)
+    vistas = vistas_del_panel(run)
     lineas = [f"# Informe: {run.estado['nombre']}", "", AVISO, "",
               f"**Pregunta.** {f['pregunta']}", "",
               f"Investigación: {rondas_hechas(run)} ronda(s) de 3 investigadores. Es una unión, no una votación: "
@@ -457,6 +656,7 @@ def generar_informe(run: Ejecucion) -> str:
         lineas += ["El caso está anonimizado: los modelos solo vieron los marcadores. Puedes leer este informe con los "
                    "datos reales solo en este PC.", ""]
 
+    lineas += _resumen(run, u, vistas) if escribir else []
     lineas += ["## 1. Hipótesis", ""]
     if not u["hipotesis"]:
         lineas += ["Ninguna.", ""]
@@ -466,6 +666,7 @@ def generar_informe(run: Ejecucion) -> str:
                       + _citas(u, h["refs"]))
         lineas += _vinetas("A favor", h.get("apoya", [])) + _vinetas("En contra", h.get("en_contra", []))
         lineas += _vinetas("Prueba que la confirmaría o descartaría", h.get("pruebas", []))
+        lineas += _lineas_panel(h, vistas)
     lineas.append("")
 
     lineas += ["## 2. Tratamientos o soluciones descritos en la literatura", ""]
@@ -477,6 +678,7 @@ def generar_informe(run: Ejecucion) -> str:
         lineas.append(f"- **{t['nombre']}**{' (experimental)' if t.get('experimental') else ''}: "
                       f"{'para ' + para + '; ' if para else ''}evidencia: {ev}; {_fuentes(t)}." + _citas(u, t["refs"]))
         lineas += _vinetas("Nota", t.get("notas", []))
+        lineas += _lineas_panel(t, vistas)
     lineas.append("")
 
     lineas += ["## 3. Ensayos clínicos que podrían encajar", ""]
@@ -494,7 +696,21 @@ def generar_informe(run: Ejecucion) -> str:
         lineas += _vinetas("Por qué", e.get("por_que", []))
     lineas.append("")
 
-    lineas += ["## 4. A quién consultar", "",
+    panel_res = resumen_panel(run)
+    if panel_res:
+        lineas += ["## 4. Revisión del panel de especialistas", "",
+                   "Cada especialidad de tu panel la revisaron tres modelos por separado. Lo que echaron en falta ya "
+                   "está en las listas de arriba, marcado como propuesto por el panel.", ""]
+        for e in panel_res:
+            lineas.append(f"### {e['especialidad']}")
+            lineas += [x.lstrip() for x in _vinetas("Señales de alarma", e["alarmas"], 3)]
+            lineas += [x.lstrip() for x in _vinetas("Añade", e["anade"], 5)]
+            lineas += [x.lstrip() for x in _vinetas("Pruebas que sugiere", e["pruebas"], 5)]
+            lineas += [x.lstrip() for x in _vinetas("Qué preguntar", e["preguntas"], 5)]
+            lineas += [x.lstrip() for x in _vinetas("Qué llevar", e["llevar"], 4)]
+            lineas.append("")
+    n_sec = 5 if panel_res else 4
+    lineas += [f"## {n_sec}. A quién consultar", "",
                "No se nombran médicos ni centros concretos. El orden sugerido sale de lo que depende de otra consulta.", ""]
     panel = {_norm(p["especialidad"]): p for p in f["panel"]}
     for s in u["especialistas"]:
@@ -512,11 +728,34 @@ def generar_informe(run: Ejecucion) -> str:
                    + ", ".join(p["especialidad"] for p in sin_tratar) + ".", ""]
 
     if u["huecos"]:
-        lineas += ["## 5. Lo que sigue sin aclarar", ""] + [f"- {x}" for x in u["huecos"]] + [""]
+        n_sec += 1
+        huecos = _por_frecuencia(u["huecos"])
+        lineas += [f"## {n_sec}. Lo que sigue sin aclarar", ""] + [f"- {x}" for x in huecos[:10]]
+        lineas += ([f"- (y {len(huecos) - 10} más)"] if len(huecos) > 10 else []) + [""]
+    if escribir and run.existe(ATAQUE):
+        a = run.leer(ATAQUE)
+        n_sec += 1
+        lineas += [f"## {n_sec}. Huecos y riesgos que señala la revisión crítica", "",
+                   "Un modelo leyó el borrador de este informe buscando lo que falta, lo que contradice los hechos y "
+                   "lo que podría ser arriesgado.", ""]
+        if a.get("verdict_reason"):
+            lineas += [f"**Valoración:** {a['verdict_reason']}", ""]
+        orden = {"critical": 0, "high": 1, "medium": 2, "low": 3}
+        for h in sorted(a.get("findings") or [], key=lambda h: orden.get(h.get("severity"), 4)):
+            lineas.append(f"- **{h.get('name', '')}** (gravedad {GRAVEDAD.get(h.get('severity'), h.get('severity', ''))}"
+                          + (f"; {h['section']}" if h.get("section") else "") + f"): {h.get('problem', '')}")
+            if h.get("fix"):
+                lineas.append(f"  - Qué hacer: {h['fix']}")
+        if a.get("path_to_ready"):
+            lineas.append("- Para que el informe sirva: " + "; ".join(a["path_to_ready"]) + ".")
+        for ad in a.get("additions") or []:
+            lineas.append(f"- **Falta: {ad.get('name', '')}.** {ad.get('description', '')}"
+                          + (f" Por qué: {ad['why']}" if ad.get("why") else ""))
+        lineas.append("")
 
-    from tresia.motor import busqueda
     comprobacion = busqueda.estados(run)
-    estados_ref = {k: d.get("final", d.get("estado")) for k, d in comprobacion["referencias"].items()}
+    citadas = {k for clave in ("hipotesis", "tratamientos", "ensayos") for x in u[clave] for k in x["refs"]}
+    estados_ref = {k: d.get("final", d.get("estado")) for k, d in comprobacion["referencias"].items() if k in citadas}
     cuenta = {e: sum(1 for x in estados_ref.values() if x == e) for e in busqueda.ESTADOS}
     lineas += ["## Fuentes", "",
                "El motor buscó cada fuente en PubMed o Europe PMC y el verificador comparó su resumen con lo que se "
@@ -526,6 +765,8 @@ def generar_informe(run: Ejecucion) -> str:
                f"Existen sin resumen para comprobarlo: {cuenta['sin_resumen']}. "
                f"No encontradas: {cuenta['no_encontrada']}. Sin comprobar: {cuenta['no_comprobada']}.", ""]
     for r in u["referencias"]:
+        if r["clave"] not in citadas:          # listadas por un modelo, pero ningún hallazgo las usa
+            continue
         d = comprobacion["referencias"].get(r["clave"], {})
         if d.get("estado") == "existe" and d.get("hallado"):        # los datos reales, no los que recordó el modelo
             h = d["hallado"]
@@ -538,9 +779,10 @@ def generar_informe(run: Ejecucion) -> str:
                                     r.get("url", "")) if x)
         estado = busqueda.ESTADOS[estados_ref.get(r["clave"], "no_comprobada")]
         lineas.append(f"{r['n']}. {texto}{' (' + ids + ')' if ids else ''} — **{estado}**.")
-    if not u["referencias"]:
+    if not citadas:
         lineas.append("Ninguna.")
     lineas += ["", AVISO, ""]
     texto = "\n".join(lineas)
-    run.escribir("informe.md", texto)
+    if escribir:
+        run.escribir("informe.md", texto)
     return texto

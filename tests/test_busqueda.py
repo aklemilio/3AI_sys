@@ -91,11 +91,12 @@ def test_sin_busquedas_propuestas_no_se_para(tmp_path, monkeypatch):
 
 def test_agrupacion_del_verificador_y_numeros_raros(tmp_path):
     run = _con_ficha(tmp_path, "1")
-    v = Verificador({"hypotheses": [[1, 2], [2, 99]], "treatments": [[1]]})
+    v = Verificador({"hypotheses": [[2, 3], [3, 99]], "treatments": [[1]]})     # 1 es Schnitzler (del panel)
     rec = Recursos(modelos={l: Investigador(l) for l in "ABC"}, verificadores=lambda r, f: [(v, "verificador-falso")])
     avanzar(run, rec)
     u = run.leer(X.UNION)
-    assert len(u["hipotesis"]) == 1 and u["hipotesis"][0]["fuentes"] == 3            # Still + monogénico juntos
+    still = next(h for h in u["hipotesis"] if "Still" in h["nombre"])
+    assert len(u["hipotesis"]) == 2 and still["fuentes"] == 3                          # Still + monogénico juntos
     assert run.leer(X.AGRUPACION)["tratamientos"] == []                                # un grupo de uno no vale
     assert "task «group-findings»" in v.prompts[0] and "1. " in v.prompts[0]
 
@@ -146,3 +147,15 @@ def test_cita_inventada_no_verifica(tmp_path):
     run.escribir("investigacion/fuentes/F1.json", {"checks": [
         {"source": "1", "claim": "x", "verdict": "supports", "quote": "Anakinra cures everything."}]})
     assert busqueda.cerrar_comprobacion(run)["referencias"]["pmid:123456"]["final"] == "no_apoya"
+
+
+def test_gemini_reintenta_si_corta_por_recitacion(monkeypatch):
+    enviados = []
+    respuestas = [{"candidates": [{"finishReason": "RECITATION"}]},
+                  {"candidates": [{"content": {"parts": [{"text": "{}"}]}}]}]
+    monkeypatch.setattr(http, "leer_clave", lambda d: "k")
+    monkeypatch.setattr(http, "_post_json", lambda url, cuerpo, cab, t: enviados.append(cuerpo) or respuestas.pop(0))
+    texto, _ = http.AdaptadorGemini({"proveedor": "gemini", "tipo": "gemini", "modelo": "m", "url_base": "https://x",
+                                     "busqueda_web": True})._llamar("hola")
+    assert texto == "{}" and len(enviados) == 2
+    assert "own words" in enviados[1]["contents"][0]["parts"][0]["text"]

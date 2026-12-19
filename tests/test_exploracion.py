@@ -45,6 +45,26 @@ PANEL = {"question": "¿Qué explica los brotes febriles y qué opciones quedan?
          "panel": [{"specialty": "Reumatología", "why": "artritis"}, {"specialty": "Dermatología", "why": "erupción"}]}
 
 
+def revision(letra):
+    """Lo que devuelve un especialista del panel: valora H1 y echa en falta otra hipótesis."""
+    return {"assessments": [{"id": "H1", "view": "plausible" if letra != "C" else "doubtful",
+                             "why": "la ferritina encaja" if letra != "C" else "falta ferritina glicosilada"},
+                            {"id": "H99", "view": "plausible"}],
+            "missing": [{"kind": "hypothesis", "name": "Síndrome de Schnitzler", "why": "urticaria y fiebre", "refs": ["P1"]},
+                        {"kind": "test", "name": "Electroforesis de proteínas", "why": "buscar gammapatía"}],
+            "red_flags": ["Descartar síndrome de activación macrofágica si la ferritina sube mucho"],
+            "questions": ["¿Tiene sentido pedir IL-18?"], "bring": ["Ferritinas seriadas"],
+            "references": [{"id": "P1", "title": "Schnitzler syndrome review", "pmid": "555"}]}
+
+
+ATAQUE = {"effectiveness_review": {"result_needed": "Preparar las consultas", "parts": [], "can_decide_at_exit": "yes"},
+          "findings": [{"id": "A1", "name": "Falta descartar linfoma", "axis": "effectiveness", "severity": "high",
+                        "section": "Hipótesis", "problem": "No se plantea un linfoma", "fix": "Añadir la biopsia como pregunta"}],
+          "additions": [{"name": "Calendario de brotes", "description": "Registrar fechas de fiebre", "why": "ver periodicidad"}],
+          "verdict": "ready with conditions", "verdict_reason": "Sirve para preparar las consultas si se añade el linfoma.",
+          "path_to_ready": ["Añadir el linfoma"]}
+
+
 class Investigador(Adaptador):
     def __init__(self, letra):
         super().__init__({"proveedor": "falso", "tipo": "falso"})
@@ -52,7 +72,14 @@ class Investigador(Adaptador):
 
     def _llamar(self, prompt):
         self.prompts.append(prompt)
-        datos = PANEL if "task «panel»" in prompt else RONDA[self.letra]
+        if "task «panel»" in prompt:
+            datos = PANEL
+        elif "You review, as an experienced specialist" in prompt:
+            datos = revision(self.letra)
+        elif "You are the attacker" in prompt:
+            datos = ATAQUE
+        else:
+            datos = RONDA[self.letra]
         return json.dumps(datos, ensure_ascii=False), json.dumps(datos, ensure_ascii=False)
 
 
@@ -192,18 +219,33 @@ def test_flujo_completo_con_propuesta_rondas_e_informe(tmp_path):
     assert not any(re.search(r"\b[ABC]\b\s*brought", p) for p in segunda)                 # nunca quién trajo qué
 
     u = run.leer(X.UNION)
-    still = u["hipotesis"][0]
+    still = next(h for h in u["hipotesis"] if "Still" in h["nombre"])
     assert "Still del adulto" in still["nombre"] and still["fuentes"] == 2 and not still["una_sola_fuente"]
     mono = next(h for h in u["hipotesis"] if "monogénico" in h["nombre"])
     assert mono["una_sola_fuente"]
-    assert len(u["referencias"]) == 1 and len(u["referencias"][0]["modelos"]) == 2         # el mismo PMID se une
+    ref = next(r for r in u["referencias"] if r["clave"] == "pmid:123456")
+    assert len(ref["modelos"]) == 2                                                    # el mismo PMID se une
+    assert any(r["clave"] == "pmid:555" for r in u["referencias"])                     # y la del panel también entra
 
     informe = run.leer("informe.md")
     assert informe.count("No es un diagnóstico ni una indicación de tratamiento") == 2
     assert informe.index("Still del adulto") < informe.index("monogénico")
     assert "una sola fuente" in informe and "NCT00000001" in informe
     assert "### Enfermedades autoinflamatorias" in informe and "Después de: Reumatología" in informe
-    assert "Dermatología" in informe.split("## 4. A quién consultar")[1]           # del panel, sin tratar
+    assert "Dermatología" in informe.split("## 5. A quién consultar")[1]           # del panel, sin tratar
+    # Panel: 2 especialidades × 3 revisores; valoraciones por hallazgo y lo que añade, en la unión.
+    revisiones = [p for m in modelos.values() for p in m.prompts if "You review, as an experienced specialist" in p]
+    assert len(revisiones) == 6 and all("H1" in p for p in revisiones)
+    assert "Panel: plausible para Reumatología, Dermatología; dudosa para Reumatología, Dermatología." in informe
+    schn = next(h for h in u["hipotesis"] if "Schnitzler" in h["nombre"])
+    assert schn["del_panel"] == ["Reumatología", "Dermatología"]
+    assert "## 4. Revisión del panel de especialistas" in informe and "Electroforesis de proteínas" in informe
+    assert "Descartar síndrome de activación macrofágica" in informe
+    # Revisión crítica: lee el borrador (sin la sección crítica) y sus hallazgos entran en el informe.
+    ataques = [p for m in modelos.values() for p in m.prompts if "You are the attacker" in p]
+    assert len(ataques) == 1 and "Revisión del panel de especialistas" in ataques[0]
+    assert "**Falta descartar linfoma** (gravedad alta; Hipótesis)" in informe and "Qué hacer: Añadir la biopsia" in informe
+    assert "**Falta: Calendario de brotes.**" in informe and "Para que el informe sirva: Añadir el linfoma" in informe
     assert "**verificada**" in informe                        # existe y el resumen lo apoya, con cita
     assert "NCT00000001 (en ClinicalTrials.gov: reclutando; países: Spain)" in informe
 
@@ -258,7 +300,7 @@ def test_interfaz_de_punta_a_punta(app):
                                                       "rondas": "1"})
     esperar()
     _, pagina, _ = cliente.get(destino)
-    assert "¿Confirmas la ficha del caso?" in pagina and "3 llamadas a modelos" in pagina
+    assert "¿Confirmas la ficha del caso?" in pagina and "7 llamadas a modelos" in pagina
     cliente.post(f"{destino}/accion/confirmar_ficha")
     esperar()
     run = Ejecucion.abrir(carpeta)

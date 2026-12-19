@@ -96,11 +96,19 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                     if not busqueda.lanzadas(run, n):
                         busqueda.lanzar(run, n)
             exploracion.unir(run)
+            if (e := _paso_con_modelo(run, exploracion.PASO_REVISION, exploracion.preparar_revision_panel, recursos)):
+                e.detalle = "Revisión del panel de especialistas: " + e.detalle
+                return e
+            exploracion.unir(run)       # con lo que añadió el panel
             if (e := _paso_con_modelo(run, exploracion.PASO_AGRUPAR, exploracion.preparar_agrupacion, recursos)):
                 e.detalle = "Agrupar lo que es lo mismo: " + e.detalle
                 return e
             if not run.existe(exploracion.AGRUPACION):
                 exploracion.cerrar_agrupacion(run)
+            # La revisión crítica lee el borrador ya agrupado, con el panel.
+            if (e := _paso_con_modelo(run, exploracion.PASO_ATAQUE, exploracion.preparar_ataque, recursos)):
+                e.detalle = "Revisión crítica del borrador: " + e.detalle
+                return e
             if not run.existe(busqueda.REFERENCIAS):
                 busqueda.comprobar_existencia(run, run.leer(exploracion.UNION))
             if not busqueda.comprobacion_cerrada(run):
