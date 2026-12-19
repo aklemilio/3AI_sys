@@ -116,10 +116,27 @@ class Recursos:
     modelos: dict[str, Adaptador]                                     # «A», «B», «C»
     verificadores: Callable[[Ejecucion, str], list[tuple[Adaptador, str]]]
 
+    nivel: str = "normal"
+
     @classmethod
-    def desde_perfil(cls, perfil: dict) -> "Recursos":
+    def desde_perfil(cls, perfil: dict, nivel: str = "normal") -> "Recursos":
+        perfil = perfiles.aplicar_nivel(perfil, nivel)
         return cls(modelos={k: adaptadores.crear(d) for k, d in perfil["modelos"].items()},
-                   verificadores=lambda run, ficha: candidatos_verificador(run, perfil, ficha))
+                   verificadores=lambda run, ficha: candidatos_verificador(run, perfil, ficha), nivel=nivel)
+
+
+def nivel(run: Ejecucion) -> str:
+    """Nivel de los modelos de la ejecución (PROPUESTA-H14 §2): «normal» o «alto»."""
+    return run.estado.get("config", {}).get("nivel", "normal")
+
+
+def fijar_nivel(run: Ejecucion, valor: str, motivo: str = "") -> None:
+    if valor not in perfiles.NIVELES:
+        raise ValueError(f"Nivel desconocido: {valor!r}")
+    with run.cerrojo:
+        run.estado.setdefault("config", {})["nivel"] = valor
+        run.guardar()
+    run.registrar_decision(run.fase_actual, "nivel_modelos", {"nivel": valor, "motivo": motivo})
 
 
 AVISO_SOLO_LOCAL = ("Caso «solo local»: la ficha queda para el modo manual porque el modelo asignado no es local. "

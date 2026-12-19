@@ -43,6 +43,15 @@
       <label class="opcion"><input type="radio" name="modo" value="manual" {{ "checked" if sin_recursos }}>
         Manual: el motor prepara cada ficha y tú la copias en la web del modelo y pegas la respuesta.</label>
     </fieldset>
+    {% if niveles|length > 1 %}
+    <fieldset>
+      <legend>Nivel de los modelos</legend>
+      <label class="opcion"><input type="radio" name="nivel" value="normal" checked>
+        Normal: los modelos de siempre.</label>
+      <label class="opcion"><input type="radio" name="nivel" value="alto">
+        Alto: modelos más capaces, para preguntas complejas o delicadas. Es más lento y gasta bastante más cuota.</label>
+    </fieldset>
+    {% endif %}
     <label class="opcion"><input type="checkbox" name="solo_local" value="si">
       <strong>Solo local:</strong> el caso tiene datos de personas reales. Ninguna ficha sale hacia un modelo en la nube;
       lo que no pueda hacer un modelo local queda para el modo manual, con aviso.</label>

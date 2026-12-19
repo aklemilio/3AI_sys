@@ -5,6 +5,8 @@
 <h1>{{ nombre }}</h1>
 {% if solo_local %}<p class="mensaje aviso"><strong>Caso «solo local».</strong> Ninguna ficha sale hacia un modelo en la nube.
   Las que no puede hacer un modelo local quedan para el modo manual: no las pegues en un modelo en la nube.</p>{% endif %}
+{% if nivel == "Alto" %}<p class="contexto">Nivel de los modelos: <strong>Alto</strong>. Las llamadas tardan más y gastan más cuota.
+  El verificador del servidor no cambia.</p>{% endif %}
 {% if deriva_de %}<p class="contexto">Deriva de {% if deriva_de.existe %}<a href="/e/{{ deriva_de.carpeta }}">«{{ deriva_de.nombre }}»</a>{% else %}«{{ deriva_de.nombre }}» (ya no está en la carpeta){% endif %}.
   Motivo: {{ deriva_de.motivo }}</p>{% endif %}
 
