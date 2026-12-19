@@ -63,8 +63,47 @@
   </form>
   <form method="post" action="/e/{{ id }}/accion/cerrar_ingesta">
     {{ control() }}
-    <p class="consecuencia">Al cerrar la ingesta se pasa al encuadre. Si no la cierras, nada avanza.</p>
+    <p class="consecuencia">{% if t.anonimizar %}Al cerrar la ingesta se buscan los datos personales en local y revisas el texto
+      anonimizado antes de que salga nada.{% else %}Al cerrar la ingesta se pasa al encuadre.{% endif %} Si no la cierras, nada avanza.</p>
     <button>Cerrar la ingesta</button>
+  </form>
+
+{% elif t.tipo == "anonimizacion" %}
+  <h2>Revisa la anonimización</h2>
+  <p class="contexto">Los datos marcados se cambian por marcadores ([PACIENTE], [PROFESIONAL 1]...) y las fechas exactas por fechas
+    relativas{% if t.referencia_anio %} (el «año 0» es el de la fecha más antigua){% endif %}. La edad, el sexo y los datos clínicos o técnicos no se tocan.
+    <strong>Nada sale hacia ningún modelo hasta que lo apruebes.</strong> La tabla con los datos reales se queda en este PC.</p>
+  <p class="contexto">Aunque no haya nombres, una combinación rara de detalles puede identificar a alguien. Lee el texto entero.</p>
+  {% if t.avisos %}<div class="mensaje aviso"><ul>{% for a in t.avisos %}<li>{{ a }}</li>{% endfor %}</ul></div>{% endif %}
+  <form method="post" action="/e/{{ id }}/accion/anonimizacion_cambiar" class="apilado">
+    {{ control() }}
+    {% if t.marcas %}
+    <table class="tabla"><thead><tr><th>Dato real</th><th>Se cambia por</th><th>Tipo</th><th>Veces</th><th>Quién lo marcó</th><th></th></tr></thead><tbody>
+      {% for m in t.marcas %}<tr{% if not m.activa %} class="descartada"{% endif %}>
+        <td>{{ m.texto }}{% if m.variantes %}<br><small>También: {{ m.variantes|join(", ") }}</small>{% endif %}</td>
+        <td>{% if m.activa %}<code>{{ m.marcador }}</code>{% else %}<em>no se cambia</em>{% endif %}</td>
+        <td>{{ m.nombre_tipo }}</td><td>{{ m.veces }}</td><td>{{ m.origen|join(", ") }}</td>
+        <td>{% if m.activa %}<label class="opcion"><input type="checkbox" name="quitar" value="{{ m.id }}"> No cambiarlo</label>
+            {% else %}<label class="opcion"><input type="checkbox" name="restaurar" value="{{ m.id }}"> Volver a cambiarlo</label>{% endif %}</td>
+      </tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p>No se encontró ningún dato personal. Lee el texto y añade lo que falte.</p>{% endif %}
+    <fieldset><legend>Añadir un dato que falta</legend>
+      <label>Tal como está escrito en el material <input name="anadir_texto" maxlength="200"></label>
+      <label>Tipo <select name="anadir_tipo">{% for k, n in t.tipos.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+    </fieldset>
+    <button class="secundario">Guardar los cambios de las marcas</button>
+  </form>
+  <h3>Texto anonimizado</h3>
+  {% for m in t.materiales %}
+  <details{% if loop.first %} open{% endif %}><summary>{{ m.nombre }} ({{ m.cambios }} cambio{{ "s" if m.cambios != 1 }})</summary>
+    <pre class="anonimizado">{{ m.html }}</pre></details>
+  {% endfor %}
+  <form method="post" action="/e/{{ id }}/accion/anonimizacion_aprobar" class="apilado">
+    {{ control() }}
+    <label class="opcion"><input type="checkbox" name="revisado" value="si" required> He leído el texto anonimizado y no queda nada que identifique a nadie.</label>
+    <p class="consecuencia">Al aprobar, los materiales de la ejecución pasan a ser los anonimizados y empieza el encuadre. Si no apruebas, nada avanza.</p>
+    <button>Aprobar la anonimización</button>
   </form>
 
 {% elif t.tipo in ("encuadre", "ficha") %}

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from tresia.motor import asistido, encuadre, fase_a, fase_b, manual, pasos
+from tresia.motor import anonimizacion, asistido, encuadre, fase_a, fase_b, manual, pasos
 from tresia.motor.ejecucion import HECHA, Ejecucion
 from tresia.motor.informe import generar_informe
 
@@ -53,6 +53,12 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
             # Solo el cierre explícito: cambiar el modo o la marca «solo local» no cierra la ingesta.
             if not any(d["tipo"] == "ingesta_cerrada" for d in run.decisiones("ingesta")):
                 return Estado(fase, espera="dueno", detalle="Añade los materiales con su etiqueta y cierra la ingesta.")
+            if anonimizacion.activa(run) and not anonimizacion.aprobada(run):
+                # Nada sale hacia ningún modelo sin la revisión del dueño (PROPUESTA-H14 §3).
+                if not anonimizacion.propuesta(run):
+                    anonimizacion.proponer(run, recursos)
+                return Estado(fase, paso=anonimizacion.PASO, espera="dueno",
+                              detalle="Revisa la anonimización: quita o añade marcas y apruébala.")
             run.avanzar()
 
         elif fase == "encuadre":

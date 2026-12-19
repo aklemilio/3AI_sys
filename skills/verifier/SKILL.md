@@ -71,6 +71,10 @@ Output: {"contrast": [{"item": "...", "kind": "must_cover|constraint", "status":
 After the owner adopts a version. Rewrite it for the owner: plain language, no unnecessary jargon, one page at most (about 400 words), in the language of the text. Keep every step, decision, warning and open question; add nothing new. It is a reading aid derived from the adopted version and never replaces it.
 Output: {"text": "<the plain version in Markdown>"}
 
+### personal-data
+Only on the owner's computer side, before anything is anonymized. Find every piece of personal data in the text that could identify a real person: names of people (the main person of the case, other people, professionals such as doctors or lawyers), names of hospitals, clinics, companies and other organizations, towns and other places tied to the person, addresses, identity numbers, medical record or file numbers, phone numbers and e-mails. Do not mark ages, sex, illnesses, symptoms, tests, results, drugs, doses or treatments: they carry the meaning of the case and stay. Do not mark dates: the engine handles them. For each entity give "kind" and, in "mentions", every way it is written in the text (full name, surname alone, title and surname...), each copied exactly as it appears. The engine drops any mention it cannot find in the text. When unsure whether something identifies a person, mark it: the owner reviews the list.
+Output: {"entities": [{"kind": "patient|person|professional|center|organization|place|address|id_number|record_number|phone|email", "text": "...", "mentions": ["..."]}]}
+
 ## Rules
 - Never mark anything as verified without the source fragment.
 - Never accept counts reported by other models; the engine recounts.

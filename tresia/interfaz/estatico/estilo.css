@@ -136,3 +136,8 @@ blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--bor
   .dos-columnas { grid-template-columns: 1fr; }
   .dos-columnas aside { position: static; max-height: none; }
 }
+
+/* Anonimización (PROPUESTA-H14 §3) */
+pre.anonimizado { white-space: pre-wrap; word-wrap: break-word; max-height: 28rem; overflow: auto; font-family: inherit;
+  background: var(--fondo); padding: .75rem; border-radius: 6px; }
+tr.descartada td { color: #777; }

@@ -52,9 +52,16 @@
         Alto: modelos más capaces, para preguntas complejas o delicadas. Es más lento y gasta bastante más cuota.</label>
     </fieldset>
     {% endif %}
-    <label class="opcion"><input type="checkbox" name="solo_local" value="si">
-      <strong>Solo local:</strong> el caso tiene datos de personas reales. Ninguna ficha sale hacia un modelo en la nube;
-      lo que no pueda hacer un modelo local queda para el modo manual, con aviso.</label>
+    <fieldset>
+      <legend>¿El caso tiene datos de personas reales?</legend>
+      <label class="opcion"><input type="radio" name="datos_reales" value="no" checked> No.</label>
+      <label class="opcion"><input type="radio" name="datos_reales" value="anonimizar">
+        <strong>Anonimizar y continuar:</strong> al cerrar la ingesta se buscan los datos personales en local y revisas el texto
+        anonimizado. Los modelos solo ven ese texto; la tabla con los datos reales no sale de este PC.</label>
+      <label class="opcion"><input type="radio" name="datos_reales" value="solo_local">
+        <strong>Solo local:</strong> ninguna ficha sale hacia un modelo en la nube; lo que no pueda hacer un modelo local
+        queda para el modo manual, con aviso.</label>
+    </fieldset>
     <button>Crear</button>
   </form>
 </section>

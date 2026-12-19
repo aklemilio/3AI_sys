@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% block titulo %}Informe · {{ nombre }}{% endblock %}
 {% block contenido %}
+{% if anonimizada %}<p class="mensaje aviso">{% if real %}<strong>Con los datos reales.</strong> Esta versión es solo para leerla en este PC:
+  no la copies en ningún modelo ni la compartas. <a href="/e/{{ id }}/informe">Ver la versión anonimizada</a>
+  {% else %}Informe anonimizado: es lo que vieron los modelos. <a href="/e/{{ id }}/informe-real">Verlo con los datos reales (solo en este PC)</a>{% endif %}</p>{% endif %}
 {% if html %}<article class="documento">{{ html }}</article>
 {% else %}<h1>Informe</h1><p>El informe se genera al terminar la fase B.</p>{% endif %}
 {% endblock %}
