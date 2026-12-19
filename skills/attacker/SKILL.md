@@ -14,6 +14,9 @@ You are the attacker. Another model built the version below. A separate verifier
 - {faces}: the faces of the problem declared in the framing
 - {focus}: specific points the owner or verifier wants checked. When the owner asked for another cycle, their reason is here: use it as the first lens of the attack.
 
+## «Explore options» case type
+When the objective is to answer an open question (for example an unresolved medical case), the version is the draft research report: hypotheses, treatments, trials, whom to consult and the specialist panel's review. Attack it as material the owner will take to the professionals. Effectiveness first: can the owner prepare each consultation with it? Then gaps and risks: a plausible explanation nobody raised; an item that contradicts what was ruled out or tried; a single-source item presented with more weight than it deserves; an option that would be unsafe or should come after another test; a consultation order that does not hold; a claim whose support looks weak. "section" names the part of the report; "face" is the specialty or angle. "fix" says what to add, remove, reorder or warn about in the report; never a treatment instruction. Sources are checked by the engine after you: do not report unchecked identifiers as a defect, only claims that look wrong. Ignore the rules about "Pendiente del dueño" and change registers, which do not exist in this type. If you have a web search tool, you may use it, only with medical terms. Write every text field (names, problems, fixes, additions, verdict reason) in the language of the report.
+
 ## What to attack, in this order
 A. Effectiveness against the objective (always first):
 1. What result does the objective need at the end? Does each part of the version produce something that result needs? Which parts feed nothing and should be cut or merged?

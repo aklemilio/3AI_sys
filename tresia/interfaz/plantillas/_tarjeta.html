@@ -148,7 +148,10 @@
     <dt>Ya consultados</dt><dd>{{ lista(t.ficha.consultados) }}</dd>
     <dt>Restricciones</dt><dd>{{ lista(t.ficha.restricciones) }}</dd>
     <dt>Panel</dt><dd><ul>{% for p in t.ficha.panel %}<li><strong>{{ p.especialidad }}</strong>{% if p.por_que %}: {{ p.por_que }}{% endif %}</li>{% endfor %}</ul></dd>
-    <dt>Rondas</dt><dd>{{ t.ficha.rondas }} ({{ t.ficha.rondas * 3 }} llamadas a modelos)</dd>
+    <dt>Rondas</dt><dd>{{ t.ficha.rondas }}</dd>
+    <dt>Llamadas</dt><dd>{{ t.ficha.rondas * 3 + t.ficha.panel|length * 3 + 1 }} llamadas a modelos con búsqueda web
+      ({{ t.ficha.rondas * 3 }} de investigación, {{ t.ficha.panel|length * 3 }} de revisión del panel y 1 de revisión crítica),
+      más las del verificador</dd>
   </dl>
   <form method="post" action="/e/{{ id }}/accion/confirmar_ficha" class="apilado">
     {{ control() }}

@@ -72,7 +72,20 @@ class AdaptadorGemini(Adaptador):
             return False, f"No hay clave de Gemini (variable {self.definicion.get('clave_env')} o almacén de credenciales)."
         return True, ""
 
+    AVISO_RECITACION = ("\n\nWrite everything in your own words. Never copy sentences or long passages from web "
+                        "pages or articles; titles and identifiers of sources may be copied exactly.")
+
     def _llamar(self, prompt: str) -> tuple[str, str]:
+        try:
+            return self._llamar_una(prompt)
+        except AdaptadorError as e:
+            # Con búsqueda, Gemini corta la respuesta si copia texto de una web («RECITATION»,
+            # prueba del 19 dic 2026). Se reintenta una vez pidiendo que lo escriba con sus palabras.
+            if "RECITATION" not in str(e):
+                raise
+            return self._llamar_una(prompt + self.AVISO_RECITACION)
+
+    def _llamar_una(self, prompt: str) -> tuple[str, str]:
         ok, motivo = self.disponible()
         if not ok:
             raise AdaptadorError(motivo)
