@@ -157,6 +157,24 @@
   </form>
   <form method="post" action="/e/{{ id }}/accion/explorar_cambiar">{{ control() }}<button class="secundario">Cambiar la ficha</button></form>
 
+{% elif t.tipo == "busquedas" %}
+  <h2>Búsquedas del motor tras la ronda {{ t.ronda }}</h2>
+  <p class="contexto">Los investigadores propusieron estas búsquedas. El motor las lanzará en PubMed, Europe PMC y
+    ClinicalTrials.gov (solo ensayos que reclutan o van a reclutar) y la ronda siguiente recibirá los resultados.
+    Solo salen estos términos: nada del caso. Quita las que no quieras y añade otras si hace falta (máximo {{ t.maximo }}).</p>
+  {% if t.descartadas %}<p class="aviso">Se descartaron {{ t.descartadas }} búsqueda(s) porque llevaban datos del caso.</p>{% endif %}
+  <form method="post" action="/e/{{ id }}/accion/busquedas_aprobar" class="apilado">
+    {{ control() }}
+    <input type="hidden" name="ronda" value="{{ t.ronda }}">
+    {% for c in t.propuestas %}
+      <label class="opcion"><input type="checkbox" name="elegidas" value="{{ c }}" checked> {{ c }}</label>
+    {% endfor %}
+    <label>Otras búsquedas, una por línea, en inglés y solo con términos médicos (opcional)
+      <textarea name="nuevas" rows="3"></textarea></label>
+    <p class="consecuencia">Al aprobar, el motor lanza las búsquedas marcadas. Si no marcas ninguna, la investigación sigue sin ellas.</p>
+    <button>Aprobar y lanzar</button>
+  </form>
+
 {% elif t.tipo in ("encuadre", "ficha") %}
   {% if t.tipo == "ficha" %}
     <h2>¿Confirmas la ficha del caso?</h2>

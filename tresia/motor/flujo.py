@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from tresia.motor import anonimizacion, asistido, encuadre, exploracion, fase_a, fase_b, manual, pasos
+from tresia.motor import anonimizacion, asistido, busqueda, encuadre, exploracion, fase_a, fase_b, manual, pasos
 from tresia.motor.ejecucion import HECHA, Ejecucion
 from tresia.motor.informe import generar_informe
 
@@ -83,7 +83,32 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                                           lambda r, n=n: exploracion.preparar_ronda(r, n), recursos)):
                     e.detalle = f"Ronda {n} de {f['rondas']}: " + e.detalle
                     return e
+                if n < f["rondas"]:
+                    # Búsquedas del motor entre rondas: el dueño ve la lista antes de que salga nada.
+                    r_ = busqueda.registro(run, n) or busqueda.proponer(run, n)
+                    if r_["aprobadas"] is None:
+                        if not r_["propuestas"]:
+                            busqueda.aprobar(run, n, [])
+                        else:
+                            return Estado(fase, paso=busqueda.paso_busquedas(n), espera="dueno",
+                                          detalle=f"Ronda {n} de {f['rondas']} hecha. Revisa las búsquedas que el motor "
+                                                  "lanzará en PubMed, Europe PMC y ClinicalTrials.gov y apruébalas.")
+                    if not busqueda.lanzadas(run, n):
+                        busqueda.lanzar(run, n)
             exploracion.unir(run)
+            if (e := _paso_con_modelo(run, exploracion.PASO_AGRUPAR, exploracion.preparar_agrupacion, recursos)):
+                e.detalle = "Agrupar lo que es lo mismo: " + e.detalle
+                return e
+            if not run.existe(exploracion.AGRUPACION):
+                exploracion.cerrar_agrupacion(run)
+            if not run.existe(busqueda.REFERENCIAS):
+                busqueda.comprobar_existencia(run, run.leer(exploracion.UNION))
+            if not busqueda.comprobacion_cerrada(run):
+                if busqueda.hay_que_comparar(run) and (
+                        e := _paso_con_modelo(run, busqueda.PASO_FUENTES, busqueda.preparar_comprobacion, recursos)):
+                    e.detalle = "Comprobar las fuentes: " + e.detalle
+                    return e
+                busqueda.cerrar_comprobacion(run)
             run.avanzar()
 
         elif fase == "encuadre":

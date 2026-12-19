@@ -58,6 +58,12 @@ def aplicar_nivel(perfil: dict, nivel: str = "normal") -> dict:
     return salida
 
 
+def aplicar_web(perfil: dict) -> dict:
+    """Los modelos de la rotación con su búsqueda web (sección ``[web]``), encima del nivel."""
+    web = perfil.get("web", {}).get("modelos", {})
+    return {k: _fusionar(d, web.get(k, {})) for k, d in perfil.get("modelos", {}).items()}
+
+
 def identidad(definicion: dict) -> str:
     """Identidad de un modelo para comprobar que el respaldo no está en la rotación."""
     base = f"{definicion.get('proveedor', '')}:{definicion.get('modelo', '') or definicion.get('ejecutable', '')}"

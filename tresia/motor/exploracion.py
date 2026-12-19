@@ -11,9 +11,13 @@ rondas → informe.
   investigador puede proponerla (tarea ``panel``); el dueño la corrige y la confirma (⛔).
 - **Investigación.** Tres investigadores (A, B y C, a ciegas) por ronda. Desde la segunda
   ronda cada uno ve la unión de lo que encontraron todos y sigue esas pistas.
+- **Búsqueda.** Los investigadores buscan en internet (cada uno con su herramienta) y, entre
+  ronda y ronda, el motor lanza en PubMed, Europe PMC y ClinicalTrials.gov las búsquedas que
+  el dueño aprobó (``busqueda.py``).
 - **Unión, no votación.** Lo que trae un solo modelo no se descarta: sale como «una sola
-  fuente». Las referencias quedan «no comprobadas» hasta que el motor las verifique
-  (entrega 2: búsqueda estructurada y comprobación de cada identificador).
+  fuente». El verificador junta lo que es lo mismo escrito de otra forma (``group-findings``).
+  Cada referencia se busca por su identificador y el verificador compara su resumen con lo
+  que se afirma de ella (``source-check``).
 - **Informe (§5).** Hipótesis ordenadas con sus fuentes, tratamientos o soluciones descritos,
   ensayos, a quién consultar (por qué, qué llevar, qué preguntar, en qué orden) y fuentes.
   Con un aviso fijo: es material para preparar la conversación con los profesionales.
@@ -31,6 +35,10 @@ PASO_PANEL = "exploracion_panel"
 PLANTEAMIENTO = "encuadre/planteamiento.json"
 PROPUESTA = "encuadre/propuesta_exploracion.json"
 UNION = "investigacion/union.json"
+PASO_AGRUPAR = "agrupar_hallazgos"
+AGRUPACION = "investigacion/agrupacion.json"
+LISTAS_AGRUPABLES = {"hipotesis": "hypotheses", "tratamientos": "treatments", "ensayos": "trials",
+                     "especialistas": "specialists"}
 RANURAS = ("I1", "I2", "I3")
 RONDAS_POR_DEFECTO = 3
 MAX_RONDAS = 5
@@ -169,9 +177,16 @@ def preparar_ronda(run: Ejecucion, n: int) -> None:
     entradas = {"round": f"{n} of {f['rondas']}", "case": _caso(f), "materials": _materiales(run)}
     if n > 1:
         entradas["previous_findings"] = resumen_para_ronda(run)
+        from tresia.motor import busqueda
+        if resultados := busqueda.resultados_para_ronda(run, n - 1):
+            entradas["engine_search_results"] = resultados
     for r in RANURAS:
         manual.preparar_ficha(run, paso_ronda(n), r, "researcher", entradas, _ruta(n, r), tarea="round",
                               asignado=asignacion[r])
+    with run.cerrojo:          # los investigadores buscan en internet (PROPUESTA-H14 §4)
+        for r in RANURAS:
+            run.estado["pendientes"][paso_ronda(n)][r]["web"] = True
+        run.guardar()
 
 
 def rondas_hechas(run: Ejecucion) -> int:
@@ -270,6 +285,7 @@ def unir(run: Ejecucion) -> dict:
                 for campo in ("title", "authors", "year", "journal", "pmid", "doi", "url"):
                     if r.get(campo) and not previa.get(campo):
                         previa[campo] = str(r[campo])
+                _anadir(previa.setdefault("titulos", []), [str(r.get("title") or "")])
                 if modelo not in previa["modelos"]:
                     previa["modelos"].append(modelo)
 
@@ -319,6 +335,8 @@ def unir(run: Ejecucion) -> dict:
         _anadir(union["busquedas"], datos.get("searches"))
         _anadir(union["huecos"], datos.get("gaps"))
 
+    if run.existe(AGRUPACION):
+        _aplicar_agrupacion(union, run.leer(AGRUPACION))
     for clave in ("hipotesis", "tratamientos", "ensayos", "especialistas"):
         for x in union[clave]:
             x["fuentes"] = len(x["modelos"])
@@ -334,6 +352,64 @@ def unir(run: Ejecucion) -> dict:
     union["numeros"] = numeradas
     run.escribir(UNION, union)
     return union
+
+
+def _fundir_dos(a: dict, b: dict) -> None:
+    """Junta ``b`` en ``a``: listas sin repetir, el nombre más corto que dice algo."""
+    for k, v in b.items():
+        if k == "verosimilitud":
+            a.setdefault(k, []).extend(v)
+        elif isinstance(v, list):
+            lista = a.setdefault(k, [])
+            _anadir(lista, [x for x in v if isinstance(x, str)])
+            lista.extend(x for x in v if not isinstance(x, str) and x not in lista)
+        elif k == "experimental":
+            a[k] = bool(a.get(k) or v)
+        elif k not in a or not a[k]:
+            a[k] = v
+    a["nombre"] = min(a["variantes"], key=lambda v: (len(_significativas(_norm(v))) < 2, len(v)))
+
+
+def _aplicar_agrupacion(union: dict, agrupacion: dict) -> None:
+    """Grupos del verificador, guardados por nombre: siguen valiendo cuando la unión se rehace."""
+    for clave in LISTAS_AGRUPABLES:
+        for grupo in agrupacion.get(clave, []):
+            nombres = {_norm(n) for n in grupo}
+            miembros = [x for x in union[clave] if nombres & {_norm(v) for v in x["variantes"]}]
+            for otro in miembros[1:]:
+                _fundir_dos(miembros[0], otro)
+                union[clave].remove(otro)
+
+
+def preparar_agrupacion(run: Ejecucion) -> str:
+    """Ficha del verificador: las listas numeradas de la unión, para juntar lo que sea lo mismo."""
+    u = unir(run)
+    entradas = {LISTAS_AGRUPABLES[k]: [f"{i}. {x['nombre']}" for i, x in enumerate(u[k], start=1)]
+                for k in LISTAS_AGRUPABLES}
+    manual.preparar_ficha(run, PASO_AGRUPAR, "V", "verifier", entradas, "investigacion/agrupacion_respuesta.json",
+                          tarea="group-findings", asignado="verificador")
+    return "V"
+
+
+def cerrar_agrupacion(run: Ejecucion) -> dict:
+    """Pasa los números del verificador a nombres y rehace la unión con ellos. Números fuera de
+    rango o repetidos se ignoran: el verificador agrupa, no inventa elementos."""
+    u = run.leer(UNION)
+    ruta = "investigacion/agrupacion_respuesta.json"
+    respuesta = run.leer(ruta) if run.existe(ruta) else {}
+    agrupacion = {}
+    for clave, ingles in LISTAS_AGRUPABLES.items():
+        usados, grupos = set(), []
+        for g in respuesta.get(ingles) or []:
+            validos = [i for i in dict.fromkeys(g) if isinstance(i, int) and 1 <= i <= len(u[clave]) and i not in usados]
+            if len(validos) >= 2:
+                usados.update(validos)
+                grupos.append([v for i in validos for v in u[clave][i - 1]["variantes"]])
+        agrupacion[clave] = grupos
+    run.escribir(AGRUPACION, agrupacion)
+    run.registrar_decision("investigacion", "agrupacion_hallazgos",
+                           {k: len(v) for k, v in agrupacion.items()})
+    return unir(run)
 
 
 def resumen_para_ronda(run: Ejecucion) -> dict:
@@ -365,7 +441,13 @@ def _vinetas(titulo: str, xs: list[str]) -> list[str]:
     return [f"  - {titulo}: " + "; ".join(xs)] if xs else []
 
 
+ESTADO_ENSAYO = {"RECRUITING": "reclutando", "NOT_YET_RECRUITING": "todavía no recluta", "COMPLETED": "terminado",
+                 "ACTIVE_NOT_RECRUITING": "activo, sin reclutar", "TERMINATED": "interrumpido", "WITHDRAWN": "retirado",
+                 "SUSPENDED": "suspendido", "ENROLLING_BY_INVITATION": "por invitación", "UNKNOWN": "estado desconocido"}
+
+
 def generar_informe(run: Ejecucion) -> str:
+    from tresia.motor import busqueda
     f, u = ficha(run), unir(run)
     lineas = [f"# Informe: {run.estado['nombre']}", "", AVISO, "",
               f"**Pregunta.** {f['pregunta']}", "",
@@ -379,7 +461,7 @@ def generar_informe(run: Ejecucion) -> str:
     if not u["hipotesis"]:
         lineas += ["Ninguna.", ""]
     for i, h in enumerate(u["hipotesis"], start=1):
-        v = [VEROSIMILITUD.get(x, x) for x in h["verosimilitud"] if x]
+        v = list(dict.fromkeys(VEROSIMILITUD.get(x, x) for x in h["verosimilitud"] if x))     # sin repetir
         lineas.append(f"{i}. **{h['nombre']}** ({_fuentes(h)}; verosimilitud: {', '.join(v) or 'sin valorar'})."
                       + _citas(u, h["refs"]))
         lineas += _vinetas("A favor", h.get("apoya", [])) + _vinetas("En contra", h.get("en_contra", []))
@@ -399,9 +481,15 @@ def generar_informe(run: Ejecucion) -> str:
 
     lineas += ["## 3. Ensayos clínicos que podrían encajar", ""]
     if not u["ensayos"]:
-        lineas += ["Ninguno encontrado (sin búsqueda en registros en esta versión).", ""]
+        lineas += ["Ninguno encontrado.", ""]
     for e in u["ensayos"]:
-        lineas.append(f"- **{e['nombre']}**{' — ' + e['registro'] if e.get('registro') else ''} ({_fuentes(e)})."
+        reg = (e.get("registro") or "").strip().upper()
+        c = busqueda.estados(run)["ensayos"].get(reg)
+        comprobado = ("" if not reg else " (número no comprobado)" if c is None else
+                      " (no existe en ClinicalTrials.gov)" if not c["existe"] else
+                      f" (en ClinicalTrials.gov: {ESTADO_ENSAYO.get(c['estado'], c['estado'].lower())}"
+                      + (f"; países: {', '.join(c['paises'][:6])}" if c.get("paises") else "") + ")")
+        lineas.append(f"- **{e['nombre']}**{' — ' + e['registro'] if e.get('registro') else ''}{comprobado} ({_fuentes(e)})."
                       + _citas(u, e["refs"]))
         lineas += _vinetas("Por qué", e.get("por_que", []))
     lineas.append("")
@@ -426,15 +514,30 @@ def generar_informe(run: Ejecucion) -> str:
     if u["huecos"]:
         lineas += ["## 5. Lo que sigue sin aclarar", ""] + [f"- {x}" for x in u["huecos"]] + [""]
 
+    from tresia.motor import busqueda
+    comprobacion = busqueda.estados(run)
+    estados_ref = {k: d.get("final", d.get("estado")) for k, d in comprobacion["referencias"].items()}
+    cuenta = {e: sum(1 for x in estados_ref.values() if x == e) for e in busqueda.ESTADOS}
     lineas += ["## Fuentes", "",
-               "Ninguna fuente está comprobada todavía: los investigadores no tenían acceso a internet y los "
-               "identificadores pueden estar mal. Compruébalas antes de llevarlas a una consulta.", ""]
+               "El motor buscó cada fuente en PubMed o Europe PMC y el verificador comparó su resumen con lo que se "
+               "afirma de ella. «Verificada» quiere decir que el resumen lo dice, no que el estudio sea bueno ni que "
+               "sirva para tu caso. Lee el artículo antes de llevarlo a una consulta.", "",
+               f"Verificadas: {cuenta['verificada']}. Existen pero no apoyan lo que se afirma: {cuenta['no_apoya']}. "
+               f"Existen sin resumen para comprobarlo: {cuenta['sin_resumen']}. "
+               f"No encontradas: {cuenta['no_encontrada']}. Sin comprobar: {cuenta['no_comprobada']}.", ""]
     for r in u["referencias"]:
+        d = comprobacion["referencias"].get(r["clave"], {})
+        if d.get("estado") == "existe" and d.get("hallado"):        # los datos reales, no los que recordó el modelo
+            h = d["hallado"]
+            r = {**r, "title": h.get("title") or r.get("title", ""), "journal": h.get("journal") or r.get("journal", ""),
+                 "year": h.get("year") or r.get("year", ""), "pmid": h.get("pmid") or r.get("pmid", ""),
+                 "doi": h.get("doi") or r.get("doi", "")}
         partes = [r.get("authors", ""), r.get("title", ""), r.get("journal", ""), r.get("year", "")]
         texto = ". ".join(p for p in partes if p) or r["clave"]
         ids = ", ".join(x for x in (f"PMID {r['pmid']}" if r.get("pmid") else "", f"DOI {r['doi']}" if r.get("doi") else "",
                                     r.get("url", "")) if x)
-        lineas.append(f"{r['n']}. {texto}{' (' + ids + ')' if ids else ''} — **{r['estado']}**.")
+        estado = busqueda.ESTADOS[estados_ref.get(r["clave"], "no_comprobada")]
+        lineas.append(f"{r['n']}. {texto}{' (' + ids + ')' if ids else ''} — **{estado}**.")
     if not u["referencias"]:
         lineas.append("Ninguna.")
     lineas += ["", AVISO, ""]
