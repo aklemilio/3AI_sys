@@ -25,7 +25,7 @@ import shutil
 from pathlib import Path
 
 from tresia.motor import consumo
-from tresia.motor.ejecucion import _CLAVES, EN_CURSO, FASES, HECHA, PENDIENTE, Ejecucion, _ahora
+from tresia.motor.ejecucion import _CLAVES, EN_CURSO, FASES, HECHA, NO_APLICA, PENDIENTE, Ejecucion, _ahora
 
 SALIDAS = ("otro_ciclo", "reabrir", "reiniciar")
 REABRIBLES = ("encuadre", "linea_base", "fase_a", "criba", "cartera")
@@ -36,6 +36,7 @@ NOMBRE_FASE = {k: n for k, n, _ in FASES}
 ARCHIVOS = {
     "ingesta": ["materiales", "anonimizacion"],      # con la tabla: no sale del PC
     "encuadre": ["ficha.json", "encuadre"],
+    "investigacion": ["investigacion"],
     "linea_base": ["linea_base.json"],
     "fase_a": ["faseA/E1.json", "faseA/E2.json", "faseA/E3.json"],
     "verificacion_a": ["faseA/verificacion.json"],
@@ -167,6 +168,8 @@ def derivar(run: Ejecucion, salida: str, motivo: str, desde: str | None = None) 
     with nueva.cerrojo:
         e = nueva.estado
         for k in _CLAVES:
+            if e["fases"].get(k) == NO_APLICA:
+                continue
             e["fases"][k] = HECHA if k in conservadas and k != destino else PENDIENTE
         e["fases"][destino] = EN_CURSO
         e["fase_actual"] = destino

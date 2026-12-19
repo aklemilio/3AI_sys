@@ -21,6 +21,7 @@ from pathlib import Path
 FASES: list[tuple[str, str, bool]] = [
     ("ingesta", "Ingesta de materiales", False),
     ("encuadre", "Encuadre y ficha del caso", True),
+    ("investigacion", "Investigación en rondas", False),
     ("linea_base", "Línea base", False),
     ("fase_a", "Fase A: abrir opciones", False),
     ("verificacion_a", "Verificación de la fase A", False),
@@ -35,6 +36,24 @@ _CLAVES = [f[0] for f in FASES]
 _NECESITA_DUENO = {f[0] for f in FASES if f[2]}
 
 PENDIENTE, EN_CURSO, ESPERA_DUENO, HECHA = "pendiente", "en_curso", "espera_dueno", "hecha"
+NO_APLICA = "no_aplica"
+
+# Tipo de encargo (PROPUESTA-H14 §1): qué fases tiene cada uno. Las demás quedan «no aplica».
+TIPOS_ENCARGO = {"mejorar": "Mejorar un documento", "explorar": "Explorar opciones"}
+FASES_POR_TIPO = {
+    "mejorar": [k for k in _CLAVES if k != "investigacion"],
+    "explorar": ["ingesta", "encuadre", "investigacion", "informe"],
+}
+
+
+def tipo_encargo(config: dict | None) -> str:
+    tipo = (config or {}).get("tipo_encargo", "mejorar")
+    return tipo if tipo in FASES_POR_TIPO else "mejorar"
+
+
+def estados_iniciales(tipo: str) -> dict[str, str]:
+    aplica = FASES_POR_TIPO[tipo]
+    return {k: (PENDIENTE if k in aplica else NO_APLICA) for k in _CLAVES}
 
 
 class PuertaCerrada(RuntimeError):
@@ -71,6 +90,10 @@ class Ejecucion:
     def __init__(self, carpeta: Path):
         self.carpeta = Path(carpeta)
         self.estado = json.loads((self.carpeta / "run.json").read_text(encoding="utf-8"))
+        # Ejecuciones creadas antes de que existiera una fase: la fase nueva no aplica o está pendiente.
+        aplica = FASES_POR_TIPO[tipo_encargo(self.estado.get("config"))]
+        for k in _CLAVES:
+            self.estado["fases"].setdefault(k, PENDIENTE if k in aplica else NO_APLICA)
         # Las ranuras en paralelo (fase A, criba) comparten el estado: todo cambio va con cerrojo.
         self.cerrojo = threading.RLock()
 
@@ -88,7 +111,7 @@ class Ejecucion:
             "creada": _ahora(),
             "actualizada": _ahora(),
             "fase_actual": _CLAVES[0],
-            "fases": {k: PENDIENTE for k in _CLAVES},
+            "fases": estados_iniciales(tipo_encargo(config)),
             "config": config or {},
             "identidades": {},   # ranura ("E1", "S2"...) -> modelo; la interfaz no lo muestra
             "pendientes": {},    # paso -> {ranura: estado} del modo manual
@@ -144,6 +167,22 @@ class Ejecucion:
 
     # --- fases ------------------------------------------------------------------
     @property
+    def tipo_encargo(self) -> str:
+        return tipo_encargo(self.estado.get("config"))
+
+    def fijar_tipo_encargo(self, tipo: str, motivo: str = "") -> None:
+        """Solo durante la ingesta: cambia qué fases tiene la ejecución."""
+        if tipo not in FASES_POR_TIPO:
+            raise ValueError(f"Tipo de encargo desconocido: {tipo!r}")
+        if self.fase_actual != "ingesta":
+            raise ValueError("El tipo de encargo se elige durante la ingesta.")
+        with self.cerrojo:
+            self.estado.setdefault("config", {})["tipo_encargo"] = tipo
+            self.estado["fases"] = {**estados_iniciales(tipo), "ingesta": self.estado["fases"]["ingesta"]}
+            self.guardar()
+        self.registrar_decision("ingesta", "tipo_encargo", {"encargo": tipo, "motivo": motivo})
+
+    @property
     def fase_actual(self) -> str:
         return self.estado["fase_actual"]
 
@@ -169,10 +208,11 @@ class Ejecucion:
             self.guardar()
             raise PuertaCerrada(f"La fase «{dict((k, n) for k, n, _ in FASES)[fase]}» necesita la aprobación del dueño.")
         self.estado["fases"][fase] = HECHA
-        i = _CLAVES.index(fase)
-        if i + 1 < len(_CLAVES):
-            self.estado["fase_actual"] = _CLAVES[i + 1]
-            self.estado["fases"][_CLAVES[i + 1]] = EN_CURSO
+        aplica = FASES_POR_TIPO[self.tipo_encargo]
+        siguientes = [k for k in _CLAVES[_CLAVES.index(fase) + 1:] if k in aplica]
+        if siguientes:
+            self.estado["fase_actual"] = siguientes[0]
+            self.estado["fases"][siguientes[0]] = EN_CURSO
         self.guardar()
         return self.fase_actual
 
@@ -183,7 +223,7 @@ class Ejecucion:
             raise ValueError(f"Fase desconocida: {fase}")
         destino = _CLAVES.index(fase)
         for k in _CLAVES[:destino]:
-            if self.estado["fases"][k] != HECHA:
+            if self.estado["fases"][k] not in (HECHA, NO_APLICA):
                 self.estado["fases"][k] = HECHA
         self.estado["fase_actual"] = fase
         self.estado["fases"][fase] = EN_CURSO

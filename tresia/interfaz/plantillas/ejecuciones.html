@@ -37,6 +37,14 @@
     <input type="hidden" name="_t" value="{{ token }}">
     <label>Nombre del caso (no del material: los materiales se añaden después) <input name="nombre" required maxlength="120" placeholder="Por ejemplo: Post sobre el archivo oral"></label>
     <fieldset>
+      <legend>Tipo de encargo</legend>
+      <label class="opcion"><input type="radio" name="tipo_encargo" value="mejorar" checked>
+        Mejorar un documento: abrir opciones, validarlas y entregar una versión mejor.</label>
+      <label class="opcion"><input type="radio" name="tipo_encargo" value="explorar">
+        Explorar opciones: investigar una pregunta abierta (por ejemplo, un problema médico sin resolver) y traer hipótesis,
+        soluciones descritas, ensayos y a quién consultar. Si hay personas reales, elige también «Anonimizar y continuar».</label>
+    </fieldset>
+    <fieldset>
       <legend>¿Cómo se llama a los modelos?</legend>
       <label class="opcion"><input type="radio" name="modo" value="automatico" {{ "disabled" if sin_recursos else "checked" }}>
         Automático: el motor llama a los tres modelos y al verificador.</label>

@@ -1,0 +1,216 @@
+"""Tipo de encargo «Explorar opciones» (PROPUESTA-H14 §1, §4 y §5), entrega 1.
+
+Fases por tipo, ficha con panel (propuesta por un investigador y corregida por el dueño),
+rondas de tres investigadores a ciegas, unión (no votación) e informe con aviso fijo.
+"""
+
+import json
+import re
+import threading
+from pathlib import Path
+
+import pytest
+
+from test_interfaz import Cliente
+from tresia.adaptadores.base import Adaptador
+from tresia.interfaz.servidor import Aplicacion, crear_servidor
+from tresia.motor import Ejecucion, encuadre, exploracion as X
+from tresia.motor.ejecucion import NO_APLICA
+from tresia.motor.flujo import avanzar
+from tresia.motor.llamadas import Recursos
+
+HISTORIA = (Path(__file__).resolve().parent.parent / "fixtures" / "caso-exploracion-inventado" / "historia.md").read_text(encoding="utf-8")
+
+RONDA = {
+    "A": {"hypotheses": [{"id": "H1", "name": "Enfermedad de Still del adulto", "likelihood": "high",
+                          "supports": ["fiebre en picos", "ferritina alta"], "against": [], "tests": ["ferritina glicosilada"],
+                          "refs": ["R1"]}],
+          "treatments": [{"name": "Anakinra", "for": "H1", "evidence": "case-series", "experimental": False, "refs": ["R1"]}],
+          "specialists": [{"specialty": "Reumatología", "why": "Still", "bring": ["analíticas"], "ask": ["¿ferritina glicosilada?"],
+                           "after": ""}],
+          "references": [{"id": "R1", "title": "Adult-onset Still's disease", "pmid": "123456", "year": "2020"}],
+          "searches": ["adult onset Still disease ferritin"], "gaps": ["Falta la ferritina glicosilada"]},
+    "B": {"hypotheses": [{"id": "H1", "name": "Still del adulto", "likelihood": "medium", "supports": ["erupción"],
+                          "refs": ["X9"]}],
+          "trials": [{"title": "Ensayo de un inhibidor de IL-1", "registry_id": "NCT00000001", "why": "Still refractario"}],
+          "specialists": [{"specialty": "Enfermedades autoinflamatorias", "why": "brotes periódicos", "after": "Reumatología"}],
+          "references": [{"id": "X9", "title": "Otra revisión", "pmid": "123456"}]},
+    "C": {"hypotheses": [{"id": "H1", "name": "Síndrome autoinflamatorio monogénico", "likelihood": "low",
+                          "tests": ["panel genético"], "refs": []}],
+          "specialists": [{"specialty": "Genética clínica", "why": "descartar causa monogénica"}]},
+}
+PANEL = {"question": "¿Qué explica los brotes febriles y qué opciones quedan?", "key_facts": ["Fiebre cada 4–6 semanas"],
+         "ruled_out": ["Lupus"], "tried": ["Hidroxicloroquina: sin respuesta"], "consulted": ["Reumatología"],
+         "constraints": ["No puede viajar fuera de su comunidad"],
+         "panel": [{"specialty": "Reumatología", "why": "artritis"}, {"specialty": "Dermatología", "why": "erupción"}]}
+
+
+class Investigador(Adaptador):
+    def __init__(self, letra):
+        super().__init__({"proveedor": "falso", "tipo": "falso"})
+        self.letra, self.prompts = letra, []
+
+    def _llamar(self, prompt):
+        self.prompts.append(prompt)
+        datos = PANEL if "task «panel»" in prompt else RONDA[self.letra]
+        return json.dumps(datos, ensure_ascii=False), json.dumps(datos, ensure_ascii=False)
+
+
+def recursos():
+    modelos = {l: Investigador(l) for l in "ABC"}
+    return Recursos(modelos=modelos, verificadores=lambda run, ficha: []), modelos
+
+
+def caso(tmp_path):
+    run = Ejecucion.crear(tmp_path, "Caso de exploración", {"tipo_encargo": "explorar"})
+    encuadre.ingestar(run, "Historia", "objeto", texto=HISTORIA)
+    encuadre.ingestar(run, "Notas mías", "contexto", texto="Esto solo lo veo yo.")
+    encuadre.cerrar_ingesta(run)
+    return run
+
+
+# --- fases por tipo --------------------------------------------------------------------------------
+def test_fases_por_tipo(tmp_path):
+    run = caso(tmp_path)
+    assert run.estado["fases"]["linea_base"] == NO_APLICA and run.estado["fases"]["fase_b"] == NO_APLICA
+    assert run.estado["fases"]["investigacion"] == "pendiente"
+    mejorar = Ejecucion.crear(tmp_path / "m", "Mejorar")
+    assert mejorar.estado["fases"]["investigacion"] == NO_APLICA
+    assert mejorar.tipo_encargo == "mejorar"
+
+
+def test_ejecucion_antigua_sin_la_fase_nueva_se_abre(tmp_path):
+    run = Ejecucion.crear(tmp_path, "Antigua")
+    datos = json.loads((run.carpeta / "run.json").read_text(encoding="utf-8"))
+    del datos["fases"]["investigacion"]
+    (run.carpeta / "run.json").write_text(json.dumps(datos), encoding="utf-8")
+    assert Ejecucion.abrir(run.carpeta).estado["fases"]["investigacion"] == NO_APLICA
+
+
+def test_tipo_solo_en_la_ingesta(tmp_path):
+    run = Ejecucion.crear(tmp_path, "x")
+    run.fijar_tipo_encargo("explorar")
+    assert run.estado["fases"]["cartera"] == NO_APLICA
+    assert any(d["tipo"] == "tipo_encargo" for d in run.decisiones())
+    with pytest.raises(ValueError):
+        run.fijar_tipo_encargo("otro")
+    run = caso(tmp_path / "b")
+    avanzar(run, None)
+    with pytest.raises(ValueError):
+        run.fijar_tipo_encargo("mejorar")
+
+
+# --- ficha -----------------------------------------------------------------------------------------
+def test_ficha_validaciones(tmp_path):
+    run = caso(tmp_path)
+    avanzar(run, None)
+    with pytest.raises(ValueError, match="pregunta"):
+        X.crear_ficha(run, {"panel": "Reumatología"})
+    with pytest.raises(ValueError, match="panel"):
+        X.crear_ficha(run, {"pregunta": "¿Qué pasa?"})
+    with pytest.raises(ValueError, match="rondas"):
+        X.crear_ficha(run, {"pregunta": "¿Qué pasa?", "panel": "Reumatología", "rondas": "9"})
+    f = X.crear_ficha(run, {"pregunta": "¿Qué pasa?", "panel": "Reumatología: artritis\nGenética"})
+    assert f["rondas"] == 3 and f["panel"][1] == {"especialidad": "Genética", "por_que": ""}
+
+
+# --- flujo completo --------------------------------------------------------------------------------
+def test_flujo_completo_con_propuesta_rondas_e_informe(tmp_path):
+    run = caso(tmp_path)
+    rec, modelos = recursos()
+    estado = avanzar(run, rec)
+    assert (estado.fase, estado.espera) == ("encuadre", "dueno")
+
+    X.pedir_propuesta(run, "Quiero saber qué opciones quedan")
+    estado = avanzar(run, rec)
+    assert "propone el investigador" in estado.detalle
+    prompt_panel = modelos["A"].prompts[0]
+    assert "task «panel»" in prompt_panel and "Esto solo lo veo yo" not in prompt_panel   # nunca el contexto
+    valores = X.valores_de_propuesta(X.propuesta(run))
+    assert valores["panel"] == "Reumatología: artritis\nDermatología: erupción"
+
+    X.crear_ficha(run, {**valores, "rondas": "2"})
+    run.aprobar("Ficha confirmada")
+    estado = avanzar(run, rec)
+    assert (estado.fase, estado.espera) == ("informe", "dueno")
+    assert X.rondas_hechas(run) == 2
+    prompts_ronda = [p for m in modelos.values() for p in m.prompts if "task «round»" in p]
+    assert len(prompts_ronda) == 6
+    segunda = [p for p in prompts_ronda if "2 of 2" in p]
+    assert len(segunda) == 3 and all("previous_findings" in p and "Enfermedad de Still del adulto" in p for p in segunda)
+    assert not any(re.search(r"\b[ABC]\b\s*brought", p) for p in segunda)                 # nunca quién trajo qué
+
+    u = run.leer(X.UNION)
+    still = u["hipotesis"][0]
+    assert "Still del adulto" in still["nombre"] and still["fuentes"] == 2 and not still["una_sola_fuente"]
+    mono = next(h for h in u["hipotesis"] if "monogénico" in h["nombre"])
+    assert mono["una_sola_fuente"]
+    assert len(u["referencias"]) == 1 and len(u["referencias"][0]["modelos"]) == 2         # el mismo PMID se une
+
+    informe = run.leer("informe.md")
+    assert informe.count("No es un diagnóstico ni una indicación de tratamiento") == 2
+    assert informe.index("Still del adulto") < informe.index("monogénico")
+    assert "una sola fuente" in informe and "NCT00000001" in informe
+    assert "### Enfermedades autoinflamatorias" in informe and "Después de: Reumatología" in informe
+    assert "Dermatología" in informe.split("## 4. A quién consultar")[1]           # del panel, sin tratar
+    assert "**no comprobada**" in informe
+
+    run.aprobar("Informe aprobado")
+    assert avanzar(run, rec).terminada
+
+
+def test_modo_manual_deja_las_fichas_de_la_ronda(tmp_path):
+    run = caso(tmp_path)
+    avanzar(run, None)
+    X.crear_ficha(run, {"pregunta": "¿Qué pasa?", "panel": "Reumatología", "rondas": "1"})
+    run.aprobar()
+    estado = avanzar(run, None)
+    assert estado.espera == "respuestas" and estado.detalle.startswith("Ronda 1 de 1")
+    assert sorted(estado.pendientes) == ["I1", "I2", "I3"]
+
+
+# --- interfaz --------------------------------------------------------------------------------------
+@pytest.fixture
+def app(tmp_path):
+    rec, _ = recursos()
+    aplicacion = Aplicacion(tmp_path / "ejecuciones", perfil={"modelos": {}}, recursos=rec)
+    servidor = crear_servidor(aplicacion, 0)
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    yield aplicacion, Cliente(aplicacion)
+    servidor.shutdown()
+    servidor.server_close()
+
+
+def test_interfaz_de_punta_a_punta(app):
+    aplicacion, cliente = app
+    _, pagina, _ = cliente.get("/")
+    assert 'value="explorar"' in pagina
+    _, _, destino = cliente.post("/nueva", {"nombre": "Caso médico inventado", "modo": "automatico",
+                                            "tipo_encargo": "explorar"})
+    carpeta = aplicacion.base / destino.removeprefix("/e/")
+    esperar = lambda: aplicacion.trabajos.esperar(carpeta, 30)  # noqa: E731
+    esperar()
+    cliente.post(f"{destino}/accion/material", {"nombre": "Historia", "etiqueta": "objeto", "texto": HISTORIA})
+    cliente.post(f"{destino}/accion/cerrar_ingesta")
+    esperar()
+    _, pagina, _ = cliente.get(destino)
+    assert "Explorar opciones" in pagina and "Panel de especialidades" in pagina
+    assert "Línea base" not in pagina and "Investigación en rondas" in pagina
+
+    cliente.post(f"{destino}/accion/explorar_propuesta", {"planteamiento": ""})
+    esperar()
+    _, pagina, _ = cliente.get(destino)
+    assert "Dermatología: erupción" in pagina
+    cliente.post(f"{destino}/accion/explorar_ficha", {"pregunta": "¿Qué explica los brotes?", "panel": "Reumatología: artritis",
+                                                      "rondas": "1"})
+    esperar()
+    _, pagina, _ = cliente.get(destino)
+    assert "¿Confirmas la ficha del caso?" in pagina and "3 llamadas a modelos" in pagina
+    cliente.post(f"{destino}/accion/confirmar_ficha")
+    esperar()
+    run = Ejecucion.abrir(carpeta)
+    assert run.fase_actual == "informe"
+    _, pagina, _ = cliente.get(f"{destino}/informe")
+    assert "Still del adulto" in pagina and "No es un diagnóstico" in pagina
+    _, pagina, _ = cliente.get(destino)
+    assert "Salidas finales" not in pagina

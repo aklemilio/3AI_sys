@@ -15,7 +15,7 @@ from tresia.motor import Ejecucion
 from tresia.motor.ejecucion import FASES
 
 NOMBRE_FASE = {k: n for k, n, _ in FASES}
-ESTADO_FASE = {"pendiente": "Pendiente", "en_curso": "En curso", "espera_dueno": "Espera tu decisión", "hecha": "Hecha"}
+ESTADO_FASE = {"pendiente": "Pendiente", "en_curso": "En curso", "espera_dueno": "Espera tu decisión", "hecha": "Hecha", "no_aplica": "No aplica"}
 ESTADO_RANURA = {"esperando": "Esperando respuesta", "reintento": "Falta el JSON corregido",
                  "agotado": "Respuesta no válida", "recibida": "Recibida"}
 TAREA = {"merge": "fusión de opciones", "claims": "afirmaciones", "timeline": "orden temporal",
@@ -47,6 +47,12 @@ def nombre_ranura(paso: str, ranura: str) -> str:
         return "Verificador: fusión de opciones"
     if paso == "encuadre_asistido":
         return "Verificador: propuesta de ficha"
+    if paso == "exploracion_panel":
+        return "Investigador: propuesta de ficha y panel"
+    if paso == "anonimizacion":
+        return "Verificador local: datos personales"
+    if m := re.fullmatch(r"ronda_(\d+)", paso):
+        return f"Investigador {n} (ronda {m[1]})"
     if paso == "revision":
         return "Verificador: " + ("contraste con la ficha" if ranura == "contraste" else "versión llana")
     if paso.startswith("verificador_"):

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from tresia.motor import anonimizacion, asistido, encuadre, fase_a, fase_b, manual, pasos
+from tresia.motor import anonimizacion, asistido, encuadre, exploracion, fase_a, fase_b, manual, pasos
 from tresia.motor.ejecucion import HECHA, Ejecucion
 from tresia.motor.informe import generar_informe
 
@@ -59,6 +59,31 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                     anonimizacion.proponer(run, recursos)
                 return Estado(fase, paso=anonimizacion.PASO, espera="dueno",
                               detalle="Revisa la anonimización: quita o añade marcas y apruébala.")
+            run.avanzar()
+
+        elif fase == "encuadre" and exploracion.es_exploracion(run):
+            if not run.existe("ficha.json"):
+                if exploracion.propuesta_pedida(run) and not exploracion.propuesta(run):
+                    if (e := _paso_con_modelo(run, exploracion.PASO_PANEL, exploracion.preparar_propuesta, recursos)):
+                        return e
+                if exploracion.propuesta(run):
+                    return Estado(fase, espera="dueno", detalle="Revisa la ficha que propone el investigador, "
+                                  "corrígela y créala.")
+                return Estado(fase, espera="dueno", detalle="Escribe la pregunta, los hechos y el panel de "
+                              "especialidades, o pide una propuesta.")
+            if not _aprobada(run, fase):
+                run.pedir_aprobacion()
+                return Estado(fase, espera="dueno", detalle="Confirma la ficha del caso.")
+            run.avanzar()
+
+        elif fase == "investigacion":
+            f = exploracion.ficha(run)
+            for n in range(1, f["rondas"] + 1):
+                if (e := _paso_con_modelo(run, exploracion.paso_ronda(n),
+                                          lambda r, n=n: exploracion.preparar_ronda(r, n), recursos)):
+                    e.detalle = f"Ronda {n} de {f['rondas']}: " + e.detalle
+                    return e
+            exploracion.unir(run)
             run.avanzar()
 
         elif fase == "encuadre":
@@ -128,6 +153,17 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                 pend = manual.ranuras_sin_respuesta(run, fase_b.nombre_paso(eb.ciclo, eb.paso))
                 return Estado(fase, f"ciclo {eb.ciclo}: {eb.paso}", eb.espera, eb.detalle, pendientes=pend)
             run.avanzar()
+
+        elif fase == "informe" and exploracion.es_exploracion(run):
+            if not run.existe("informe.md"):
+                exploracion.generar_informe(run)
+            if run.estado["fases"]["informe"] == HECHA:
+                return Estado(fase, terminada=True, detalle="Ejecución terminada. Nada se envía ni se publica sin aprobación.")
+            if not _aprobada(run, fase):
+                run.pedir_aprobacion()
+                return Estado(fase, espera="dueno", detalle="Revisa el informe y apruébalo.")
+            run.avanzar()
+            run.estado["fases"]["informe"] = HECHA
 
         elif fase == "informe":
             if asistido.revision_pendiente(run) and run.estado["fases"]["informe"] != HECHA:
