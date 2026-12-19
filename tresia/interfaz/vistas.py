@@ -51,6 +51,10 @@ def nombre_ranura(paso: str, ranura: str) -> str:
         return "Investigador: propuesta de ficha y panel"
     if paso == "anonimizacion":
         return "Verificador local: datos personales"
+    if paso == "agrupar_hallazgos":
+        return "Verificador: agrupar lo que es lo mismo"
+    if paso == "comprobar_fuentes":
+        return f"Verificador: comprobar fuentes (lote {n})"
     if m := re.fullmatch(r"ronda_(\d+)", paso):
         return f"Investigador {n} (ronda {m[1]})"
     if paso == "revision":

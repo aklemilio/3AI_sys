@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "verifier-source-check",
+  "title": "Tarea source-check del verificador: ¿el resumen de la fuente apoya lo que se afirma? (PROPUESTA-H14 §4)",
+  "type": "object",
+  "required": [
+    "checks"
+  ],
+  "properties": {
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "claim",
+          "verdict"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "claim": {
+            "type": "string"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "supports",
+              "partial",
+              "not-supported"
+            ]
+          },
+          "quote": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

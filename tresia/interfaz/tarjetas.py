@@ -11,7 +11,7 @@ import json
 import re
 
 from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html, nombre_participante
-from tresia.motor import Ejecucion, anonimizacion, asistido, derivacion, encuadre, exploracion, fase_b, pasos
+from tresia.motor import Ejecucion, anonimizacion, asistido, busqueda, derivacion, encuadre, exploracion, fase_b, pasos
 from tresia.motor.flujo import corregir_fusion
 from tresia.motor.informe import aviso_respaldo, origen_version
 
@@ -79,6 +79,10 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                     "planteamiento": (run.leer(exploracion.PLANTEAMIENTO).get("texto", "")
                                       if run.existe(exploracion.PLANTEAMIENTO) else "")}
         return {"tipo": "exploracion_confirmar", "ficha": run.leer("ficha.json")}
+    if fase == "investigacion" and (m := re.fullmatch(r"busquedas_(\d+)", estado.get("paso") or "")):
+        r = busqueda.registro(run, int(m[1])) or {}
+        return {"tipo": "busquedas", "ronda": int(m[1]), "propuestas": r.get("propuestas", []),
+                "descartadas": r.get("descartadas_por_privacidad", 0), "maximo": busqueda.MAX_CONSULTAS}
     if fase == "encuadre":
         preguntas = [p for p in encuadre.preguntas() if p["clave"] != "materiales"]
         if not run.existe("ficha.json"):
@@ -354,6 +358,15 @@ def _explorar_ficha(run, f):
     return "Ficha creada. Revísala y confírmala."
 
 
+def _busquedas_aprobar(run, f, listas):
+    n = int(f.get("ronda") or 0)
+    nuevas = [x.strip() for x in f.get("nuevas", "").splitlines() if x.strip()]
+    r = busqueda.aprobar(run, n, listas.get("elegidas", []), nuevas)
+    if not r["aprobadas"]:
+        return "Sin búsquedas del motor en esta ronda: la investigación sigue solo con la búsqueda de cada modelo."
+    return f"{len(r['aprobadas'])} búsquedas aprobadas. El motor las lanza ahora y la ronda siguiente recibe los resultados."
+
+
 def _explorar_cambiar(run, f):
     exploracion.cambiar_ficha(run)
     return "Puedes cambiar la ficha."
@@ -429,8 +442,9 @@ ACCIONES = {
     "enmendar_ficha": _enmendar_ficha,
     "anonimizacion_cambiar": _anonimizacion_cambiar, "anonimizacion_aprobar": _anonimizacion_aprobar,
     "explorar_propuesta": _explorar_propuesta, "explorar_ficha": _explorar_ficha, "explorar_cambiar": _explorar_cambiar,
+    "busquedas_aprobar": _busquedas_aprobar,
 }
-CON_LISTAS = {"cartera_cambiar", "anonimizacion_cambiar"}
+CON_LISTAS = {"cartera_cambiar", "anonimizacion_cambiar", "busquedas_aprobar"}
 # En qué fase vale cada acción: una pestaña vieja no puede decidir otra puerta.
 FASE_DE_ACCION = {
     "material": "ingesta", "cerrar_ingesta": "ingesta", "anonimizacion_cambiar": "ingesta",
@@ -440,5 +454,5 @@ FASE_DE_ACCION = {
     "linea_base": "linea_base", "corregir_fusion": "fusion", "repetir_fusion": "fusion",
     "cartera_cambiar": "cartera", "cartera_aprobar": "cartera", "disposiciones": "fase_b", "cierre": "fase_b",
     "enmendar_ficha": "fase_b",
-    "aprobar_informe": "informe",
+    "aprobar_informe": "informe", "busquedas_aprobar": "investigacion",
 }

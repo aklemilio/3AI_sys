@@ -117,12 +117,20 @@ class Recursos:
     verificadores: Callable[[Ejecucion, str], list[tuple[Adaptador, str]]]
 
     nivel: str = "normal"
+    # Los mismos modelos con búsqueda web: solo para las fichas marcadas «web» (rondas de
+    # «Explorar opciones»). Sin ellos, esas fichas van a los modelos sin búsqueda.
+    modelos_web: dict[str, Adaptador] = field(default_factory=dict)
 
     @classmethod
     def desde_perfil(cls, perfil: dict, nivel: str = "normal") -> "Recursos":
         perfil = perfiles.aplicar_nivel(perfil, nivel)
         return cls(modelos={k: adaptadores.crear(d) for k, d in perfil["modelos"].items()},
-                   verificadores=lambda run, ficha: candidatos_verificador(run, perfil, ficha), nivel=nivel)
+                   verificadores=lambda run, ficha: candidatos_verificador(run, perfil, ficha), nivel=nivel,
+                   modelos_web={k: adaptadores.crear(d) for k, d in perfiles.aplicar_web(perfil).items()}
+                   if perfil.get("web") else {})
+
+    def modelo(self, letra: str, web: bool = False) -> Adaptador:
+        return self.modelos_web.get(letra, self.modelos[letra]) if web else self.modelos[letra]
 
 
 def nivel(run: Ejecucion) -> str:
@@ -162,7 +170,7 @@ def ejecutar_paso(run: Ejecucion, paso: str, recursos: Recursos) -> list[Resulta
     una en una). Las ranuras sin modelo asignado se quedan para el modo manual."""
     pend = run.estado["pendientes"].get(paso, {})
     esperando = [r for r, p in pend.items() if p["estado"] == "esperando" and p.get("asignado")]
-    rotacion_ = {r: (recursos.modelos[pend[r]["asignado"]], pend[r]["asignado"])
+    rotacion_ = {r: (recursos.modelo(pend[r]["asignado"], bool(pend[r].get("web"))), pend[r]["asignado"])
                  for r in esperando if pend[r]["asignado"] in recursos.modelos}
     if solo_local(run):
         for r in [r for r, (a, _) in rotacion_.items() if not a.local]:

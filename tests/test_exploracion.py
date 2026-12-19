@@ -56,9 +56,51 @@ class Investigador(Adaptador):
         return json.dumps(datos, ensure_ascii=False), json.dumps(datos, ensure_ascii=False)
 
 
-def recursos():
+class Verificador(Adaptador):
+    """Agrupa «Enfermedad de Still del adulto» con «Síndrome autoinflamatorio monogénico» solo si se le pide;
+    por defecto no agrupa nada. En la comprobación de fuentes, apoya con una cita del resumen."""
+    def __init__(self, grupos=None):
+        super().__init__({"proveedor": "falso", "tipo": "falso"})
+        self.grupos, self.prompts = grupos or {"hypotheses": [], "treatments": []}, []
+
+    def _llamar(self, prompt):
+        self.prompts.append(prompt)
+        if "task «group-findings»" in prompt:
+            datos = self.grupos
+        else:
+            fuentes = re.findall(r'"source": "(\d+)"', prompt)
+            datos = {"checks": [{"source": s, "claim": "x", "verdict": "supports",
+                                 "quote": "Anakinra was effective in adult-onset Still's disease."} for s in fuentes]}
+        return json.dumps(datos), json.dumps(datos)
+
+
+@pytest.fixture(autouse=True)
+def sin_red(monkeypatch):
+    """Nada sale a la red en las pruebas: PubMed, Europe PMC y ClinicalTrials.gov falsos."""
+    from tresia.motor import busqueda
+
+    def obtener(url):
+        if "esummary" in url:
+            return {"result": {"123456": {"title": "Adult-onset Still's disease", "fulljournalname": "Rheum", "pubdate": "2020"}}}
+        if "esearch" in url:
+            return {"esearchresult": {"idlist": ["123456"]}}
+        if "europepmc" in url:
+            return {"resultList": {"result": [{"pmid": "123456", "title": "Adult-onset Still's disease", "pubYear": "2020",
+                                               "abstractText": "Background. Anakinra was effective in adult-onset Still's disease."}]}}
+        if "/studies/NCT00000001" in url:
+            return {"protocolSection": {"identificationModule": {"nctId": "NCT00000001", "briefTitle": "IL-1 trial"},
+                                        "statusModule": {"overallStatus": "RECRUITING"},
+                                        "contactsLocationsModule": {"locations": [{"country": "Spain"}]}}}
+        if "clinicaltrials" in url:
+            return {"studies": []}
+        raise OSError("sin red")
+    monkeypatch.setattr(busqueda, "_obtener", obtener)
+
+
+def recursos(verificador=None):
     modelos = {l: Investigador(l) for l in "ABC"}
-    return Recursos(modelos=modelos, verificadores=lambda run, ficha: []), modelos
+    v = verificador or Verificador()
+    return Recursos(modelos=modelos, verificadores=lambda run, ficha: [(v, "verificador-falso")]), modelos
 
 
 def caso(tmp_path):
@@ -132,12 +174,21 @@ def test_flujo_completo_con_propuesta_rondas_e_informe(tmp_path):
     X.crear_ficha(run, {**valores, "rondas": "2"})
     run.aprobar("Ficha confirmada")
     estado = avanzar(run, rec)
+    # Tras la ronda 1, el dueño ve las búsquedas del motor antes de que salga nada.
+    assert (estado.fase, estado.paso, estado.espera) == ("investigacion", "busquedas_1", "dueno")
+    from tresia.motor import busqueda
+    assert busqueda.registro(run, 1)["propuestas"] == ["adult onset Still disease ferritin"]
+    busqueda.aprobar(run, 1, ["adult onset Still disease ferritin"], ["Still disease IL-18"])
+    estado = avanzar(run, rec)
     assert (estado.fase, estado.espera) == ("informe", "dueno")
     assert X.rondas_hechas(run) == 2
     prompts_ronda = [p for m in modelos.values() for p in m.prompts if "task «round»" in p]
     assert len(prompts_ronda) == 6
     segunda = [p for p in prompts_ronda if "2 of 2" in p]
     assert len(segunda) == 3 and all("previous_findings" in p and "Enfermedad de Still del adulto" in p for p in segunda)
+    clave = re.compile(r"### engine_search_results\n")
+    assert all(clave.search(p) and "Still disease IL-18" in p for p in segunda)
+    assert not any(clave.search(p) for p in prompts_ronda if "1 of 2" in p)
     assert not any(re.search(r"\b[ABC]\b\s*brought", p) for p in segunda)                 # nunca quién trajo qué
 
     u = run.leer(X.UNION)
@@ -153,7 +204,8 @@ def test_flujo_completo_con_propuesta_rondas_e_informe(tmp_path):
     assert "una sola fuente" in informe and "NCT00000001" in informe
     assert "### Enfermedades autoinflamatorias" in informe and "Después de: Reumatología" in informe
     assert "Dermatología" in informe.split("## 4. A quién consultar")[1]           # del panel, sin tratar
-    assert "**no comprobada**" in informe
+    assert "**verificada**" in informe                        # existe y el resumen lo apoya, con cita
+    assert "NCT00000001 (en ClinicalTrials.gov: reclutando; países: Spain)" in informe
 
     run.aprobar("Informe aprobado")
     assert avanzar(run, rec).terminada
@@ -167,6 +219,7 @@ def test_modo_manual_deja_las_fichas_de_la_ronda(tmp_path):
     estado = avanzar(run, None)
     assert estado.espera == "respuestas" and estado.detalle.startswith("Ronda 1 de 1")
     assert sorted(estado.pendientes) == ["I1", "I2", "I3"]
+    assert all(p["web"] for p in run.estado["pendientes"]["ronda_1"].values())       # con búsqueda web
 
 
 # --- interfaz --------------------------------------------------------------------------------------

@@ -79,6 +79,8 @@ class AdaptadorGemini(Adaptador):
         url = f"{self.url_base}/models/{self.modelo}:generateContent"
         cuerpo = {"contents": [{"role": "user", "parts": [{"text": prompt}]}],
                   "generationConfig": {"temperature": self.definicion.get("temperatura", 0.7)}}
+        if self.definicion.get("busqueda_web"):        # solo en «Explorar opciones» (PROPUESTA-H14 §4)
+            cuerpo["tools"] = [{"google_search": {}}]
         datos = _post_json(url, cuerpo, {"x-goog-api-key": leer_clave(self.definicion)}, self.tiempo_maximo)
         try:
             partes = datos["candidates"][0]["content"]["parts"]

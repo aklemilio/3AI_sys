@@ -36,6 +36,8 @@ ESQUEMA_POR_TAREA_VERIFICADOR = {
     "material-summary": "verifier-material-summary",
     "group-reviews": "verifier-group-reviews",
     "personal-data": "verifier-personal-data",
+    "source-check": "verifier-source-check",
+    "group-findings": "verifier-group-findings",
 }
 
 _FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
