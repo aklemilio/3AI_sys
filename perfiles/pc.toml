@@ -75,7 +75,8 @@ argumentos = ["exec", "--skip-git-repo-check", "--sandbox", "read-only", "--igno
 tiempo_maximo = 1800
 [web.modelos.C]
 busqueda_web = true             # herramienta google_search de la API de Gemini
-tiempo_maximo = 900
+# 900 s no bastaron en el caso real del 20 dic 2026: la revisión crítica (235 000 caracteres) se cortó.
+tiempo_maximo = 1800
 
 # Nivel de los modelos (PROPUESTA-H14 §2). «Normal» es lo de arriba. Cada nivel cambia solo
 # los modelos de la rotación y, si hace falta, el respaldo del verificador; el verificador del
@@ -89,3 +90,8 @@ tiempo_maximo = 900
 # modelo = "<modelo>"
 # [niveles.alto.verificador_respaldo]      # el respaldo nunca puede estar en la rotación
 # modelo = "<modelo>"
+#
+# Un nivel puede verificar con el respaldo en vez de con el del servidor, que queda detrás
+# (lo sigue usando la anonimización, que solo admite un modelo local):
+# [niveles.alto]
+# usar_verificador_servidor = false

@@ -99,6 +99,30 @@ def test_respaldo_que_entra_en_la_rotacion_del_nivel_se_descarta():
     assert candidatos_verificador(None, alto) == []
 
 
+def test_nivel_que_verifica_con_el_respaldo(tmp_path, monkeypatch):
+    """Decisión del dueño (20 dic 2026): Qwen verifica en «Normal»; en «Alto», el respaldo Gemini.
+    El del servidor queda detrás: lo sigue usando la anonimización (solo admite un modelo local)."""
+    from tresia.adaptadores import AdaptadorOllama
+    disponibles = {"ollama": True, "gemini": True}
+    monkeypatch.setattr(AdaptadorOllama, "disponible", lambda self: (disponibles["ollama"], "apagado"))
+    monkeypatch.setattr(AdaptadorGemini, "disponible", lambda self: (disponibles["gemini"], "sin clave"))
+    p = perfil_prueba()
+    p["niveles"]["alto"]["usar_verificador_servidor"] = False
+    tipos = lambda perfil, run=None: [type(a).__name__ for a, _ in candidatos_verificador(run, perfil)]  # noqa: E731
+
+    assert tipos(perfiles.aplicar_nivel(p, "normal")) == ["AdaptadorOllama", "AdaptadorGemini"]
+    alto = perfiles.aplicar_nivel(p, "alto")
+    run = Ejecucion.crear(tmp_path, "Caso")
+    assert tipos(alto, run) == ["AdaptadorGemini", "AdaptadorOllama"]
+    assert [a.local for a, _ in candidatos_verificador(run, alto)] == [False, True]   # la anonimización toma el local
+    disponibles["ollama"] = False
+    assert tipos(alto, run) == ["AdaptadorGemini"]
+    assert not Ejecucion.abrir(run.carpeta).estado.get("avisos")          # elegido por el nivel: sin aviso
+    disponibles.update(ollama=True, gemini=False)
+    assert tipos(alto, run) == ["AdaptadorOllama"]
+    assert "previsto para este nivel" in Ejecucion.abrir(run.carpeta).estado["avisos"][-1]["texto"]
+
+
 # --- ejecución y registro ---------------------------------------------------------------------------
 class Falso:
     definicion = {}

@@ -237,8 +237,9 @@ def tarea_verificador(run: Ejecucion, perfil: dict, tarea: str, entradas: dict, 
 # --- verificador fijo con respaldo ------------------------------------------------------
 def candidatos_verificador(run: Ejecucion | None, perfil: dict, prompt: str | None = None) -> list[tuple[Adaptador, str]]:
     """Verificadores utilizables, en orden: el del servidor (si está disponible y el
-    prompt cabe en su contexto) y el respaldo (si no está en la rotación). Cada
-    descarte deja un aviso visible. Lista vacía = el verificador pasa a modo manual."""
+    prompt cabe en su contexto) y el respaldo (si no está en la rotación); al revés si
+    el nivel elige el respaldo (``respaldo_primero``). Cada descarte deja un aviso
+    visible. Lista vacía = el verificador pasa a modo manual."""
     candidatos, motivos = [], []
     principal = adaptadores.crear(perfil["verificador"])
     if run is not None and run.estado.get("verificador_servidor") != perfiles.identidad(perfil["verificador"]):
@@ -255,6 +256,7 @@ def candidatos_verificador(run: Ejecucion | None, perfil: dict, prompt: str | No
 
     respaldo_def = perfil.get("verificador_respaldo")
     rotacion_ids = {perfiles.identidad(d) for d in perfil.get("modelos", {}).values()}
+    ok_r = False
     if not respaldo_def:
         motivos.append("no hay respaldo configurado")
     elif perfiles.identidad(respaldo_def) in rotacion_ids:
@@ -267,10 +269,19 @@ def candidatos_verificador(run: Ejecucion | None, perfil: dict, prompt: str | No
         else:
             motivos.append(f"respaldo: {motivo_r}")
 
+    # El nivel elige el respaldo como verificador: va primero y el del servidor queda detrás
+    # (para las tareas que solo admiten un modelo local, o si el respaldo falla).
+    respaldo_primero = bool(perfil["verificador"].get("respaldo_primero"))
+    if respaldo_primero and ok and ok_r:
+        candidatos.reverse()
+
     if run and motivos:
         if not candidatos:
             _anotar_aviso(run, "Sin verificador automático (" + "; ".join(motivos) + "). El verificador pasa a modo manual.")
-        elif not ok:
+        elif respaldo_primero and not ok_r:
+            _anotar_aviso(run, "El verificador previsto para este nivel no está disponible; se usa el del servidor ("
+                          + "; ".join(motivos) + ").")
+        elif not ok and not respaldo_primero:
             _anotar_aviso(run, "Se usa el modelo de respaldo, fuera de la rotación (" + "; ".join(motivos) + ").")
     return candidatos
 

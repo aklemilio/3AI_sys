@@ -30,8 +30,12 @@ def cargar(nombre: str = "pc", carpeta: Path = CARPETA) -> dict:
 
 NIVELES = {"normal": "Normal", "alto": "Alto"}
 # Lo único que un nivel puede cambiar: los modelos de la rotación y el respaldo del verificador.
-# El verificador del servidor no cambia (allí hay un solo modelo).
+# El verificador del servidor no cambia (allí hay un solo modelo), pero un nivel puede ponerlo
+# detrás del respaldo (``usar_verificador_servidor = false``): el respaldo verifica, sin aviso, y el
+# del servidor queda para las tareas que solo admiten un modelo local (anonimización) o si el
+# respaldo falla (decisión del dueño, 20 dic 2026: Qwen en «Normal», el respaldo Gemini en «Alto»).
 _CAMBIA_UN_NIVEL = ("modelos", "verificador_respaldo")
+_OPCIONES_DE_NIVEL = ("descripcion", "usar_verificador_servidor")
 
 
 def niveles_disponibles(perfil: dict | None) -> list[str]:
@@ -47,13 +51,16 @@ def aplicar_nivel(perfil: dict, nivel: str = "normal") -> dict:
     if nivel not in niveles_disponibles(perfil):
         raise ValueError(f"El perfil no define el nivel «{nivel}».")
     cambios = perfil["niveles"][nivel]
-    ajenos = set(cambios) - set(_CAMBIA_UN_NIVEL) - {"descripcion"}
+    ajenos = set(cambios) - set(_CAMBIA_UN_NIVEL) - set(_OPCIONES_DE_NIVEL)
     if ajenos:
-        raise ValueError(f"El nivel «{nivel}» solo puede cambiar {', '.join(_CAMBIA_UN_NIVEL)}; sobra: {', '.join(sorted(ajenos))}.")
+        raise ValueError(f"El nivel «{nivel}» solo puede cambiar {', '.join(_CAMBIA_UN_NIVEL)} "
+                         f"(y usar_verificador_servidor); sobra: {', '.join(sorted(ajenos))}.")
     salida = dict(perfil)
     for clave in _CAMBIA_UN_NIVEL:
         if clave in cambios:
             salida[clave] = _fusionar(perfil.get(clave, {}), cambios[clave])
+    if cambios.get("usar_verificador_servidor", True) is False:
+        salida["verificador"] = {**perfil.get("verificador", {}), "respaldo_primero": True}
     salida["nivel"] = nivel
     return salida
 
