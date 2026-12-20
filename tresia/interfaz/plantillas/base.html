@@ -14,8 +14,10 @@
   {% if id is defined and id %}
   <nav>
     <a href="/e/{{ id }}">Ejecución</a>
+    {% if tipo_encargo is not defined or tipo_encargo != "explorar" %}
     <a href="/e/{{ id }}/resultados">Resultados</a>
     <a href="/e/{{ id }}/propuesta">Propuesta</a>
+    {% endif %}
     <a href="/e/{{ id }}/informe">Informe</a>
     <a href="/e/{{ id }}/decisiones">Registro</a>
   </nav>

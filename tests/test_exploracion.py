@@ -309,3 +309,14 @@ def test_interfaz_de_punta_a_punta(app):
     assert "Still del adulto" in pagina and "No es un diagnóstico" in pagina
     _, pagina, _ = cliente.get(destino)
     assert "Salidas finales" not in pagina
+
+    # Al terminar, todo lleva al informe: no hay cartera ni constructor (ni «Resultados» ni «Propuesta»).
+    cliente.post(f"{destino}/accion/aprobar_informe", {"comentario": "Informe aprobado"})
+    esperar()
+    _, pagina, _ = cliente.get(destino)
+    assert f'href="{destino}/informe">Ver el informe' in pagina
+    assert "propuesta final" not in pagina.casefold()
+    assert f'href="{destino}/propuesta"' not in pagina and f'href="{destino}/resultados"' not in pagina
+    for vista in ("propuesta", "resultados"):
+        codigo, _, a_donde = cliente.get(f"{destino}/{vista}")
+        assert codigo == 303 and a_donde == f"{destino}/informe"

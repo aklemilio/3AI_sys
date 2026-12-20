@@ -223,9 +223,11 @@ class Manejador(BaseHTTPRequestHandler):
             return self._error(404, "Esa ejecución no existe.")
         ident, vista = m[1], m[2]
         run = Ejecucion.abrir(carpeta)
-        comun = {"id": ident, "nombre": run.estado["nombre"]}
+        comun = {"id": ident, "nombre": run.estado["nombre"], "tipo_encargo": run.tipo_encargo}
         if vista is None:
             return self._enviar(200, a.render("ejecucion.html", **a.contexto_ejecucion(ident, run)))
+        if vista in ("resultados", "propuesta") and run.tipo_encargo == "explorar":
+            return self._ir(f"/e/{ident}/informe")     # «Explorar opciones» no tiene cartera ni constructor
         if vista == "resultados":
             return self._enviar(200, a.render("resultados.html", **comun, r=V.resultados(run)))
         if vista == "propuesta":
