@@ -33,7 +33,11 @@
   {% elif ui %}
     {% if ui.terminada %}
       <p class="mensaje ok">{{ ui.detalle }}</p>
+      {% if tipo_encargo == "explorar" %}
+      <p><a class="boton" href="/e/{{ id }}/informe">Ver el informe</a></p>
+      {% else %}
       <p><a class="boton" href="/e/{{ id }}/propuesta">Ver la propuesta final y su porqué</a></p>
+      {% endif %}
     {% elif ui.espera == "dueno" %}
       <p class="mensaje dueno">Te toca decidir:
         {% if tarjeta and tarjeta.tipo == "disposiciones" %}{{ tarjeta.tarjetas|length }} hallazgos del atacante.{% else %}{{ ui.detalle }}{% endif %}</p>
