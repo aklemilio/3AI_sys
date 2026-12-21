@@ -64,6 +64,11 @@ clave_env = "GEMINI_API_KEY"
 url_base = "https://generativelanguage.googleapis.com/v1beta"
 tiempo_maximo = 600
 
+# Fase 0, «Preparar la idea» (PROPUESTA-SSB131): el entrevistador es la letra de un modelo de la
+# rotación (sigue al nivel) y nunca un modelo local.
+[preparacion]
+entrevistador = "A"
+
 # Búsqueda web de cada modelo: solo en las rondas de «Explorar opciones» (PROPUESTA-H14 §4).
 # Se aplica encima del nivel; en el resto de tareas los modelos no tienen herramientas.
 [web.modelos.A]

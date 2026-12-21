@@ -1,0 +1,541 @@
+"""Fase 0, «Preparar la idea» (PROPUESTA-SSB131).
+
+Antes del consejo, una persona conversa con **un** modelo en la nube (el entrevistador)
+hasta que su idea está lo bastante clara para que el consejo discuta sus supuestos y no
+qué quiso decir. El resultado es la **ficha de la idea**, de una página, que rellena la
+ficha del encargo sin otra llamada a un modelo.
+
+Reglas:
+- El modelo propone y el motor decide: el modelo valora cada apartado; un apartado solo
+  cuenta como suficiente si el motor localiza la cita literal de la persona. Si la idea
+  está lista lo calcula ``preparacion_lista`` con una regla fija.
+- «No lo sé» es una respuesta válida: el apartado queda como desconocido declarado, que el
+  consejo tendrá que probar.
+- Como máximo tres preguntas por turno, ancladas en lo que dijo la persona.
+- Solo modelos en la nube; nunca el servidor propio. Antes de enviar, cada mensaje pasa por
+  las reglas fijas de la anonimización (sin modelo, en el PC): correos, teléfonos, documentos,
+  historias, direcciones y profesionales se tapan.
+
+Una idea no es una ejecución: vive en su propia carpeta y puede lanzar varias.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from tresia import papeles
+from tresia.adaptadores import Adaptador, AdaptadorError
+from tresia.calculo import citas, esquemas
+from tresia.calculo.limpieza_json import INSTRUCCION_REINTENTO, JSONIrrecuperable, extraer_json
+from tresia.motor.ejecucion import TIPOS_ENCARGO, _ahora, _escribir_atomico, _slug
+
+PAPEL = "interviewer"
+MAX_PREGUNTAS = 3
+MIN_SUPUESTOS = 3
+MAX_REINTENTOS = 1
+
+# --- apartados ---------------------------------------------------------------------------
+# (id, nombre visible, qué significa para el modelo). El id viaja al modelo tal cual.
+COMUNES = [
+    ("problema", "Problema y usuario",
+     "Who has the problem, how much it hurts them, and how they solve it today."),
+    ("propuesta", "Propuesta o hipótesis central",
+     "What is proposed and why it would be better than what people do today."),
+    ("supuestos", "Supuestos críticos",
+     "The 3 to 5 things that must be true for the idea to work, each with what would show it is false."),
+    ("restricciones", "Restricciones",
+     "Budget, time, technology, regulation, channel: what any solution cannot do or cannot rely on."),
+    ("exito", "Criterio de éxito",
+     "Which metric or result would show that the idea works."),
+    ("fuera_de_alcance", "Fuera de alcance",
+     "What the person does not want discussed or changed."),
+    ("ya_probado", "Lo que ya se probó o se descartó",
+     "What was already tried or ruled out, and with what result."),
+]
+# En algunos tipos, un apartado común se entiende de otra manera.
+COMUNES_POR_TIPO = {
+    "explorar": {
+        "problema": ("Situación y a quién afecta",
+                     "The situation that is not solved, whom it affects and how it is handled today."),
+        "propuesta": ("Qué quiere averiguar",
+                      "What the person suspects or wants to find out, and why the answers so far are not enough."),
+        "supuestos": ("Supuestos de partida",
+                      "The 3 to 5 beliefs the question rests on (for example, that a diagnosis is right), "
+                      "each with what would show it is false."),
+        "exito": ("Qué cuenta como respuesta útil",
+                  "What result of the research would be useful: a list of hypotheses, whom to consult, a trial..."),
+    },
+}
+POR_TIPO = {
+    "mejorar": [
+        ("destinatarios", "Para quién es el documento", "Who will read the document and what they already know."),
+        ("efecto", "Qué debe provocar", "What decision or effect the document must produce in its readers."),
+    ],
+    "explorar": [
+        ("historia", "Historia de la situación", "How the situation evolved, with the key facts and results so far."),
+        ("especialidades", "Especialidades que deberían opinar",
+         "Which kinds of experts should evaluate the options, and which of them were already consulted."),
+    ],
+    # Definidos para cuando existan estos tipos de encargo (PROPUESTA-H14, aparcados).
+    "validar": [
+        ("alternativas", "Alternativas actuales o competencia", "What people use instead today, and who else offers it."),
+        ("primer_paso", "Primer paso posible", "The first small step that could be taken to test the idea."),
+    ],
+    "estudiar": [
+        ("preocupacion", "Qué preocupa", "What worries the person about the document."),
+        ("puntos_de_vista", "Desde qué puntos de vista", "From which points of view the document should be studied."),
+    ],
+}
+NUCLEO = ("problema", "propuesta", "supuestos")       # sin ellos la idea no está lista
+
+FALTA, VAGO, SUFICIENTE, DESCONOCIDO, NO_APLICA = "falta", "vago", "suficiente", "desconocido", "no_aplica"
+ESTADO_LEGIBLE = {FALTA: "falta", VAGO: "vago", SUFICIENTE: "suficiente",
+                  DESCONOCIDO: "desconocido (declarado)", NO_APLICA: "no aplica"}
+_DEL_MODELO = {"missing": FALTA, "vague": VAGO, "sufficient": SUFICIENTE}
+_AL_MODELO = {FALTA: "missing", VAGO: "vague", SUFICIENTE: "sufficient",
+              DESCONOCIDO: "unknown", NO_APLICA: "not_applicable"}
+CERRADOS = (SUFICIENTE, DESCONOCIDO, NO_APLICA)       # no se pregunta más por ellos
+
+LISTA, CON_HUECOS, NO_LISTA = "lista", "lista_con_huecos", "no_lista"
+LISTA_LEGIBLE = {LISTA: "Lista", CON_HUECOS: "Lista con huecos", NO_LISTA: "No lista"}
+
+NO_SE, NO_APLICA_RESPUESTA = "__no_se__", "__no_aplica__"
+
+AVISO_PRIVACIDAD = ("Lo que escribas aquí se envía a un modelo en la nube. No escribas nombres de personas "
+                    "ni datos que las identifiquen. Correos, teléfonos, documentos, direcciones y nombres de "
+                    "profesionales se tapan antes de enviar.")
+
+
+def tipos_disponibles() -> dict[str, str]:
+    """Los tipos que hoy se pueden lanzar al consejo."""
+    return dict(TIPOS_ENCARGO)
+
+
+def apartados(tipo: str) -> list[dict]:
+    if tipo not in POR_TIPO:
+        raise ValueError(f"Tipo de encargo desconocido: «{tipo}».")
+    cambios = COMUNES_POR_TIPO.get(tipo, {})
+    salida = []
+    for id_, nombre, sentido in COMUNES:
+        nombre, sentido = cambios.get(id_, (nombre, sentido))
+        salida.append({"id": id_, "nombre": nombre, "sentido": sentido, "nucleo": id_ in NUCLEO})
+    salida += [{"id": i, "nombre": n, "sentido": s, "nucleo": False} for i, n, s in POR_TIPO[tipo]]
+    return salida
+
+
+# --- privacidad ----------------------------------------------------------------------------
+_TIPOS_TAPADOS = {"correo": "correo", "telefono": "teléfono", "documento": "documento", "historia": "historia",
+                  "direccion": "dirección", "profesional": "profesional"}
+
+
+def tapar(texto: str) -> tuple[str, list[str]]:
+    """Las reglas fijas de la anonimización, sin modelo. Las fechas no se tapan: en una idea
+    suelen ser plazos, no datos de una persona."""
+    from tresia.motor.anonimizacion import detectar_con_reglas
+    tapados = []
+    for h in sorted(detectar_con_reglas(texto), key=lambda h: -len(h["texto"])):
+        if h["tipo"] in _TIPOS_TAPADOS and h["texto"] in texto:
+            texto = texto.replace(h["texto"], f"[{_TIPOS_TAPADOS[h['tipo']]}]")
+            tapados.append(_TIPOS_TAPADOS[h["tipo"]])
+    return texto, tapados
+
+
+# --- la idea en disco ------------------------------------------------------------------------
+class Idea:
+    """Una carpeta por idea con ``idea.json`` (estado y conversación), los prompts y las
+    respuestas brutas del entrevistador, y la ficha aprobada (``ficha_idea.json`` y ``.md``)."""
+
+    def __init__(self, carpeta: Path):
+        self.carpeta = Path(carpeta)
+        self.estado = json.loads((self.carpeta / "idea.json").read_text(encoding="utf-8"))
+        self.cerrojo = threading.RLock()
+
+    @classmethod
+    def crear(cls, base: Path, texto: str, tipo: str = "mejorar", nivel: str = "normal") -> "Idea":
+        texto = (texto or "").strip()
+        if not texto:
+            raise ValueError("Escribe tu idea para empezar.")
+        if tipo not in tipos_disponibles():
+            raise ValueError(f"Tipo de encargo no disponible: «{tipo}».")
+        from datetime import datetime
+        carpeta = Path(base) / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}_{_slug(texto[:60])}"
+        carpeta.mkdir(parents=True, exist_ok=False)
+        enviado, tapados = tapar(texto)
+        estado = {
+            "creada": _ahora(), "actualizada": _ahora(), "tipo_encargo": tipo, "nivel": nivel,
+            "fase": "conversando",          # conversando | aprobada
+            "apartados": {a["id"]: {"estado": FALTA, "cita": "", "nota": ""} for a in apartados(tipo)},
+            "mensajes": [{"quien": "persona", "texto": enviado, "fecha": _ahora()}],
+            "preguntas": [], "borrador": {}, "turnos": 0, "avisos": [], "decisiones": [], "lanzamientos": [],
+        }
+        if tapados:
+            estado["avisos"].append(_aviso_tapados(tapados))
+        _escribir_atomico(carpeta / "idea.json", json.dumps(estado, ensure_ascii=False, indent=1))
+        return cls(carpeta)
+
+    @classmethod
+    def abrir(cls, carpeta: Path) -> "Idea":
+        return cls(carpeta)
+
+    def guardar(self) -> None:
+        with self.cerrojo:
+            self.estado["actualizada"] = _ahora()
+            _escribir_atomico(self.carpeta / "idea.json", json.dumps(self.estado, ensure_ascii=False, indent=1))
+
+    def escribir(self, relativa: str, contenido) -> None:
+        texto = contenido if isinstance(contenido, str) else json.dumps(contenido, ensure_ascii=False, indent=1)
+        _escribir_atomico(self.carpeta / relativa, texto)
+
+    def leer(self, relativa: str):
+        texto = (self.carpeta / relativa).read_text(encoding="utf-8")
+        return json.loads(texto) if relativa.endswith(".json") else texto
+
+    @property
+    def tipo(self) -> str:
+        return self.estado["tipo_encargo"]
+
+    def texto_de_la_persona(self) -> str:
+        return "\n\n".join(m.get("propio", m["texto"]) for m in self.estado["mensajes"] if m["quien"] == "persona")
+
+    def decidir(self, tipo: str, contenido: dict) -> None:
+        self.estado["decisiones"].append({"fecha": _ahora(), "tipo": tipo, **contenido})
+
+
+def _aviso_tapados(tapados: list[str]) -> dict:
+    return {"fecha": _ahora(), "texto": f"Se taparon {len(tapados)} datos antes de enviar ({', '.join(sorted(set(tapados)))})."}
+
+
+# --- turno del entrevistador ---------------------------------------------------------------
+def componer_turno(idea: Idea) -> str:
+    estado = idea.estado
+    entradas = {
+        "request_type": f"{estado['tipo_encargo']} ({TIPOS_ENCARGO.get(estado['tipo_encargo'], '')})",
+        "sections": [{"id": a["id"], "meaning": a["sentido"], "core": a["nucleo"],
+                      "current_status": _AL_MODELO[estado["apartados"][a["id"]]["estado"]]}
+                     for a in apartados(idea.tipo)],
+        "conversation": [{"from": "person" if m["quien"] == "persona" else "interviewer", "text": m["texto"]}
+                         for m in estado["mensajes"]],
+        "current_draft": estado["borrador"] or "(none yet)",
+    }
+    return papeles.componer_ficha(PAPEL, entradas, "turn")
+
+
+@dataclass
+class ResultadoTurno:
+    ok: bool
+    errores: list[str] = field(default_factory=list)
+    reintento: str | None = None       # instrucción para reintentar, si queda
+    descartadas: list[str] = field(default_factory=list)
+
+
+def recibir_turno(idea: Idea, texto: str) -> ResultadoTurno:
+    """Valida la respuesta del entrevistador y aplica las reglas del motor."""
+    with idea.cerrojo:
+        n = idea.estado["turnos"] + 1
+        intento = idea.estado.setdefault("intentos", 0) + 1
+        idea.estado["intentos"] = intento
+        idea.escribir(f"respuestas/turno{n}_intento{intento}.txt", texto)
+        try:
+            datos = extraer_json(texto)
+            errores = esquemas.errores(papeles.esquema_de(PAPEL), datos)
+        except JSONIrrecuperable as e:
+            datos, errores = None, [str(e)]
+        if errores:
+            idea.guardar()
+            if intento <= MAX_REINTENTOS:
+                detalle = "\n".join(f"- {e}" for e in errores[:10])
+                return ResultadoTurno(False, errores, f"{INSTRUCCION_REINTENTO}\n\nProblems found:\n{detalle}\n")
+            return ResultadoTurno(False, errores)
+        descartadas = _aplicar(idea, datos)
+        idea.estado["turnos"], idea.estado["intentos"] = n, 0
+        idea.guardar()
+        return ResultadoTurno(True, descartadas=descartadas)
+
+
+def _aplicar(idea: Idea, datos: dict) -> list[str]:
+    estado, persona = idea.estado, idea.texto_de_la_persona()
+    validos = {a["id"] for a in apartados(idea.tipo)}
+    for s in datos.get("sections", []):
+        if s["id"] not in validos:
+            continue
+        actual = estado["apartados"][s["id"]]
+        if s["status"] not in _DEL_MODELO:
+            continue                  # «unknown» y «not_applicable» solo los declara la persona
+        nuevo = _DEL_MODELO[s["status"]]
+        cita = (s.get("quote") or "").strip()
+        if nuevo == SUFICIENTE and not citas.localizar(cita, persona):
+            nuevo = VAGO              # sin cita de la persona no hay «suficiente»
+        if actual["estado"] in (DESCONOCIDO, NO_APLICA) and nuevo != SUFICIENTE:
+            continue                  # lo declarado por la persona solo cambia con una respuesta clara
+        actual.update(estado=nuevo, cita=cita if nuevo == SUFICIENTE else "", nota=(s.get("note") or "").strip())
+
+    preguntas, descartadas, vistos = [], [], set()
+    for q in datos.get("questions", []):
+        motivo = _motivo_para_descartar(q, estado, persona, validos, vistos)
+        if motivo:
+            descartadas.append(f"{q.get('question', '')[:80]} — {motivo}")
+            continue
+        vistos.add(q["section"])
+        preguntas.append({"id": f"t{estado['turnos'] + 1}p{len(preguntas) + 1}", "apartado": q["section"],
+                          "pregunta": q["question"].strip(), "por_que": q["why"].strip(),
+                          "ejemplo": q["example"].strip(), "ancla": (q.get("anchor") or "").strip()})
+        if len(preguntas) == MAX_PREGUNTAS:
+            break
+    estado["preguntas"] = preguntas
+    estado["borrador"] = datos.get("draft") or estado["borrador"]
+    if preguntas:
+        texto = "\n".join(f"{i}. {p['pregunta']}" for i, p in enumerate(preguntas, 1))
+        estado["mensajes"].append({"quien": "entrevistador", "texto": texto, "fecha": _ahora()})
+    if descartadas:
+        estado["avisos"].append({"fecha": _ahora(), "texto": f"El motor descartó {len(descartadas)} preguntas: "
+                                                             + "; ".join(descartadas)})
+    return descartadas
+
+
+def _motivo_para_descartar(q: dict, estado: dict, persona: str, validos: set, vistos: set) -> str:
+    if q["section"] not in validos:
+        return "apartado desconocido"
+    if estado["apartados"][q["section"]]["estado"] in CERRADOS:
+        return "el apartado ya está cerrado"
+    if q["section"] in vistos:
+        return "segunda pregunta sobre el mismo apartado"
+    ancla = (q.get("anchor") or "").strip()
+    if ancla and not citas.localizar(ancla, persona):
+        return "el ancla no está en lo que dijo la persona"
+    if not ancla and estado["apartados"][q["section"]]["estado"] != FALTA:
+        return "pregunta genérica: no se apoya en nada de lo dicho"
+    return ""
+
+
+def ejecutar_turno(idea: Idea, adaptador: Adaptador) -> ResultadoTurno:
+    """Prepara el turno, llama al entrevistador y procesa la respuesta (un reintento).
+    Las CLI no recuerdan la conversación: cada turno lleva el estado completo."""
+    if idea.estado["fase"] != "conversando":
+        raise ValueError("La ficha de la idea ya está aprobada.")
+    if adaptador.local:
+        raise ValueError("La preparación de la idea usa solo modelos en la nube.")
+    prompt = componer_turno(idea)
+    n = idea.estado["turnos"] + 1
+    idea.escribir(f"prompts/turno{n}.md", prompt)
+    enviar = prompt
+    while True:
+        try:
+            r = adaptador.llamar(enviar)
+        except AdaptadorError as e:
+            _registrar_llamada(idea, n, None, str(e))
+            return ResultadoTurno(False, [f"El entrevistador no respondió: {e}"])
+        _registrar_llamada(idea, n, r.segundos)
+        res = recibir_turno(idea, r.texto)
+        if res.ok or not res.reintento:
+            return res
+        enviar = f"{prompt}\n\n---\nYour previous answer:\n{r.texto[:20000]}\n\n---\n{res.reintento}"
+
+
+def _registrar_llamada(idea: Idea, turno: int, segundos: float | None, error: str = "") -> None:
+    linea = {"fecha": _ahora(), "turno": turno, "segundos": segundos, **({"error": error} if error else {})}
+    with open(idea.carpeta / "llamadas.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps(linea, ensure_ascii=False) + "\n")
+
+
+# --- respuestas de la persona ----------------------------------------------------------------
+def responder(idea: Idea, respuestas: dict[str, str] | None = None, libre: str = "") -> None:
+    """La persona contesta las preguntas del turno. Cada respuesta es un texto, ``NO_SE`` o
+    ``NO_APLICA_RESPUESTA``; ``libre`` es lo que quiera añadir aparte."""
+    if idea.estado["fase"] != "conversando":
+        raise ValueError("La ficha de la idea ya está aprobada.")
+    respuestas = {k: (v or "").strip() for k, v in (respuestas or {}).items()}
+    preguntas = {p["id"]: p for p in idea.estado["preguntas"]}
+    lineas, propio, tapados = [], [], []
+    for qid, valor in respuestas.items():
+        p = preguntas.get(qid)
+        if not p or not valor:
+            continue
+        apartado = idea.estado["apartados"][p["apartado"]]
+        if valor == NO_SE:
+            apartado.update(estado=DESCONOCIDO, cita="", nota="La persona no lo sabe: queda como supuesto a probar.")
+            lineas.append(f"«{p['pregunta']}» — No lo sé.")
+        elif valor == NO_APLICA_RESPUESTA:
+            if p["apartado"] in NUCLEO:
+                raise ValueError(f"«{_nombre(idea, p['apartado'])}» siempre aplica: responde o di «No lo sé».")
+            apartado.update(estado=NO_APLICA, cita="", nota="")
+            lineas.append(f"«{p['pregunta']}» — No aplica.")
+        else:
+            texto, t = tapar(valor)
+            tapados += t
+            lineas.append(f"«{p['pregunta']}» — {texto}")
+            propio.append(texto)
+    if libre.strip():
+        texto, t = tapar(libre.strip())
+        tapados += t
+        lineas.append(texto)
+        propio.append(texto)
+    if not lineas:
+        raise ValueError("No hay nada que enviar: responde al menos una pregunta o escribe algo.")
+    with idea.cerrojo:
+        idea.estado["mensajes"].append({"quien": "persona", "texto": "\n".join(lineas),
+                                        "propio": "\n\n".join(propio), "fecha": _ahora()})
+        idea.estado["preguntas"] = []
+        if tapados:
+            idea.estado["avisos"].append(_aviso_tapados(tapados))
+        idea.guardar()
+
+
+def _nombre(idea: Idea, id_: str) -> str:
+    return next(a["nombre"] for a in apartados(idea.tipo) if a["id"] == id_)
+
+
+# --- ¿está lista? (lo decide el motor) ---------------------------------------------------------
+def supuestos_con_prueba(borrador: dict) -> list[dict]:
+    return [s for s in (borrador or {}).get("assumptions") or []
+            if (s.get("text") or "").strip() and (s.get("falsified_if") or "").strip()]
+
+
+def preparacion_lista(idea: Idea) -> tuple[str, list[str]]:
+    """(estado, motivos). Lista: todo suficiente o declarado y al menos tres supuestos con su
+    prueba de falsedad. Con huecos: el núcleo suficiente y los supuestos completos, algo más
+    vago o sin tratar. Si no, no lista."""
+    est = {k: v["estado"] for k, v in idea.estado["apartados"].items()}
+    motivos = []
+    for a in apartados(idea.tipo):
+        if est[a["id"]] not in CERRADOS:
+            motivos.append(f"{a['nombre']}: {ESTADO_LEGIBLE[est[a['id']]]}")
+    n = len(supuestos_con_prueba(idea.estado["borrador"]))
+    if n < MIN_SUPUESTOS:
+        motivos.append(f"Hay {n} supuestos con su prueba de falsedad; hacen falta al menos {MIN_SUPUESTOS}.")
+    nucleo_ok = all(est[k] == SUFICIENTE for k in NUCLEO) and n >= MIN_SUPUESTOS
+    if not motivos:
+        return LISTA, []
+    return (CON_HUECOS if nucleo_ok else NO_LISTA), motivos
+
+
+# --- ficha de la idea -------------------------------------------------------------------------
+def ficha_desde_borrador(idea: Idea) -> dict:
+    """La ficha de la idea con las claves en español, para que la persona la edite."""
+    b = idea.estado["borrador"] or {}
+    lista = lambda xs: [x.strip() for x in xs or [] if x and x.strip()]  # noqa: E731
+    desconocidos = [_nombre(idea, k) for k, v in idea.estado["apartados"].items() if v["estado"] == DESCONOCIDO]
+    return {
+        "titulo": (b.get("title") or "").strip(),
+        "problema": (b.get("problem") or "").strip(),
+        "propuesta": (b.get("proposal") or "").strip(),
+        "supuestos": [{"texto": s["text"].strip(), "falso_si": (s.get("falsified_if") or "").strip(),
+                       "propuesto": bool(s.get("proposed"))} for s in b.get("assumptions") or [] if s.get("text")],
+        "restricciones": lista(b.get("constraints")),
+        "exito": (b.get("success") or "").strip(),
+        "fuera_de_alcance": lista(b.get("out_of_scope")),
+        "ya_probado": lista(b.get("already_tried")),
+        "adicionales": {k: v.strip() for k, v in (b.get("extra") or {}).items()
+                        if k in {a["id"] for a in apartados(idea.tipo)} and v and v.strip()},
+        "desconocidos": desconocidos,
+    }
+
+
+def aprobar_ficha(idea: Idea, ficha: dict, motivo: str = "") -> dict:
+    """La persona aprueba la ficha (editada o no). Si la idea no está lista, hace falta el
+    motivo: queda registrado y llega al informe."""
+    estado, motivos = preparacion_lista(idea)
+    if estado != LISTA and not motivo.strip():
+        raise ValueError(f"La idea está «{LISTA_LEGIBLE[estado]}». Para lanzarla igualmente, escribe el motivo.")
+    if not (ficha.get("problema") or "").strip() or not (ficha.get("propuesta") or "").strip():
+        raise ValueError("La ficha necesita al menos el problema y la propuesta.")
+    ficha = {**ficha, "preparacion": {"estado": estado, "pendiente": motivos, "motivo": motivo.strip()}}
+    with idea.cerrojo:
+        idea.escribir("ficha_idea.json", ficha)
+        idea.escribir("ficha_idea.md", ficha_en_markdown(idea, ficha))
+        idea.estado["fase"] = "aprobada"
+        idea.decidir("aprobar_ficha", {"estado": estado, "motivo": motivo.strip()})
+        idea.guardar()
+    return ficha
+
+
+def reabrir(idea: Idea) -> None:
+    """Vuelve a la conversación; la ficha aprobada se conserva hasta la siguiente aprobación."""
+    with idea.cerrojo:
+        idea.estado["fase"] = "conversando"
+        idea.decidir("reabrir", {})
+        idea.guardar()
+
+
+def ficha_en_markdown(idea: Idea, ficha: dict) -> str:
+    partes = [f"# {ficha.get('titulo') or 'Ficha de la idea'}", ""]
+
+    def seccion(titulo, cuerpo):
+        if cuerpo:
+            partes.extend([f"## {titulo}", cuerpo, ""])
+
+    nombres = {a["id"]: a["nombre"] for a in apartados(idea.tipo)}
+    vinetas = lambda xs: "\n".join(f"- {x}" for x in xs)  # noqa: E731
+    seccion(nombres["problema"], ficha.get("problema"))
+    seccion(nombres["propuesta"], ficha.get("propuesta"))
+    seccion(nombres["supuestos"], "\n".join(
+        f"{i}. {s['texto']}" + (f" — *Sería falso si:* {s['falso_si']}" if s.get("falso_si") else "")
+        for i, s in enumerate(ficha.get("supuestos") or [], 1)))
+    seccion(nombres["restricciones"], vinetas(ficha.get("restricciones") or []))
+    seccion(nombres["exito"], ficha.get("exito"))
+    seccion(nombres["fuera_de_alcance"], vinetas(ficha.get("fuera_de_alcance") or []))
+    seccion(nombres["ya_probado"], vinetas(ficha.get("ya_probado") or []))
+    for k, v in (ficha.get("adicionales") or {}).items():
+        seccion(nombres.get(k, k), v)
+    seccion("Desconocidos declarados", vinetas(ficha.get("desconocidos") or []))
+    prep = ficha.get("preparacion") or {}
+    if prep.get("estado") and prep["estado"] != LISTA:
+        seccion("Estado de la preparación",
+                f"{LISTA_LEGIBLE[prep['estado']]}. Motivo para lanzarla: {prep.get('motivo') or '—'}\n\n"
+                + vinetas(prep.get("pendiente") or []))
+    return "\n".join(partes).rstrip() + "\n"
+
+
+# --- paso a la ficha del encargo (determinista, sin modelo) ------------------------------------
+def valores_para_encargo(ficha: dict, tipo: str) -> dict:
+    """Valores del formulario de la ficha del encargo. Mismas claves que el encuadre asistido
+    («mejorar») o que la propuesta del panel («explorar»). Los números no se rellenan."""
+    lineas = lambda xs: "\n".join(x for x in xs or [] if x)  # noqa: E731
+    extra = ficha.get("adicionales") or {}
+    if tipo == "explorar":
+        valores = {
+            "pregunta": ficha.get("propuesta", ""),
+            "hechos": "\n".join(x for x in [ficha.get("problema", ""), extra.get("historia", "")] if x),
+            "probado": lineas(ficha.get("ya_probado")),
+            "restricciones": lineas(ficha.get("restricciones")),
+            "panel": extra.get("especialidades", ""),
+        }
+    else:
+        valores = {
+            "objetivo": extra.get("efecto") or ficha.get("exito", ""),
+            "objeto_a_validar": ficha.get("propuesta", ""),
+            "restricciones": lineas(ficha.get("restricciones")),
+            "hechos_conocidos": lineas(ficha.get("ya_probado")),
+            "cobertura_obligatoria": ficha.get("exito", ""),
+            "prohibiciones": "; ".join(ficha.get("fuera_de_alcance") or []),
+            "destinatarios": extra.get("destinatarios", ""),
+        }
+    return {k: v for k, v in valores.items() if v}
+
+
+# --- el entrevistador del perfil ---------------------------------------------------------------
+def definicion_entrevistador(perfil: dict) -> dict:
+    """La definición del modelo entrevistador: ``[preparacion] entrevistador`` es la letra de un
+    modelo de la rotación (así sigue al nivel) o una tabla con su propia definición."""
+    elegido = (perfil.get("preparacion") or {}).get("entrevistador", "A")
+    definicion = perfil.get("modelos", {}).get(elegido) if isinstance(elegido, str) else elegido
+    if not definicion:
+        raise ValueError(f"El perfil no define el entrevistador «{elegido}».")
+    if definicion.get("local", definicion.get("tipo") == "ollama"):
+        raise ValueError("La preparación de la idea usa solo modelos en la nube: el entrevistador no puede ser local.")
+    return definicion
+
+
+
+def resumen_estado(idea: Idea) -> dict:
+    """Lo que necesita la interfaz para pintar el panel de apartados."""
+    estado, motivos = preparacion_lista(idea)
+    return {
+        "lista": estado, "lista_legible": LISTA_LEGIBLE[estado], "motivos": motivos,
+        "apartados": [{**a, **idea.estado["apartados"][a["id"]],
+                       "estado_legible": ESTADO_LEGIBLE[idea.estado["apartados"][a["id"]]["estado"]]}
+                      for a in apartados(idea.tipo)],
+        "preguntas": idea.estado["preguntas"],
+    }
