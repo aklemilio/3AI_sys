@@ -109,9 +109,21 @@ AVISO_PRIVACIDAD = ("Lo que escribas aquí se envía a un modelo en la nube. No 
                     "profesionales se tapan antes de enviar.")
 
 
+# «Validar una idea» existe en la preparación aunque todavía no sea un tipo de encargo propio:
+# se lanza al consejo como «Mejorar un documento», con la ficha de la idea como objeto
+# (decisión del dueño, 21 dic 2026).
+TIPOS_PREPARACION = {"validar": "Validar una idea", **TIPOS_ENCARGO}
+TIPO_DE_EJECUCION = {"validar": "mejorar"}
+
+
 def tipos_disponibles() -> dict[str, str]:
-    """Los tipos que hoy se pueden lanzar al consejo."""
-    return dict(TIPOS_ENCARGO)
+    """Los tipos que se pueden preparar hoy."""
+    return dict(TIPOS_PREPARACION)
+
+
+def tipo_de_ejecucion(tipo: str) -> str:
+    """El tipo de encargo con el que se lanza al consejo una idea de este tipo."""
+    return TIPO_DE_EJECUCION.get(tipo, tipo)
 
 
 def apartados(tipo: str) -> list[dict]:
@@ -154,7 +166,7 @@ class Idea:
         self.cerrojo = threading.RLock()
 
     @classmethod
-    def crear(cls, base: Path, texto: str, tipo: str = "mejorar", nivel: str = "normal") -> "Idea":
+    def crear(cls, base: Path, texto: str, tipo: str = "validar", nivel: str = "normal") -> "Idea":
         texto = (texto or "").strip()
         if not texto:
             raise ValueError("Escribe tu idea para empezar.")
@@ -209,10 +221,13 @@ def _aviso_tapados(tapados: list[str]) -> dict:
 
 
 # --- turno del entrevistador ---------------------------------------------------------------
+_TIPO_EN_INGLES = {"validar": "validate an idea and route it", "mejorar": "improve an existing document",
+                   "explorar": "explore options for an unsolved problem"}
+
 def componer_turno(idea: Idea) -> str:
     estado = idea.estado
     entradas = {
-        "request_type": f"{estado['tipo_encargo']} ({TIPOS_ENCARGO.get(estado['tipo_encargo'], '')})",
+        "request_type": f"{estado['tipo_encargo']} ({_TIPO_EN_INGLES[estado['tipo_encargo']]})",
         "sections": [{"id": a["id"], "meaning": a["sentido"], "core": a["nucleo"],
                       "current_status": _AL_MODELO[estado["apartados"][a["id"]]["estado"]]}
                      for a in apartados(idea.tipo)],
@@ -491,7 +506,8 @@ def ficha_en_markdown(idea: Idea, ficha: dict) -> str:
 # --- paso a la ficha del encargo (determinista, sin modelo) ------------------------------------
 def valores_para_encargo(ficha: dict, tipo: str) -> dict:
     """Valores del formulario de la ficha del encargo. Mismas claves que el encuadre asistido
-    («mejorar») o que la propuesta del panel («explorar»). Los números no se rellenan."""
+    («mejorar» y «validar», que se lanza como «mejorar») o que la propuesta del panel
+    («explorar»). Los números no se rellenan."""
     lineas = lambda xs: "\n".join(x for x in xs or [] if x)  # noqa: E731
     extra = ficha.get("adicionales") or {}
     if tipo == "explorar":
@@ -501,6 +517,16 @@ def valores_para_encargo(ficha: dict, tipo: str) -> dict:
             "probado": lineas(ficha.get("ya_probado")),
             "restricciones": lineas(ficha.get("restricciones")),
             "panel": extra.get("especialidades", ""),
+        }
+    elif tipo == "validar":
+        valores = {
+            "objetivo": ficha.get("exito", ""),
+            "objeto_a_validar": ficha.get("propuesta", ""),
+            "restricciones": lineas(ficha.get("restricciones")),
+            "hechos_conocidos": lineas([ficha.get("problema", ""), *(ficha.get("ya_probado") or []),
+                                        extra.get("alternativas", "")]),
+            "cobertura_obligatoria": "; ".join(x for x in [ficha.get("exito", ""), extra.get("primer_paso", "")] if x),
+            "prohibiciones": "; ".join(ficha.get("fuera_de_alcance") or []),
         }
     else:
         valores = {

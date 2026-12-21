@@ -72,7 +72,7 @@ def test_crear_tapa_datos_y_rechaza_tipos_no_disponibles(tmp_path):
     assert "[teléfono]" in i.estado["mensajes"][0]["texto"]
     assert i.estado["avisos"]
     with pytest.raises(ValueError):
-        P.Idea.crear(tmp_path, "algo", "validar")
+        P.Idea.crear(tmp_path, "algo", "estudiar")
     with pytest.raises(ValueError):
         P.Idea.crear(tmp_path, "  ")
 
@@ -237,3 +237,19 @@ def test_el_perfil_define_el_entrevistador_en_la_nube():
     perfil = perfiles.cargar("pc")
     assert perfil["preparacion"]["entrevistador"] == "A"
     assert P.definicion_entrevistador(perfil)["proveedor"] == "claude"
+
+
+def test_validar_una_idea_se_prepara_y_se_lanza_como_mejorar(tmp_path):
+    i = P.Idea.crear(tmp_path, IDEA)
+    assert i.tipo == "validar" and P.tipos_disponibles()["validar"] == "Validar una idea"
+    assert {"alternativas", "primer_paso"} <= set(i.estado["apartados"])
+    assert "destinatarios" not in i.estado["apartados"]
+    assert "validate an idea" in P.componer_turno(i)
+    assert P.tipo_de_ejecucion("validar") == "mejorar" and P.tipo_de_ejecucion("explorar") == "explorar"
+    v = P.valores_para_encargo({"problema": "Olvidan vacunas", "propuesta": "App", "exito": "80 % a tiempo",
+                                "ya_probado": ["Llamadas"], "fuera_de_alcance": ["Precios"],
+                                "adicionales": {"alternativas": "SMS del programa de gestión",
+                                                "primer_paso": "Probar con dos clínicas"}}, "validar")
+    assert v["objeto_a_validar"] == "App" and v["objetivo"] == "80 % a tiempo"
+    assert v["hechos_conocidos"] == "Olvidan vacunas\nLlamadas\nSMS del programa de gestión"
+    assert v["cobertura_obligatoria"] == "80 % a tiempo; Probar con dos clínicas"
