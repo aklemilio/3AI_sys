@@ -1,0 +1,239 @@
+"""Fase 0, «Preparar la idea» (PROPUESTA-SSB131, entrega 1)."""
+
+import json
+
+import pytest
+
+from tresia import papeles
+from tresia.adaptadores import Adaptador, AdaptadorError
+from tresia.motor import preparacion as P
+
+IDEA = ("Quiero una app para que las clínicas veterinarias pequeñas recuerden a los dueños las vacunas "
+        "de sus perros. Hoy lo hacen con llamadas a mano y se les olvida la mitad.")
+
+
+class Falso(Adaptador):
+    """Devuelve las respuestas en orden y guarda los prompts."""
+
+    def __init__(self, respuestas, local=False):
+        super().__init__({"proveedor": "falso", "local": local})
+        self.respuestas, self.prompts = list(respuestas), []
+
+    def _llamar(self, prompt):
+        self.prompts.append(prompt)
+        r = self.respuestas.pop(0)
+        if isinstance(r, Exception):
+            raise r
+        texto = r if isinstance(r, str) else "```json\n" + json.dumps(r, ensure_ascii=False) + "\n```"
+        return texto, texto
+
+
+def turno(secciones=None, preguntas=None, borrador=None):
+    return {"sections": secciones or [], "questions": preguntas or [], "draft": borrador or {}}
+
+
+def sec(id_, status, quote="", note=""):
+    return {"id": id_, "status": status, "quote": quote, "note": note}
+
+
+def preg(section, question, anchor="", why="Sin esto no se puede probar.", example="Por ejemplo, X."):
+    return {"section": section, "question": question, "anchor": anchor, "why": why, "example": example}
+
+
+SUPUESTOS = [{"text": f"Supuesto {i}", "falsified_if": f"Si pasa {i}"} for i in range(1, 4)]
+
+
+@pytest.fixture
+def idea(tmp_path):
+    return P.Idea.crear(tmp_path, IDEA, "mejorar")
+
+
+def test_el_papel_y_el_esquema_existen():
+    assert "interviewer" in papeles.PAPELES
+    ficha = papeles.componer_ficha("interviewer", {"x": 1}, "turn")
+    assert "### turn" in ficha and "Case inputs" in ficha
+    assert papeles.esquema_de("interviewer") == "interviewer-turn"
+
+
+def test_apartados_comunes_y_por_tipo():
+    ids = [a["id"] for a in P.apartados("mejorar")]
+    assert ids[:5] == ["problema", "propuesta", "supuestos", "restricciones", "exito"]
+    assert "destinatarios" in ids and "historia" not in ids
+    explorar = {a["id"]: a for a in P.apartados("explorar")}
+    assert explorar["propuesta"]["nombre"] == "Qué quiere averiguar"
+    assert "especialidades" in explorar
+    with pytest.raises(ValueError):
+        P.apartados("otro")
+
+
+def test_crear_tapa_datos_y_rechaza_tipos_no_disponibles(tmp_path):
+    i = P.Idea.crear(tmp_path, "Escríbeme a ana.perez@correo.com o al 612 345 678 sobre la idea.")
+    assert "[correo]" in i.estado["mensajes"][0]["texto"] and "ana.perez" not in json.dumps(i.estado)
+    assert "[teléfono]" in i.estado["mensajes"][0]["texto"]
+    assert i.estado["avisos"]
+    with pytest.raises(ValueError):
+        P.Idea.crear(tmp_path, "algo", "validar")
+    with pytest.raises(ValueError):
+        P.Idea.crear(tmp_path, "  ")
+
+
+def test_suficiente_sin_cita_de_la_persona_baja_a_vago(idea):
+    r = P.ejecutar_turno(idea, Falso([turno([
+        sec("problema", "sufficient", "Hoy lo hacen con llamadas a mano y se les olvida la mitad"),
+        sec("propuesta", "sufficient", "una app que manda recordatorios automáticos"),   # no lo dijo
+    ])]))
+    assert r.ok
+    ap = idea.estado["apartados"]
+    assert ap["problema"]["estado"] == P.SUFICIENTE
+    assert ap["propuesta"]["estado"] == P.VAGO and ap["propuesta"]["cita"] == ""
+
+
+def test_preguntas_genericas_cerradas_o_de_mas_se_descartan(idea):
+    datos = turno([sec("problema", "sufficient", "Hoy lo hacen con llamadas a mano"),
+                   sec("propuesta", "vague")], [
+        preg("problema", "¿A quién le duele?", "Hoy lo hacen con llamadas a mano"),     # cerrado
+        preg("propuesta", "¿Quién es tu público objetivo?"),                            # genérica (vago, sin ancla)
+        preg("propuesta", "Dijiste «una app»: ¿la usa la clínica o el dueño del perro?",
+             "Quiero una app para que las clínicas"),
+        preg("propuesta", "¿Otra sobre lo mismo?", "Quiero una app para que las clínicas"),
+        preg("supuestos", "¿Qué tiene que ser cierto?"),                               # falta: sin ancla vale
+        preg("restricciones", "¿Cuánto cuesta?", "esto no lo dijo nadie nunca"),        # ancla inventada
+        preg("exito", "¿Qué medirías?"),
+        preg("ya_probado", "¿Probaron algo?"),                                          # pasa del máximo
+    ])
+    r = P.ejecutar_turno(idea, Falso([datos]))
+    assert r.ok and len(r.descartadas) == 4
+    qs = idea.estado["preguntas"]
+    assert [q["apartado"] for q in qs] == ["propuesta", "supuestos", "exito"]
+    assert len(qs) == P.MAX_PREGUNTAS
+    assert idea.estado["mensajes"][-1]["quien"] == "entrevistador"
+
+
+def test_json_invalido_se_reintenta_una_vez_con_el_prompt_completo(idea):
+    falso = Falso(["no es json", turno([sec("problema", "vague")])])
+    assert P.ejecutar_turno(idea, falso).ok
+    assert len(falso.prompts) == 2 and "Your previous answer" in falso.prompts[1]
+    assert falso.prompts[1].startswith(falso.prompts[0][:200])
+    assert (idea.carpeta / "respuestas" / "turno1_intento1.txt").exists()
+
+
+def test_json_invalido_dos_veces_no_avanza(idea):
+    r = P.ejecutar_turno(idea, Falso(["nada", "tampoco"]))
+    assert not r.ok and idea.estado["turnos"] == 0
+
+
+def test_fallo_del_modelo_se_informa(idea):
+    r = P.ejecutar_turno(idea, Falso([AdaptadorError("sin conexión")]))
+    assert not r.ok and "sin conexión" in r.errores[0]
+
+
+def test_nunca_un_modelo_local(idea):
+    with pytest.raises(ValueError):
+        P.ejecutar_turno(idea, Falso([], local=True))
+    with pytest.raises(ValueError):
+        P.definicion_entrevistador({"preparacion": {"entrevistador": "V"}, "modelos": {"V": {"tipo": "ollama"}}})
+    assert P.definicion_entrevistador({"modelos": {"A": {"tipo": "cli"}}}) == {"tipo": "cli"}
+
+
+def test_no_lo_se_y_no_aplica(idea):
+    P.ejecutar_turno(idea, Falso([turno(preguntas=[
+        preg("supuestos", "¿Qué tiene que ser cierto?"), preg("fuera_de_alcance", "¿Qué no quieres tocar?"),
+        preg("exito", "¿Qué medirías?")])]))
+    q = {x["apartado"]: x["id"] for x in idea.estado["preguntas"]}
+    with pytest.raises(ValueError):
+        P.responder(idea, {q["supuestos"]: P.NO_APLICA_RESPUESTA})       # el núcleo siempre aplica
+    P.responder(idea, {q["supuestos"]: P.NO_SE, q["fuera_de_alcance"]: P.NO_APLICA_RESPUESTA,
+                       q["exito"]: "Que el 80 % de las vacunas se pongan a tiempo, escríbeme a a@b.com"})
+    ap = idea.estado["apartados"]
+    assert ap["supuestos"]["estado"] == P.DESCONOCIDO and ap["fuera_de_alcance"]["estado"] == P.NO_APLICA
+    ultimo = idea.estado["mensajes"][-1]
+    assert "No lo sé" in ultimo["texto"] and "[correo]" in ultimo["texto"]
+    assert "¿Qué medirías?" not in ultimo["propio"]          # las citas solo valen de la persona
+    assert idea.estado["preguntas"] == []
+    # El modelo no puede devolver «vago» lo que la persona declaró; sí «suficiente» con cita.
+    P.ejecutar_turno(idea, Falso([turno([sec("supuestos", "vague"), sec("fuera_de_alcance", "missing"),
+                                         sec("exito", "unknown")])]))
+    assert idea.estado["apartados"]["exito"]["estado"] == P.FALTA        # el modelo no declara por la persona
+    assert idea.estado["apartados"]["supuestos"]["estado"] == P.DESCONOCIDO
+    assert idea.estado["apartados"]["fuera_de_alcance"]["estado"] == P.NO_APLICA
+    with pytest.raises(ValueError):
+        P.responder(idea, {}, "")
+
+
+def _todo(idea, estado=P.SUFICIENTE):
+    for a in idea.estado["apartados"].values():
+        a["estado"] = estado
+
+
+def test_regla_de_lista(idea):
+    assert P.preparacion_lista(idea)[0] == P.NO_LISTA
+    _todo(idea)
+    estado, motivos = P.preparacion_lista(idea)
+    assert estado == P.NO_LISTA and "supuestos" in motivos[0]          # faltan supuestos con prueba
+    idea.estado["borrador"] = {"assumptions": SUPUESTOS[:2] + [{"text": "sin prueba"}]}
+    assert P.preparacion_lista(idea)[0] == P.NO_LISTA
+    idea.estado["borrador"] = {"assumptions": SUPUESTOS}
+    assert P.preparacion_lista(idea) == (P.LISTA, [])
+    idea.estado["apartados"]["restricciones"]["estado"] = P.DESCONOCIDO
+    idea.estado["apartados"]["fuera_de_alcance"]["estado"] = P.NO_APLICA
+    assert P.preparacion_lista(idea)[0] == P.LISTA
+    idea.estado["apartados"]["exito"]["estado"] = P.VAGO
+    assert P.preparacion_lista(idea)[0] == P.CON_HUECOS
+    idea.estado["apartados"]["propuesta"]["estado"] = P.VAGO
+    assert P.preparacion_lista(idea)[0] == P.NO_LISTA
+
+
+def test_aprobar_exige_motivo_si_no_esta_lista(idea):
+    idea.estado["borrador"] = {"title": "Recordatorios", "problem": "Olvidan vacunas", "proposal": "App",
+                               "assumptions": SUPUESTOS, "constraints": ["Menos de 20 € al mes"],
+                               "success": "80 % a tiempo", "out_of_scope": ["Facturación"],
+                               "already_tried": ["Llamadas a mano"], "extra": {"destinatarios": "Clínicas",
+                                                                              "inventado": "x"}}
+    idea.estado["apartados"]["restricciones"]["estado"] = P.DESCONOCIDO
+    ficha = P.ficha_desde_borrador(idea)
+    assert ficha["supuestos"][0] == {"texto": "Supuesto 1", "falso_si": "Si pasa 1", "propuesto": False}
+    assert ficha["adicionales"] == {"destinatarios": "Clínicas"}
+    assert ficha["desconocidos"] == ["Restricciones"]
+    with pytest.raises(ValueError):
+        P.aprobar_ficha(idea, ficha)
+    aprobada = P.aprobar_ficha(idea, ficha, "Quiero ver qué dice el consejo")
+    assert aprobada["preparacion"]["estado"] == P.NO_LISTA
+    md = (idea.carpeta / "ficha_idea.md").read_text(encoding="utf-8")
+    assert "# Recordatorios" in md and "*Sería falso si:* Si pasa 1" in md and "Quiero ver qué dice" in md
+    assert idea.estado["fase"] == "aprobada" and idea.estado["decisiones"][-1]["tipo"] == "aprobar_ficha"
+    with pytest.raises(ValueError):
+        P.responder(idea, {}, "más")
+    P.reabrir(idea)
+    assert idea.estado["fase"] == "conversando"
+    with pytest.raises(ValueError):
+        P.aprobar_ficha(idea, {**ficha, "problema": ""}, "motivo")
+
+
+def test_valores_para_encargo_sin_numeros():
+    ficha = {"problema": "Olvidan vacunas", "propuesta": "App de recordatorios", "exito": "80 % a tiempo",
+             "restricciones": ["Menos de 20 € al mes", "RGPD"], "ya_probado": ["Llamadas"],
+             "fuera_de_alcance": ["Facturación", "Precios"],
+             "adicionales": {"destinatarios": "Clínicas pequeñas", "efecto": "Que la clínica decida comprarla",
+                             "historia": "Desde 2019", "especialidades": "Digestivo: SIBO"}}
+    m = P.valores_para_encargo(ficha, "mejorar")
+    assert m["objeto_a_validar"] == "App de recordatorios" and m["objetivo"] == "Que la clínica decida comprarla"
+    assert m["restricciones"] == "Menos de 20 € al mes\nRGPD" and m["prohibiciones"] == "Facturación; Precios"
+    assert "cartera_n" not in m and "cuotas" not in json.dumps(m)
+    e = P.valores_para_encargo(ficha, "explorar")
+    assert e["pregunta"] == "App de recordatorios" and e["panel"] == "Digestivo: SIBO"
+    assert e["hechos"] == "Olvidan vacunas\nDesde 2019"
+
+
+def test_el_prompt_lleva_estado_conversacion_y_borrador(idea):
+    idea.estado["apartados"]["exito"]["estado"] = P.DESCONOCIDO
+    prompt = P.componer_turno(idea)
+    assert '"current_status": "unknown"' in prompt
+    assert "se les olvida la mitad" in prompt and "(none yet)" in prompt
+    assert "Run ONLY the task «turn»" in prompt
+
+
+def test_el_perfil_define_el_entrevistador_en_la_nube():
+    from tresia import perfiles
+    perfil = perfiles.cargar("pc")
+    assert perfil["preparacion"]["entrevistador"] == "A"
+    assert P.definicion_entrevistador(perfil)["proveedor"] == "claude"

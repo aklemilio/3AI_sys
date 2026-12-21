@@ -1,0 +1,61 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "interviewer-turn",
+ "title": "Turno del entrevistador: fase 0, preparar la idea (skills/interviewer/SKILL.md)",
+ "type": "object",
+ "required": ["sections", "questions", "draft"],
+ "properties": {
+  "sections": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["id", "status"],
+    "properties": {
+     "id": {"type": "string", "minLength": 1},
+     "status": {"enum": ["missing", "vague", "sufficient", "unknown", "not_applicable"]},
+     "quote": {"type": ["string", "null"]},
+     "note": {"type": ["string", "null"]}
+    }
+   }
+  },
+  "questions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["section", "question", "why", "example"],
+    "properties": {
+     "section": {"type": "string", "minLength": 1},
+     "question": {"type": "string", "minLength": 1},
+     "anchor": {"type": ["string", "null"]},
+     "why": {"type": "string", "minLength": 1},
+     "example": {"type": "string", "minLength": 1}
+    }
+   }
+  },
+  "draft": {
+   "type": "object",
+   "properties": {
+    "title": {"type": ["string", "null"]},
+    "problem": {"type": ["string", "null"]},
+    "proposal": {"type": ["string", "null"]},
+    "assumptions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": ["text"],
+      "properties": {
+       "text": {"type": "string", "minLength": 1},
+       "falsified_if": {"type": ["string", "null"]},
+       "proposed": {"type": ["boolean", "null"]}
+      }
+     }
+    },
+    "constraints": {"type": "array", "items": {"type": "string"}},
+    "success": {"type": ["string", "null"]},
+    "out_of_scope": {"type": "array", "items": {"type": "string"}},
+    "already_tried": {"type": "array", "items": {"type": "string"}},
+    "extra": {"type": "object", "additionalProperties": {"type": ["string", "null"]}}
+   }
+  }
+ }
+}
