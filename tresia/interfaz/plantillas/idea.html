@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block titulo %}{{ titulo }} · Tres IA{% endblock %}
+{% block cabeza %}{% if trabajando %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% macro control() %}<input type="hidden" name="_t" value="{{ token }}"><input type="hidden" name="turno" value="{{ estado.turnos }}">{% endmacro %}
+{% block contenido %}
+<p><a href="/ideas">← Todas las ideas</a></p>
+<h1>{{ titulo }}</h1>
+<p class="contexto">{{ tipo }}{% if tipo_id == "validar" %} (el consejo la trabaja como «Mejorar un documento», con tu ficha como objeto){% endif %}.</p>
+
+<div class="dos-columnas">
+<div>
+{% if trabajando %}
+  <p class="mensaje trabajo"><span class="girando" aria-hidden="true"></span> El entrevistador está leyendo. Suele tardar cerca de medio minuto; la página se actualiza sola.</p>
+{% elif aprobada %}
+<section class="tarjeta decision">
+  <h2>Lanzar al consejo</h2>
+  <form method="post" action="/i/{{ idea_id }}/lanzar">
+    {{ control() }}
+    <p>Se crea una ejecución con esta ficha como objeto y el encuadre ya rellenado. Podrás añadir materiales antes de empezar.</p>
+    {% if not sin_recursos %}
+    <fieldset>
+      <legend>¿Cómo se llama a los modelos?</legend>
+      <label class="opcion"><input type="radio" name="modo" value="automatico" checked> Automático</label>
+      <label class="opcion"><input type="radio" name="modo" value="manual"> Manual: copias y pegas cada ficha</label>
+    </fieldset>
+    {% endif %}
+    {% if niveles|length > 1 %}
+    <fieldset>
+      <legend>Nivel de los modelos</legend>
+      <label class="opcion"><input type="radio" name="nivel" value="normal"{{ " checked" if estado.nivel != "alto" }}> Normal</label>
+      <label class="opcion"><input type="radio" name="nivel" value="alto"{{ " checked" if estado.nivel == "alto" }}> Alto: más capaz, más lento y gasta más cuota.</label>
+    </fieldset>
+    {% endif %}
+    <fieldset>
+      <legend>¿Hay datos de personas reales en la ficha o en lo que vas a añadir?</legend>
+      <label class="opcion"><input type="radio" name="datos_reales" value="no" checked> No</label>
+      <label class="opcion"><input type="radio" name="datos_reales" value="anonimizar"> Sí: anonimizar al cerrar la ingesta</label>
+    </fieldset>
+    <button>Lanzar al consejo</button>
+  </form>
+</section>
+<section>
+  <h2>Ficha aprobada</h2>
+  <div class="documento">{{ ficha_md|md }}</div>
+  <form method="post" action="/i/{{ idea_id }}/reabrir">{{ control() }}<button class="secundario">Volver a la conversación</button></form>
+</section>
+{% else %}
+  {% if error %}<p class="mensaje error">El entrevistador no pudo terminar el turno: {{ error }}</p>{% endif %}
+  {% if turno_pendiente %}
+  <form method="post" action="/i/{{ idea_id }}/avanzar">{{ control() }}<button>Volver a pedir el turno</button></form>
+  {% else %}
+  <section class="tarjeta decision">
+    <h2>{{ "Preguntas del entrevistador" if preguntas else "El entrevistador no tiene más preguntas" }}</h2>
+    <form method="post" action="/i/{{ idea_id }}/responder" class="apilado" data-otros-cambios>
+      {{ control() }}
+      {% for p in preguntas %}
+      <fieldset>
+        <legend>{{ p.nombre }}</legend>
+        <p class="pregunta" id="q_{{ p.id }}">{{ p.pregunta }}</p>
+        <p class="contexto"><strong>Por qué importa:</strong> {{ p.por_que }}<br><strong>Ejemplo de respuesta:</strong> {{ p.ejemplo }}</p>
+        <textarea name="r_{{ p.id }}" rows="3" aria-labelledby="q_{{ p.id }}"></textarea>
+        <label class="opcion"><input type="radio" name="m_{{ p.id }}" value="" checked> Respondo</label>
+        <label class="opcion"><input type="radio" name="m_{{ p.id }}" value="__no_se__"> No lo sé: queda como supuesto que el consejo tendrá que probar</label>
+        {% if not p.nucleo %}<label class="opcion"><input type="radio" name="m_{{ p.id }}" value="__no_aplica__"> No aplica</label>{% endif %}
+      </fieldset>
+      {% endfor %}
+      <label>{{ "Algo más que quieras añadir (opcional)" if preguntas else "Añade o corrige algo si quieres seguir afinando" }}
+        <textarea name="libre" rows="3"{{ " required" if not preguntas }}></textarea></label>
+      <small>{{ aviso }}</small>
+      <button{% if not preguntas %} class="secundario"{% endif %}>Enviar</button>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if estado.turnos %}
+  <section class="tarjeta">
+    <h2>Ficha de la idea</h2>
+    <p class="contexto">La escribe el entrevistador con lo que vas diciendo. Corrígela cuando quieras y apruébala cuando te represente.</p>
+    <form method="post" action="/i/{{ idea_id }}/aprobar" class="apilado" data-otros-cambios>
+      {{ control() }}
+      <label>Título <input name="titulo" maxlength="120" value="{{ ficha.titulo }}"></label>
+      <label>{{ nombres.problema }} <textarea name="problema" rows="3">{{ ficha.problema }}</textarea></label>
+      <label>{{ nombres.propuesta }} <textarea name="propuesta" rows="3">{{ ficha.propuesta }}</textarea></label>
+      <fieldset>
+        <legend>{{ nombres.supuestos }}</legend>
+        <p class="contexto">De 3 a 5 cosas que tienen que ser ciertas. Vacía una fila para quitarla.</p>
+        {% for s in filas %}
+        <div class="supuesto">
+          <label>Supuesto {{ loop.index }}{% if s.propuesto %} <small>(lo propone el entrevistador: confírmalo o cámbialo)</small>{% endif %}
+            <textarea name="s_{{ loop.index }}" rows="2">{{ s.texto }}</textarea></label>
+          <label>Sería falso si… <textarea name="f_{{ loop.index }}" rows="2">{{ s.falso_si }}</textarea></label>
+        </div>
+        {% endfor %}
+      </fieldset>
+      <label>{{ nombres.restricciones }} (una por línea) <textarea name="restricciones" rows="3">{{ ficha.restricciones|join("\n") }}</textarea></label>
+      <label>{{ nombres.exito }} <textarea name="exito" rows="2">{{ ficha.exito }}</textarea></label>
+      <label>{{ nombres.fuera_de_alcance }} (una cosa por línea) <textarea name="fuera_de_alcance" rows="2">{{ ficha.fuera_de_alcance|join("\n") }}</textarea></label>
+      <label>{{ nombres.ya_probado }} (una cosa por línea) <textarea name="ya_probado" rows="2">{{ ficha.ya_probado|join("\n") }}</textarea></label>
+      {% for x in adicionales %}
+      <label>{{ x.nombre }} <textarea name="ad_{{ x.id }}" rows="2">{{ ficha.adicionales[x.id] }}</textarea></label>
+      {% endfor %}
+      {% if ficha.desconocidos %}<p><strong>Desconocidos declarados:</strong> {{ ficha.desconocidos|join("; ") }}.</p>{% endif %}
+      {% if resumen.lista != "lista" %}
+      <label>La idea está «{{ resumen.lista_legible }}». Para aprobarla así, escribe el motivo; saldrá en el informe
+        <textarea name="motivo" rows="2" maxlength="1000"></textarea></label>
+      {% endif %}
+      <div class="botones">
+        <button{% if resumen.lista != "lista" %} class="secundario"{% endif %}>Aprobar la ficha</button>
+        <button class="secundario" formaction="/i/{{ idea_id }}/guardar">Guardar los cambios</button>
+      </div>
+    </form>
+  </section>
+  {% endif %}
+{% endif %}
+
+<details{% if trabajando or not estado.turnos %} open{% endif %}><summary>Conversación</summary>
+  {% for x in estado.mensajes %}
+  <div class="turno {{ x.quien }}"><strong>{{ "Tú" if x.quien == "persona" else "Entrevistador" }}</strong> <span class="fecha">{{ x.fecha|fecha }}</span>
+    <p>{{ x.texto }}</p></div>
+  {% endfor %}
+</details>
+</div>
+
+<aside>
+  <section class="tarjeta">
+    <h2>¿Está lista?</h2>
+    <p><span class="etiqueta lista-{{ resumen.lista }}">{{ resumen.lista_legible }}</span></p>
+    <ul class="apartados">
+      {% for x in resumen.apartados %}
+      <li class="{{ semaforo[x.estado] }}"><span class="luz" aria-hidden="true"></span>
+        <div><strong>{{ x.nombre }}</strong> <small>{{ x.estado_legible }}</small>
+        {% if x.nota and x.estado != "suficiente" %}<br><small>{{ x.nota }}</small>{% endif %}</div></li>
+      {% endfor %}
+    </ul>
+    {% for t in resumen.motivos if t.startswith("Hay ") %}<p class="contexto">{{ t }}</p>{% endfor %}
+    <p class="contexto">Un apartado se pone en verde cuando lo has dicho con tus palabras en la conversación.</p>
+  </section>
+  {% if lanzamientos %}
+  <section class="tarjeta">
+    <h2>Lanzamientos</h2>
+    <ul>{% for l in lanzamientos %}<li>{% if l.existe %}<a href="/e/{{ l.carpeta }}">{{ l.fecha|fecha }}</a>{% else %}{{ l.fecha|fecha }} (ya no está){% endif %} · nivel {{ l.nivel }}</li>{% endfor %}</ul>
+  </section>
+  {% endif %}
+  {% if avisos %}
+  <details><summary>Avisos ({{ avisos|length }})</summary>
+    <ul>{% for x in avisos %}<li><span class="fecha">{{ x.fecha|fecha }}</span> {{ x.texto }}</li>{% endfor %}</ul>
+  </details>
+  {% endif %}
+</aside>
+</div>
+{% endblock %}

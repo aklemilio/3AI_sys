@@ -126,7 +126,8 @@ ORIGEN_LEGIBLE = {"corte": "por regla", "empate": "por empate en el corte", "eta
                   "cobertura": "por algo que la ficha pide cubrir", "combinacion": "combinaciones",
                   "dueno": "por decisión del dueño"}
 TIPO_DECISION = {"anadir": "añadió a la cartera", "quitar": "quitó de la cartera", "cierre_ciclo": "cierre de ciclo",
-                 "adopcion": "adopción", "derivacion": "nueva ejecución derivada", "linea_base": "línea base"}
+                 "adopcion": "adopción", "derivacion": "nueva ejecución derivada", "linea_base": "línea base",
+                 "lanzar_idea": "idea lanzada al consejo"}
 
 
 def _nombres_de_opciones(run: Ejecucion) -> dict[str, str]:
@@ -354,11 +355,13 @@ def seccion_miradas(run: Ejecucion) -> list[str]:
 
 
 def generar_informe(run: Ejecucion) -> str:
+    from tresia.motor.preparacion import nota_de_informe
     ficha = run.leer("ficha.json") if run.existe("ficha.json") else {}
     metricas = run.leer("metricas.json") if run.existe("metricas.json") else {}
     b = run.estado.get("fase_b", {})
     partes = [f"# Informe: {run.estado['nombre']}", ""]
     partes += [f"**Objetivo:** {ficha.get('objetivo', '')}", ""]
+    partes += nota_de_informe(run)
     if aviso := aviso_respaldo(run):
         partes += [f"> **Atención:** {aviso}", ""]
     partes += _seccion_propuestas(run)

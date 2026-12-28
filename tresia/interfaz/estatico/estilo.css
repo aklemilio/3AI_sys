@@ -141,3 +141,20 @@ blockquote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--bor
 pre.anonimizado { white-space: pre-wrap; word-wrap: break-word; max-height: 28rem; overflow: auto; font-family: inherit;
   background: var(--fondo); padding: .75rem; border-radius: 6px; }
 tr.descartada td { color: #777; }
+
+/* Ideas (PROPUESTA-SSB131) */
+.etiqueta.lista-lista { color: var(--ok); border-color: var(--ok); }
+.etiqueta.lista-lista_con_huecos { color: var(--aviso); border-color: var(--aviso); }
+.etiqueta.lista-no_lista { color: var(--error); border-color: var(--error); }
+.apartados { list-style: none; padding: 0; }
+.apartados li { display: flex; gap: 8px; margin: 8px 0; font-size: 0.92rem; }
+.luz { flex: none; width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; border: 2px solid var(--error); }
+.vago .luz { border-color: var(--aviso); background: var(--aviso); }
+.suficiente .luz { border-color: var(--ok); background: var(--ok); }
+.declarado .luz { border-color: var(--suave); background: var(--suave); }
+.supuesto { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; align-items: end; }
+.botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.turno { margin: 12px 0; padding-left: 12px; border-left: 3px solid var(--borde); }
+.turno.persona { border-left-color: var(--acento); }
+.turno p { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .supuesto { grid-template-columns: 1fr; } }

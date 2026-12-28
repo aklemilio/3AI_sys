@@ -21,6 +21,10 @@ La especificación del MVP está en [SPEC.md](SPEC.md).
 
 Hay que lanzarlo desde la carpeta del proyecto: el paquete no se instala en el entorno virtual. Abre `http://127.0.0.1:8765/`. Solo escucha en esta máquina. Las ejecuciones se guardan en `ejecuciones/` (no se sube al repositorio); otra carpeta con `--carpeta`. Pantallas: ejecuciones, ejecución (fases, paso actual, avisos y métricas), tarjetas de decisión en cada puerta del dueño, resultados, propuesta final con sus afirmaciones, informe, registro de decisiones y modo manual (copiar la ficha y pegar la respuesta). Los modelos aparecen como «Explorador 1, 2, 3», «Cribador 1, 2, 3», etc.; nunca su identidad.
 
+### Preparar una idea antes del consejo
+
+La sección **Ideas** de la interfaz es la fase previa: una conversación corta con un solo modelo en la nube (el entrevistador, `[preparacion]` en el perfil) hasta que la idea está clara. Un semáforo muestra qué falta, la ficha se edita y se aprueba, y «Lanzar al consejo» crea la ejecución con el encuadre ya rellenado. Las ideas se guardan en `ideas/`, dentro de la carpeta de ejecuciones. Los correos, teléfonos, direcciones y documentos se tapan antes de enviar, pero **no los nombres de personas**: no los escribas.
+
 ### Fuentes y consumo
 
 - **Fuentes:** el motor descarga cada fuente que citan los papeles (fase A, ataque, registro de cambios del constructor y afirmaciones del verificador) y busca el fragmento en la página. Los cribadores, el atacante y los evaluadores reciben el resultado. Una fuente inaccesible se vuelve a intentar en la pasada siguiente. Sin conexión, se desactiva con `"comprobar_fuentes": false` en la ficha.

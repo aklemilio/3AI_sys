@@ -1,0 +1,222 @@
+"""Sección «Ideas» (PROPUESTA-SSB131, entrega 2): preparar una idea antes del consejo.
+
+Pantallas: la lista de ideas y, por cada una, la conversación con el entrevistador, el
+panel de apartados, la ficha editable y el botón «Lanzar al consejo». Las reglas las
+aplica el motor (``tresia.motor.preparacion``); aquí solo se pintan y se recogen.
+"""
+
+from __future__ import annotations
+
+import re
+import traceback
+from pathlib import Path
+from typing import Callable
+
+from tresia import adaptadores, perfiles
+from tresia.adaptadores import Adaptador
+from tresia.interfaz.trabajo import Trabajos
+from tresia.motor import anonimizacion
+from tresia.motor import preparacion as P
+
+_ID = re.compile(r"[\w.-]{1,120}")
+ERROR = "interfaz.json"            # por qué falló el último turno, si falló
+FILAS_SUPUESTOS = 5                # la ficha pide de 3 a 5; siempre queda al menos una fila libre
+SEMAFORO = {P.FALTA: "falta", P.VAGO: "vago", P.SUFICIENTE: "suficiente",
+            P.DESCONOCIDO: "declarado", P.NO_APLICA: "declarado"}
+
+
+class TrabajosIdea(Trabajos):
+    """Un turno del entrevistador en segundo plano por idea."""
+
+    def _correr(self, carpeta: Path) -> None:
+        idea = P.Idea.abrir(carpeta)
+        try:
+            r = P.ejecutar_turno(idea, self.recursos_para(idea))
+            error = "" if r.ok else "; ".join(r.errores[:5])
+        except Exception as e:     # se muestra en pantalla; el detalle queda en disco
+            idea.escribir("interfaz_error.txt", traceback.format_exc())
+            error = f"{type(e).__name__}: {e}"
+        idea.escribir(ERROR, {"error": error})
+
+
+class Ideas:
+    def __init__(self, base: Path, perfil: dict | None, entrevistador: Callable[[str], Adaptador] | None = None):
+        self.base, self.perfil = Path(base), perfil
+        self._entrevistador = entrevistador
+        self.trabajos = TrabajosIdea(lambda idea: self.entrevistador(idea.estado.get("nivel", "normal")))
+        self.motivo = ""
+        if entrevistador is None:
+            try:
+                P.definicion_entrevistador(perfil or {})
+            except ValueError as e:
+                self.motivo = str(e) if perfil else "No hay perfil de modelos."
+
+    def entrevistador(self, nivel: str) -> Adaptador:
+        if self._entrevistador:
+            return self._entrevistador(nivel)
+        return adaptadores.crear(P.definicion_entrevistador(perfiles.aplicar_nivel(self.perfil or {}, nivel)))
+
+    def carpeta(self, ident: str) -> Path | None:
+        if not _ID.fullmatch(ident or "") or ident in (".", ".."):
+            return None
+        c = self.base / ident
+        return c if (c / "idea.json").is_file() else None
+
+    def lista(self) -> list[dict]:
+        salida = []
+        for c in self.base.iterdir() if self.base.is_dir() else []:
+            if not (c / "idea.json").is_file():
+                continue
+            try:
+                idea = P.Idea.abrir(c)
+            except (OSError, ValueError):
+                continue
+            estado, _ = P.preparacion_lista(idea)
+            salida.append({"id": c.name, "titulo": titulo(idea), "tipo": P.tipos_disponibles().get(idea.tipo, idea.tipo),
+                           "aprobada": idea.estado["fase"] == "aprobada", "lista": P.LISTA_LEGIBLE[estado],
+                           "clase": estado, "trabajando": self.trabajos.trabajando(c),
+                           "lanzamientos": len(idea.estado["lanzamientos"]), "actualizada": idea.estado["actualizada"]})
+        return sorted(salida, key=lambda i: i["actualizada"], reverse=True)
+
+
+def titulo(idea: P.Idea) -> str:
+    propio = ((idea.estado["borrador"] or {}).get("title") or "").strip()
+    if propio:
+        return propio
+    texto = " ".join(idea.estado["mensajes"][0]["texto"].split())
+    return texto if len(texto) <= 80 else texto[:79].rstrip() + "…"
+
+
+# --- pantallas ------------------------------------------------------------------------------------
+def ver(m, ruta: str):
+    a = m.app
+    if ruta == "/ideas":
+        return m._enviar(200, a.render("ideas.html", ideas=a.ideas.lista(), tipos=P.tipos_disponibles(),
+                                       aviso=P.AVISO_PRIVACIDAD, motivo=a.ocultar(a.ideas.motivo), texto="",
+                                       niveles=a.niveles, mensajes=a.mensajes_de("ideas")))
+    r = re.fullmatch(r"/i/([^/]+)/?", ruta)
+    if not r or not (carpeta := a.ideas.carpeta(r[1])):
+        return m._error(404, "Esa idea no existe.")
+    return m._enviar(200, a.render("idea.html", **contexto(a, r[1], P.Idea.abrir(carpeta))))
+
+
+def contexto(a, ident: str, idea: P.Idea) -> dict:
+    trabajando = a.ideas.trabajos.trabajando(idea.carpeta)
+    aprobada = idea.estado["fase"] == "aprobada"
+    error = idea.leer(ERROR)["error"] if (idea.carpeta / ERROR).exists() else ""
+    ficha = P.ficha_desde_borrador(idea)
+    filas = ficha["supuestos"] + [{"texto": "", "falso_si": "", "propuesto": False}]
+    filas += [{"texto": "", "falso_si": "", "propuesto": False}] * (FILAS_SUPUESTOS - len(filas))
+    resumen = P.resumen_estado(idea)
+    nombres = {x["id"]: x["nombre"] for x in resumen["apartados"]}
+    comunes = {c[0] for c in P.COMUNES}
+    return {
+        "idea_id": ident, "titulo": titulo(idea), "estado": idea.estado, "trabajando": trabajando,
+        "tipo": P.tipos_disponibles().get(idea.tipo, idea.tipo), "tipo_id": idea.tipo,
+        "aprobada": aprobada, "error": a.ocultar(error) if error and idea.estado.get("turno_pendiente") else "",
+        "turno_pendiente": idea.estado.get("turno_pendiente", False), "resumen": resumen, "semaforo": SEMAFORO,
+        "preguntas": [{**p, "nombre": nombres[p["apartado"]], "nucleo": p["apartado"] in P.NUCLEO}
+                      for p in resumen["preguntas"]],
+        "ficha": ficha, "filas": filas, "nombres": nombres,
+        "adicionales": [x for x in resumen["apartados"] if x["id"] not in comunes],
+        "ficha_md": idea.leer("ficha_idea.md") if aprobada else "",
+        "avisos": list(reversed(idea.estado["avisos"])), "aviso": P.AVISO_PRIVACIDAD,
+        "lanzamientos": [{**x, "existe": a.carpeta(x["carpeta"]) is not None}
+                         for x in reversed(idea.estado["lanzamientos"])],
+        "niveles": a.niveles, "sin_recursos": a.recursos is None, "mensajes": a.mensajes_de(f"idea:{ident}"),
+    }
+
+
+# --- formularios ------------------------------------------------------------------------------------
+def _lineas(texto: str) -> list[str]:
+    return [x.strip() for x in (texto or "").splitlines() if x.strip()]
+
+
+def ficha_del_formulario(f: dict) -> dict:
+    numeros = sorted(int(k[2:]) for k in f if re.fullmatch(r"s_\d{1,3}", k))
+    return {
+        "titulo": f.get("titulo", ""), "problema": f.get("problema", ""), "propuesta": f.get("propuesta", ""),
+        "supuestos": [{"texto": f[f"s_{i}"], "falso_si": f.get(f"f_{i}", "")} for i in numeros],
+        "restricciones": _lineas(f.get("restricciones", "")), "exito": f.get("exito", ""),
+        "fuera_de_alcance": _lineas(f.get("fuera_de_alcance", "")), "ya_probado": _lineas(f.get("ya_probado", "")),
+        "adicionales": {k[3:]: v for k, v in f.items() if k.startswith("ad_")},
+    }
+
+
+def _responder(idea: P.Idea, f: dict) -> None:
+    respuestas, aparte = {}, []
+    for p in idea.estado["preguntas"]:
+        texto, marca = f.get(f"r_{p['id']}", "").strip(), f.get(f"m_{p['id']}", "")
+        if marca in (P.NO_SE, P.NO_APLICA_RESPUESTA):
+            respuestas[p["id"]] = marca
+            if texto:              # «no lo sé, pero sospecho que…»: lo escrito no se pierde
+                aparte.append(texto)
+        else:
+            respuestas[p["id"]] = texto
+    P.responder(idea, respuestas, "\n\n".join([*aparte, f.get("libre", "").strip()]))
+
+
+def recibir(m, ruta: str, f: dict):
+    a = m.app
+    if ruta == "/ideas/nueva":
+        nivel = f.get("nivel", "normal")
+        try:
+            if a.ideas.motivo:
+                raise ValueError(f"No hay entrevistador: {a.ocultar(a.ideas.motivo)}")
+            idea = P.Idea.crear(a.ideas.base, f.get("texto", ""), f.get("tipo_encargo", "validar"),
+                                nivel if nivel in a.niveles else "normal")
+        except ValueError as e:
+            a.avisar("ideas", "error", str(e))
+            return m._ir("/ideas")
+        a.ideas.trabajos.lanzar(idea.carpeta)
+        return m._ir(f"/i/{idea.carpeta.name}")
+
+    r = re.fullmatch(r"/i/([^/]+)/(responder|avanzar|guardar|aprobar|reabrir|lanzar)", ruta)
+    if not r or not (carpeta := a.ideas.carpeta(r[1])):
+        return m._error(404, "Esa idea no existe.")
+    ident, accion, buzon = r[1], r[2], f"idea:{r[1]}"
+    volver = f"/i/{ident}"
+    if a.ideas.trabajos.trabajando(carpeta):
+        a.avisar(buzon, "aviso", "El entrevistador está leyendo: espera a que termine.")
+        return m._ir(volver)
+    idea = P.Idea.abrir(carpeta)
+    # Una pestaña vieja no puede pisar lo que cambió en un turno posterior.
+    if accion in ("responder", "guardar", "aprobar") and f.get("turno") != str(idea.estado["turnos"]):
+        a.avisar(buzon, "error", "La página era de un turno anterior y no se ha guardado nada. Revisa la versión actual.")
+        return m._ir(volver)
+    try:
+        if accion == "responder":
+            _responder(idea, f)
+            a.ideas.trabajos.lanzar(carpeta)
+        elif accion == "avanzar":
+            if not idea.estado.get("turno_pendiente"):
+                raise ValueError("No hay ningún turno pendiente.")
+            a.ideas.trabajos.lanzar(carpeta)
+        elif accion == "guardar":
+            P.guardar_ficha(idea, ficha_del_formulario(f))
+            a.avisar(buzon, "ok", "Cambios guardados. El entrevistador los tendrá en cuenta en el turno siguiente.")
+        elif accion == "aprobar":
+            P.guardar_ficha(idea, ficha_del_formulario(f))      # primero se guarda: un error no pierde los cambios
+            P.aprobar_ficha(idea, P.ficha_desde_borrador(idea), f.get("motivo", ""))
+            a.avisar(buzon, "ok", "Ficha aprobada. Ya puedes lanzarla al consejo.")
+        elif accion == "reabrir":
+            P.reabrir(idea)
+            a.avisar(buzon, "ok", "Vuelves a la conversación. Para lanzar otra vez, aprueba de nuevo la ficha.")
+        else:
+            return _lanzar(m, idea, f)
+    except ValueError as e:
+        a.avisar(buzon, "error", str(e))
+    return m._ir(volver)
+
+
+def _lanzar(m, idea: P.Idea, f: dict):
+    a = m.app
+    modo = "manual" if f.get("modo") == "manual" or a.recursos is None else "automatico"
+    nivel = f.get("nivel", "normal")
+    run = P.lanzar(idea, a.base, modo, nivel if nivel in a.niveles else "normal")
+    if f.get("datos_reales") == "anonimizar":
+        anonimizacion.marcar(run, True, "Elegido al lanzar la idea")
+    a.avisar(run.carpeta.name, "ok", "Ejecución creada con la ficha de tu idea. Añade más materiales si los tienes "
+                                     "y cierra la ingesta: el encuadre ya viene rellenado.")
+    a.trabajos.lanzar(run.carpeta)
+    return m._ir(f"/e/{run.carpeta.name}")

@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block titulo %}Ideas · Tres IA{% endblock %}
+{% block contenido %}
+<h1>Ideas</h1>
+<p class="contexto">Aclara tu idea en una conversación corta antes de llevarla al consejo de tres modelos. Así discuten si tus
+  supuestos se sostienen, no qué quisiste decir.</p>
+
+{% if ideas %}
+<div class="desplazable">
+<table class="tabla">
+  <thead><tr><th>Idea</th><th>Tipo</th><th>Estado</th><th>Lanzada</th><th>Última actividad</th></tr></thead>
+  <tbody>
+  {% for i in ideas %}
+    <tr>
+      <td><a href="/i/{{ i.id }}">{{ i.titulo }}</a></td>
+      <td>{{ i.tipo }}</td>
+      <td>{% if i.trabajando %}<span class="etiqueta trabajo">Leyendo…</span>
+        {% elif i.aprobada %}<span class="etiqueta hecha">Ficha aprobada</span>
+        {% else %}<span class="etiqueta lista-{{ i.clase }}">{{ i.lista }}</span>{% endif %}</td>
+      <td>{{ i.lanzamientos or "—" }}</td>
+      <td>{{ i.actualizada|fecha }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+<section class="tarjeta">
+  <h2>Nueva idea</h2>
+  {% if motivo %}<p class="mensaje aviso">No se pueden preparar ideas sin un modelo entrevistador. {{ motivo }}</p>
+  {% else %}
+  <form method="post" action="/ideas/nueva" class="apilado">
+    <input type="hidden" name="_t" value="{{ token }}">
+    <label>Cuéntala con tus palabras: qué pasa, a quién y qué propones
+      <textarea name="texto" rows="7" required></textarea></label>
+    <p class="mensaje aviso">{{ aviso }}</p>
+    <fieldset>
+      <legend>¿Qué quieres hacer con ella?</legend>
+      {% for k, n in tipos.items() %}
+      <label class="opcion"><input type="radio" name="tipo_encargo" value="{{ k }}"{{ " checked" if loop.first }}> {{ n }}</label>
+      {% endfor %}
+    </fieldset>
+    {% if niveles|length > 1 %}
+    <fieldset>
+      <legend>Nivel de los modelos</legend>
+      <label class="opcion"><input type="radio" name="nivel" value="normal" checked> Normal</label>
+      <label class="opcion"><input type="radio" name="nivel" value="alto"> Alto: más capaz, más lento y gasta más cuota.</label>
+    </fieldset>
+    {% endif %}
+    <button>Empezar</button>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

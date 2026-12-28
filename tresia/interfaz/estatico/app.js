@@ -46,3 +46,14 @@ window.addEventListener("afterprint", () => {
     delete d.dataset.abiertoParaImprimir;
   });
 });
+
+// Dos formularios en la misma página (responder y ficha): enviar uno descarta lo escrito en el otro.
+document.querySelectorAll("form[data-otros-cambios]").forEach((form) => {
+  form.addEventListener("input", () => { form.dataset.cambiado = "1"; });
+  form.addEventListener("submit", (ev) => {
+    const otro = [...document.querySelectorAll("form[data-otros-cambios][data-cambiado]")].some((f) => f !== form);
+    if (otro && !window.confirm("Has escrito algo en la otra parte de la página y no está guardado. ¿Enviar esto y perderlo?")) {
+      ev.preventDefault();
+    }
+  });
+});
