@@ -22,6 +22,9 @@ You write the short summary that a busy owner reads first. The full report stays
 6. "next_steps": from 3 to 6, in order, each doable by the owner and with what it decides. No circular dependencies: a step may only need results of earlier ones.
 7. "missing_numbers": the figures without which nobody can say whether it pays off, each with where to get it.
 
+## Length
+The owner must be able to read it in five minutes. "answer_why": at most 60 words. Each conclusion: at most 35 words. In each proposal, "how_it_works": at most 90 words; every other text: at most 40 words; "requires" and "risks": at most 4 items of 25 words, the ones that decide. "explanation" of an owner idea: at most 120 words. "discarded", "next_steps" and "missing_numbers": at most 6 items of 35 words. If something does not fit, leave it out: it is in the full report.
+
 ## Rules
 - Use only what is in the inputs. No new facts, figures, laws or sources. If the critical review says something is wrong, do not repeat it.
 - Never use internal codes such as H1, T3, R5 or SUP2 in the text: name things. Ids go only in "id" and "built_from".

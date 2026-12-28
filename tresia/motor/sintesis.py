@@ -164,6 +164,10 @@ def _fuentes(run: Ejecucion, n: int, usadas: set[str], ideas: bool) -> tuple[dic
     return de, lista
 
 
+def _plegado(titulo: str, lineas: list[str]) -> list[str]:
+    return [f"<details><summary>{titulo}</summary>", "", *lineas, "", "</details>", ""]
+
+
 def _citas(numeros) -> str:
     n = sorted(set(numeros))
     return " Fuentes: " + ", ".join(f"[{x}]" for x in n) + "." if n else ""
@@ -194,14 +198,15 @@ def generar_resumen(run: Ejecucion) -> str:
             "La propuso un solo modelo." if modelos else "El resumen no dice de qué propuesta sale: compruébala."
         lineas += [f"### {i}. {p['name']}", "", f"{p['how_it_works']}", "",
                    f"{respaldo}{_citas(x for q in p['de'] for x in de.get(q, []))}", ""]
-        for titulo, campo in (("Tu papel", "owner_role"), ("De dónde cobras", "owner_income"),
-                              ("El primer dinero", "money"), ("Qué exige", "requires"), ("Riesgos", "risks"),
-                              ("Primer paso", "first_step"), ("Abandónala si", "stops_if")):
-            v = p.get(campo)
-            v = "; ".join(str(x).rstrip(". ") for x in v) if isinstance(v, list) else v
-            if v:
-                lineas.append(f"- **{titulo}:** {v}")
-        lineas.append("")
+        lineas += [f"- **{t}:** {p[k]}" for t, k in (("De dónde cobras", "owner_income"), ("Primer paso", "first_step"))
+                   if p.get(k)] + [""]
+        detalle = [f"- **{t}:** {p[k]}" for t, k in (("Tu papel", "owner_role"), ("El primer dinero", "money"),
+                                                     ("Abandónala si", "stops_if")) if p.get(k)]
+        for t, k in (("Qué exige", "requires"), ("Riesgos", "risks")):
+            if p.get(k):
+                detalle += ["", f"**{t}**", ""] + [f"- {x}" for x in p[k]]
+        if detalle:
+            lineas += _plegado("Tu papel, dinero, requisitos y riesgos", detalle)
     if ideas:
         dichas = {o.get("id"): o for o in s.get("owner_ideas") or []}
         lineas += ["## Las ideas que pediste examinar", ""]
@@ -223,16 +228,16 @@ def generar_resumen(run: Ejecucion) -> str:
     if (v := SUP.valorar(run)):
         lineas += ["## Tus supuestos", ""] + [f"- **{x['legible'].capitalize()}:** {x['texto']}" for x in v["supuestos"]] + [""]
     if s.get("discarded"):
-        lineas += ["## Lo que no conviene", ""] + [f"- **{x['name']}:** {x['why']}" for x in s["discarded"]] + [""]
+        lineas += _plegado("Lo que no conviene, y por qué", [f"- **{x['name']}:** {x['why']}" for x in s["discarded"]])
     if s.get("next_steps"):
         lineas += ["## Próximos pasos", ""] + [f"{i}. {x['step']}" + (f" Decide: {x['decides']}" if x.get("decides") else "")
                                                for i, x in enumerate(s["next_steps"], start=1)] + [""]
     if s.get("missing_numbers"):
-        lineas += ["## Números que faltan", ""] + [f"- {x['number']}" + (f" Dónde conseguirlo: {x['where']}" if x.get("where") else "")
-                                                   for x in s["missing_numbers"]] + [""]
+        lineas += _plegado("Números que faltan, y dónde conseguirlos",
+                           [f"- **{x['number']}**" + (f" {x['where']}" if x.get("where") else "") for x in s["missing_numbers"]])
     if fuentes:
-        lineas += ["## Fuentes de las propuestas", "",
-                   "El motor no puede comprobar leyes ni páginas web: abre las que sostengan una decisión.", ""] + fuentes + [""]
+        lineas += _plegado(f"Fuentes de las propuestas ({len(fuentes)}, sin comprobar)",
+                           ["El motor no puede comprobar leyes ni páginas web: abre las que sostengan una decisión.", "", *fuentes])
     texto = "\n".join(lineas)
     run.escribir(RESUMEN, texto)
     return texto
