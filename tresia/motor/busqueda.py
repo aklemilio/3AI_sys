@@ -279,11 +279,22 @@ def _afirmaciones(union: dict, clave: str) -> list[str]:
     return salida[:4]
 
 
+def _buscar_general(r: dict) -> tuple[str, dict | None]:
+    """Casos no médicos: estas bases son médicas, así que no estar en ellas no dice nada de la fuente.
+    Solo se busca por identificador (un título común podría coincidir con otro artículo)."""
+    if not (r.get("pmid") or r.get("doi")):
+        return "no_comprobada", None
+    estado, hallado = _buscar_referencia(r)
+    return ("existe", hallado) if estado == "existe" else ("no_comprobada", None)
+
+
 def comprobar_existencia(run: Ejecucion, union: dict) -> dict:
     """Busca cada referencia y cada ensayo citado. Deja preparado lo que el verificador compara."""
+    from tresia.motor.exploracion import es_general, ficha
+    buscar = _buscar_general if es_general(ficha(run)) else _buscar_referencia
     comprobadas = {}
     for r in union["referencias"]:
-        estado, hallado = _buscar_referencia(r)
+        estado, hallado = buscar(r)
         comprobadas[r["clave"]] = {"estado": estado, "hallado": hallado, "afirmaciones": _afirmaciones(union, r["clave"])}
     ensayos = {}
     for e in union["ensayos"]:

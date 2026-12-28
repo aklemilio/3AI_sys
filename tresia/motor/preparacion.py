@@ -77,7 +77,8 @@ POR_TIPO = {
     "explorar": [
         ("historia", "Historia de la situación", "How the situation evolved, with the key facts and results so far."),
         ("especialidades", "Especialidades que deberían opinar",
-         "Which kinds of experts should evaluate the options, and which of them were already consulted."),
+         "Which kinds of experts should evaluate the options, and which of them were already consulted. "
+         "Write one kind of expert per line, as «Expert: why», never several on the same line."),
     ],
     # Definidos para cuando existan estos tipos de encargo (PROPUESTA-H14, aparcados).
     "validar": [

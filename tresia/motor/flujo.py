@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from tresia.motor import anonimizacion, asistido, busqueda, encuadre, exploracion, fase_a, fase_b, manual, pasos
+from tresia.motor import anonimizacion, asistido, busqueda, encuadre, exploracion, fase_a, fase_b, manual, pasos, sintesis
 from tresia.motor.ejecucion import HECHA, Ejecucion
 from tresia.motor.informe import generar_informe
 
@@ -83,7 +83,7 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                                           lambda r, n=n: exploracion.preparar_ronda(r, n), recursos)):
                     e.detalle = f"Ronda {n} de {f['rondas']}: " + e.detalle
                     return e
-                if n < f["rondas"]:
+                if n < f["rondas"] and not exploracion.es_general(f):
                     # Búsquedas del motor entre rondas: el dueño ve la lista antes de que salga nada.
                     r_ = busqueda.registro(run, n) or busqueda.proponer(run, n)
                     if r_["aprobadas"] is None:
@@ -192,6 +192,15 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                 exploracion.generar_informe(run)
             if run.estado["fases"]["informe"] == HECHA:
                 return Estado(fase, terminada=True, detalle="Ejecución terminada. Nada se envía ni se publica sin aprobación.")
+            if exploracion.es_general(exploracion.ficha(run)) and not run.existe(sintesis.RESUMEN) and not _aprobada(run, fase):
+                # Propuestas finales y resumen: van delante del informe, que no cambia.
+                n = sintesis.pedidos(run)["vuelta"]
+                for paso, preparar, que in ((sintesis.paso_propuestas(n), sintesis.preparar_propuestas, "Propuestas finales: "),
+                                            (sintesis.paso_sintesis(n), sintesis.preparar_sintesis, "Resumen: ")):
+                    if (e := _paso_con_modelo(run, paso, preparar, recursos)):
+                        e.detalle = que + e.detalle
+                        return e
+                sintesis.generar_resumen(run)
             if not _aprobada(run, fase):
                 run.pedir_aprobacion()
                 return Estado(fase, espera="dueno", detalle="Revisa el informe y apruébalo.")

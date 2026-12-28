@@ -1,0 +1,171 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "final-proposals",
+ "title": "Propuestas finales (skills/final-proposals/SKILL.md)",
+ "type": "object",
+ "required": [
+  "proposals"
+ ],
+ "properties": {
+  "proposals": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "how_it_works",
+     "first_step"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "how_it_works": {
+      "type": "string",
+      "minLength": 1
+     },
+     "owner_role": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "owner_income": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "money": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "requires": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     },
+     "risks": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     },
+     "first_step": {
+      "type": "string",
+      "minLength": 1
+     },
+     "stops_if": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "solves": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "refs": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   },
+   "minItems": 1
+  },
+  "owner_ideas": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "verdict",
+     "why"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1
+     },
+     "verdict": {
+      "type": "string",
+      "enum": [
+       "works",
+       "works_with_changes",
+       "does_not_work"
+      ]
+     },
+     "why": {
+      "type": "string",
+      "minLength": 1
+     },
+     "how": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "limits": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "refs": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "references": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1
+     },
+     "title": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "url": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   }
+  }
+ }
+}

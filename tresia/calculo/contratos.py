@@ -76,7 +76,7 @@ def propuesta_de_ficha(datos: dict) -> list[str]:
     return problemas
 
 
-PAPELES_CON_SUPUESTOS = ("attacker", "expert-review", "specialist-review")
+PAPELES_CON_SUPUESTOS = ("attacker", "expert-review", "specialist-review", "specialist-review-general")
 
 
 def supuestos(datos: dict, ids: list[str]) -> list[str]:

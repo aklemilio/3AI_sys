@@ -125,6 +125,13 @@
   {% else %}<p class="mensaje ok">Propuesta del investigador cargada abajo. Corrígela: nada avanza sin tu confirmación.</p>{% endif %}
   <form method="post" action="/e/{{ id }}/accion/explorar_ficha" class="apilado">
     {{ control() }}
+    <fieldset>
+      <legend>¿De qué ámbito es el caso?</legend>
+      <label class="opcion"><input type="radio" name="ambito" value="medico" required {{ "checked" if t.valores.ambito == "medico" }}>
+        Médico o de salud: el motor busca además en bases médicas y comprueba en ellas las fuentes.</label>
+      <label class="opcion"><input type="radio" name="ambito" value="general" {{ "checked" if t.valores.ambito == "general" }}>
+        Otro (negocio, proyecto, decisión...): los modelos buscan en la web y el informe habla de opciones y proyectos comparables.</label>
+    </fieldset>
     <label>Pregunta: qué quieres averiguar <textarea name="pregunta" rows="2" required>{{ t.valores.pregunta }}</textarea></label>
     <label>Hechos clave: cronología, hallazgos, resultados (uno por línea) <textarea name="hechos" rows="6">{{ t.valores.hechos }}</textarea></label>
     <label>Diagnósticos o explicaciones ya descartados, y cómo (uno por línea) <textarea name="descartado" rows="4">{{ t.valores.descartado }}</textarea></label>
@@ -134,7 +141,8 @@
     <label>Supuestos críticos (uno por línea): lo que tiene que ser cierto
       <textarea name="supuestos" rows="4">{{ t.valores.supuestos or "" }}</textarea>
       <small>Escribe «supuesto | Sería falso si: condición». El consejo dirá de cada uno si cae, se sostiene o queda abierto.</small></label>
-    <label>Panel de especialidades: «Especialidad: por qué», una por línea <textarea name="panel" rows="5" required>{{ t.valores.panel }}</textarea></label>
+    <label>Panel de especialidades: «Especialidad: por qué», una por línea <textarea name="panel" rows="5" required>{{ t.valores.panel }}</textarea>
+      <small>Cada línea opina por separado. Si pones varios expertos en la misma línea, opinarán como uno solo.</small></label>
     <label>Rondas de investigación (1 a {{ t.max_rondas }}; cada ronda son 3 llamadas a modelos)
       <input name="rondas" type="number" min="1" max="{{ t.max_rondas }}" value="{{ t.valores.rondas or t.rondas_defecto }}"></label>
     <button>Crear la ficha</button>
@@ -144,7 +152,9 @@
   {% macro lista(v) %}{% if not v %}—{% else %}<ul>{% for x in v %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endmacro %}
   <h2>¿Confirmas la ficha del caso?</h2>
   <p class="contexto">La ficha guía a los investigadores.{% if t.ficha.partio_de_propuesta %} Partió de la propuesta de un investigador, revisada por ti.{% endif %}</p>
+  {% if t.ficha.panel|length == 1 %}<div class="mensaje aviso">El panel tiene una sola línea: todo lo que pusiste en ella opinará como un solo experto. Si querías varios, cambia la ficha y pon uno por línea. Después de confirmar ya no se puede.</div>{% endif %}
   <dl class="ficha">
+    <dt>Ámbito</dt><dd>{{ t.ambito }}</dd>
     <dt>Pregunta</dt><dd>{{ t.ficha.pregunta }}</dd>
     <dt>Hechos clave</dt><dd>{{ lista(t.ficha.hechos) }}</dd>
     <dt>Descartado</dt><dd>{{ lista(t.ficha.descartado) }}</dd>
@@ -154,8 +164,8 @@
     <dt>Supuestos críticos (el consejo los atacará)</dt><dd>{% if t.ficha.supuestos %}<ol>{% for s in t.ficha.supuestos %}<li>{{ s.texto }}{% if s.falso_si %} <small>Sería falso si: {{ s.falso_si }}</small>{% endif %}</li>{% endfor %}</ol>{% else %}—{% endif %}</dd>
     <dt>Panel</dt><dd><ul>{% for p in t.ficha.panel %}<li><strong>{{ p.especialidad }}</strong>{% if p.por_que %}: {{ p.por_que }}{% endif %}</li>{% endfor %}</ul></dd>
     <dt>Rondas</dt><dd>{{ t.ficha.rondas }}</dd>
-    <dt>Llamadas</dt><dd>{{ t.ficha.rondas * 3 + t.ficha.panel|length * 3 + 1 }} llamadas a modelos con búsqueda web
-      ({{ t.ficha.rondas * 3 }} de investigación, {{ t.ficha.panel|length * 3 }} de revisión del panel y 1 de revisión crítica),
+    <dt>Llamadas</dt><dd>{{ t.ficha.rondas * 3 + t.ficha.panel|length * 3 + 1 + (4 if t.ficha.ambito == "general" else 0) }} llamadas a modelos con búsqueda web
+      ({{ t.ficha.rondas * 3 }} de investigación, {{ t.ficha.panel|length * 3 }} de revisión del panel{% if t.ficha.ambito == "general" %}, 1 de revisión crítica y 4 de propuestas finales y resumen{% else %} y 1 de revisión crítica{% endif %}),
       más las del verificador</dd>
   </dl>
   <form method="post" action="/e/{{ id }}/accion/confirmar_ficha" class="apilado">
@@ -485,7 +495,22 @@
   {% if r.faltan %}<p class="mensaje aviso"><strong>Revisión asistida:</strong> {{ r.faltan }} de {{ r.contraste|length }} puntos de la ficha
     no están cubiertos del todo en la versión {{ r.version }}. El detalle está en el informe, en «Revisión asistida».</p>{% endif %}
   {% endif %}
-  <div class="documento">{{ t.html|safe }}</div>
+  {% if t.resumen %}
+  <div class="documento">{{ t.resumen|safe }}</div>
+  <p><a class="boton secundario" href="/e/{{ id }}/informe">Ver el informe completo</a></p>
+  {% elif not t.general %}<div class="documento">{{ t.html|safe }}</div>
+  {% else %}<p><a class="boton secundario" href="/e/{{ id }}/informe">Ver el informe completo</a></p>{% endif %}
+  {% if t.general %}
+  <details class="enmienda"{% if not t.resumen %} open{% endif %}><summary>Pedir que se examine una idea tuya</summary>
+    <form method="post" action="/e/{{ id }}/accion/pedir_propuestas" class="apilado">
+      {{ control() }}
+      <label>Ideas o propuestas, una por línea{% if not t.resumen %} (opcional){% endif %} <textarea name="ideas" rows="3" maxlength="3000"></textarea></label>
+      <p class="consecuencia">Son 4 llamadas: tres modelos preparan propuestas finales, examinan tus ideas y uno lo reúne en un resumen nuevo.
+        La investigación y el informe completo no se repiten.</p>
+      <button class="secundario">Preparar propuestas y resumen</button>
+    </form>
+  </details>
+  {% endif %}
   <form method="post" action="/e/{{ id }}/accion/aprobar_informe">
     {{ control() }}
     <label>Comentario (opcional) <input name="comentario" maxlength="300"></label>

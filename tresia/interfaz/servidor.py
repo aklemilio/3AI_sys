@@ -260,7 +260,7 @@ class Manejador(BaseHTTPRequestHandler):
             return self._enviar(200, (AQUI / "estatico" / m[1]).read_bytes(), ESTATICOS[m[1]])
         if ruta == "/ideas" or ruta.startswith("/i/"):
             return I.ver(self, ruta)
-        m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|informe-real|modelos|manual/([^/]+)/([^/]+)))?/?", ruta)
+        m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|informe-real|resumen|resumen-real|modelos|manual/([^/]+)/([^/]+)))?/?", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident, vista = m[1], m[2]
@@ -276,13 +276,15 @@ class Manejador(BaseHTTPRequestHandler):
             return self._enviar(200, a.render("resultados.html", **comun, r=V.resultados(run)))
         if vista == "propuesta":
             return self._enviar(200, a.render("propuesta.html", **comun, p=V.propuesta(run)))
-        if vista in ("informe", "informe-real"):
-            texto = run.leer("informe.md") if run.existe("informe.md") else ""
-            real = vista == "informe-real" and anonimizacion.aprobada(run)
+        if vista in ("informe", "informe-real", "resumen", "resumen-real"):
+            doc = vista.removesuffix("-real")
+            texto = run.leer(f"{doc}.md") if run.existe(f"{doc}.md") else ""
+            real = vista.endswith("-real") and anonimizacion.aprobada(run)
             if real:          # solo en este PC: la interfaz escucha únicamente en 127.0.0.1
                 texto = anonimizacion.desanonimizar(run, texto)
             return self._enviar(200, a.render("informe.html", **comun, html=Markup(V.md_a_html(texto)),
-                                              anonimizada=anonimizacion.aprobada(run), real=real))
+                                              anonimizada=anonimizacion.aprobada(run), real=real, doc=doc,
+                                              otro={"informe": "resumen", "resumen": "informe"}[doc] if run.existe("resumen.md") else ""))
         if vista == "decisiones":
             decisiones = [{**d, "fase_nombre": V.NOMBRE_FASE.get(d["fase"], d["fase"]),
                            "detalle": ", ".join(f"{k}: {v}" for k, v in d.items()

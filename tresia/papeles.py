@@ -14,7 +14,8 @@ from dataclasses import dataclass
 
 from tresia import SKILLS
 
-PAPELES = ["explorer", "screener", "builder", "attacker", "expert-review", "cross-verdict", "verifier", "researcher", "specialist-review", "interviewer", "clarity-check"]
+PAPELES = ["explorer", "screener", "builder", "attacker", "expert-review", "cross-verdict", "verifier", "researcher", "specialist-review", "interviewer", "clarity-check",
+           "researcher-general", "specialist-review-general", "final-proposals", "synthesis"]
 ESQUEMA_POR_PAPEL = {
     "explorer": "explorer",
     "screener": "screener",
@@ -23,8 +24,11 @@ ESQUEMA_POR_PAPEL = {
     "expert-review": "expert-review",
     "cross-verdict": "cross-verdict",
     "specialist-review": "specialist-review",
+    "specialist-review-general": "specialist-review",
     "interviewer": "interviewer-turn",
     "clarity-check": "clarity-check",
+    "final-proposals": "final-proposals",
+    "synthesis": "synthesis",
 }
 ESQUEMA_POR_TAREA_VERIFICADOR = {
     "merge": "verifier-merge",
@@ -69,7 +73,7 @@ ESQUEMA_POR_TAREA_INVESTIGADOR = {"panel": "researcher-panel", "round": "researc
 
 
 def esquema_de(papel: str, tarea: str | None = None) -> str | None:
-    if papel == "researcher":
+    if papel in ("researcher", "researcher-general"):
         return ESQUEMA_POR_TAREA_INVESTIGADOR.get(tarea or "")
     if papel == "verifier":
         return ESQUEMA_POR_TAREA_VERIFICADOR.get(tarea or "")
