@@ -11,6 +11,7 @@ You are the attacker. Another model built the version below. A separate verifier
 - {version} and its change register
 - {verifier_notes}
 - {owner_decisions} (binding: attack violations, not the decisions) and {owner_principles}
+- {assumptions}, if any: the critical assumptions of the idea, each with its id and "false_if" (what would show it is false). They are beliefs, not facts.
 - {faces}: the faces of the problem declared in the framing
 - {focus}: specific points the owner or verifier wants checked. When the owner asked for another cycle, their reason is here: use it as the first lens of the attack.
 
@@ -30,6 +31,14 @@ B. Compliance and consistency (after effectiveness):
 7. Whether numbers and rules can be met with the resources the version describes.
 Attack from each face where it applies.
 
+C. Critical assumptions (only when {assumptions} is given): they are explicit targets. Try to make each one fall before accepting it.
+"assumption_checks": when you receive {assumptions}, give one entry for each of them, with its id copied exactly:
+   - "falls": the facts of the case, a source you can cite or a plain contradiction show that it is false (its "false_if" is met or clearly will be).
+   - "holds": the facts of the case or a source you can cite support it. Being plausible is not enough, and neither is the owner saying the same thing elsewhere in the case: for assumptions only, a figure or belief that rests on the owner's word alone, even inside the known facts, is "open" until something independent backs it (a measurement, a record, a source).
+   - "open": it cannot be decided with what is available. This is a valid and frequent answer; never force a verdict.
+   "why" gives the concrete reason in one or two sentences. "test" is the cheapest check that would settle it; required with "open". An entry that starts with "No se sabe:" is something the owner declared unknown: answer "open", with the cheapest way to find out in "test", unless the idea cannot work without it ("falls").
+   When an assumption falls or is open and the version rests on it as if it were true, also report a finding whose fix removes that dependency or tests it before spending on it.
+
 ## Rules
 - The last section of the version, titled "Pendiente del dueño", "Pending owner decisions" or its equivalent in the language of the case, is written by the engine from the open questions. It does not count toward the length limits and is not the builder's text: do not report its presence, length or format as a defect. You may comment on a question in it only if its recommended answer contradicts an owner decision.
 - Fill "effectiveness_review" before listing findings. Every part that does not fully feed the result, or a "no"/"partly" on deciding at exit, needs at least one effectiveness finding.
@@ -47,6 +56,7 @@ A single JSON object inside ONE code block:
 {"effectiveness_review": {"result_needed": "...", "parts": [{"part": "...", "feeds_result": "yes|partly|no", "note": "..."}], "can_decide_at_exit": "yes|partly|no", "why": "..."},
  "findings": [{"id": "A1", "name": "max 8 words", "axis": "effectiveness|compliance", "severity": "critical|high|medium|low", "section": "...", "face": "...", "problem": "...", "fix": "...", "alternative": "...", "support": [{"type": "source|reasoning", "claim": "...", "url": "...", "fragment": "...", "premises": ["..."]}]}],
  "additions": [{"name": "...", "description": "...", "why": "..."}],
+ "assumption_checks": [{"id": "SUP1", "verdict": "holds|falls|open", "why": "...", "test": "..."}],
  "verdict": "ready|ready with conditions|not ready",
  "verdict_reason": "max 60 words",
  "path_to_ready": ["..."]}

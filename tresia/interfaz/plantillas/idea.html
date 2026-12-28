@@ -10,7 +10,7 @@
 <div class="dos-columnas">
 <div>
 {% if trabajando %}
-  <p class="mensaje trabajo"><span class="girando" aria-hidden="true"></span> El entrevistador está leyendo. Puede tardar hasta un par de minutos; la página se actualiza sola.</p>
+  <p class="mensaje trabajo"><span class="girando" aria-hidden="true"></span> {{ "Otro modelo está leyendo solo tu ficha." if claridad_pendiente else "El entrevistador está leyendo." }} Puede tardar hasta un par de minutos; la página se actualiza sola.</p>
 {% elif aprobada %}
 <section class="tarjeta decision">
   <h2>Lanzar al consejo</h2>
@@ -76,8 +76,26 @@
   <section class="tarjeta">
     <h2>Ficha de la idea</h2>
     <p class="contexto">La escribe el entrevistador con lo que vas diciendo. Corrígela cuando quieras y apruébala cuando te represente.</p>
+    {% if claridad %}
+    <div class="mensaje {{ "error" if claridad.error else "ok" if not claridad.dudas and claridad.vigente else "aviso" }}" id="claridad">
+      {% if claridad.error %}<p><strong>La prueba de claridad no se pudo hacer:</strong> {{ claridad.error|oculto }}</p>
+      {% else %}
+      <p><strong>Prueba de claridad: {{ "sin dudas" if not claridad.dudas else "1 duda" if claridad.dudas|length == 1 else claridad.dudas|length ~ " dudas" }}.</strong>
+        {% if not claridad.vigente %}La ficha ha cambiado desde entonces: repítela si quieres comprobar la versión actual.{% endif %}</p>
+      <p><strong>Lo que entendió otro modelo leyendo solo la ficha:</strong> {{ claridad.entendido }}</p>
+      {% if claridad.dudas %}
+      <ol>{% for d in claridad.dudas %}<li>{% if d.cita %}«{{ d.cita }}» se puede leer así:{% else %}La ficha no lo dice, y se podría entender:{% endif %}
+        <ul>{% for l in d.lecturas %}<li>{{ l }}</li>{% endfor %}</ul>
+        {% if d.supondria %}Si nadie lo aclara, supondría: {{ d.supondria }}<br>{% endif %}
+        <strong>Propuesta para la ficha:</strong> {{ d.propuesta }}</li>{% endfor %}</ol>
+      <p>Si una duda importa, corrige la ficha aquí debajo. No es obligatorio.</p>
+      {% endif %}
+      {% endif %}
+    </div>
+    {% endif %}
     <form method="post" action="/i/{{ idea_id }}/aprobar" class="apilado" data-otros-cambios>
       {{ control() }}
+      <button hidden formaction="/i/{{ idea_id }}/guardar">Guardar</button>{# la tecla Intro guarda; no aprueba ni llama a un modelo #}
       <label>Título <input name="titulo" maxlength="120" value="{{ ficha.titulo }}"></label>
       <label>{{ nombres.problema }} <textarea name="problema" rows="3">{{ ficha.problema }}</textarea></label>
       <label>{{ nombres.propuesta }} <textarea name="propuesta" rows="3">{{ ficha.propuesta }}</textarea></label>
@@ -100,6 +118,19 @@
       <label>{{ x.nombre }} <textarea name="ad_{{ x.id }}" rows="2">{{ ficha.adicionales[x.id] }}</textarea></label>
       {% endfor %}
       {% if ficha.desconocidos %}<p><strong>Desconocidos declarados:</strong> {{ ficha.desconocidos|join("; ") }}.</p>{% endif %}
+      {% if claridad_puede %}
+      <fieldset>
+        <legend>Prueba de claridad (recomendada antes de aprobar)</legend>
+        <p class="contexto">Otro modelo lee solo esta ficha y dice qué entendería distinto. Es una llamada.</p>
+        {% if claridad_opciones %}
+        <label>Quién la hace
+          <select name="claridad_modelo"><option value="">El recomendado: {{ claridad_opciones[0].nombre }}</option>
+            {% for m in claridad_opciones[1:] %}<option value="{{ m.id }}"{{ " selected" if m.id == estado.claridad_modelo }}>{{ m.nombre }}{% if m.coste %} · coste {{ m.coste }}{% endif %}</option>{% endfor %}
+          </select></label>
+        {% endif %}
+        <button class="secundario" formaction="/i/{{ idea_id }}/claridad">Probar la claridad</button>
+      </fieldset>
+      {% endif %}
       {% if resumen.lista != "lista" %}
       <label>La idea está «{{ resumen.lista_legible }}». Para aprobarla así, escribe el motivo; saldrá en el informe
         <textarea name="motivo" rows="2" maxlength="1000"></textarea></label>

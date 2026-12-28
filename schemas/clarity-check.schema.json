@@ -1,0 +1,23 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "clarity-check",
+ "title": "Prueba de claridad de la ficha de la idea (skills/clarity-check/SKILL.md)",
+ "type": "object",
+ "required": ["understanding", "doubts"],
+ "properties": {
+  "understanding": {"type": "string", "minLength": 1},
+  "doubts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["readings", "rewrite"],
+    "properties": {
+     "quote": {"type": ["string", "null"]},
+     "readings": {"type": "array", "minItems": 2, "items": {"type": "string", "minLength": 1}},
+     "would_assume": {"type": ["string", "null"]},
+     "rewrite": {"type": "string", "minLength": 1}
+    }
+   }
+  }
+ }
+}

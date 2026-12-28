@@ -33,6 +33,7 @@ import unicodedata
 
 from tresia.motor import manual
 from tresia.motor.ejecucion import Ejecucion
+from tresia.motor import supuestos as SUP
 
 PASO_PANEL = "exploracion_panel"
 PLANTEAMIENTO = "encuadre/planteamiento.json"
@@ -143,7 +144,7 @@ def crear_ficha(run: Ejecucion, campos: dict) -> dict:
     nueva = {"tipo": "explorar", "pregunta": pregunta, "hechos": lista(campos.get("hechos")),
              "descartado": lista(campos.get("descartado")), "probado": lista(campos.get("probado")),
              "consultados": lista(campos.get("consultados")), "restricciones": lista(campos.get("restricciones")),
-             "panel": panel, "rondas": rondas,
+             "panel": panel, "rondas": rondas, "supuestos": SUP.de_texto(campos.get("supuestos")),
              "materiales": [{"nombre": m["nombre"], "etiqueta": m["etiqueta"]} for m in materiales(run, True)],
              "partio_de_propuesta": bool(propuesta(run))}
     run.escribir("ficha.json", nueva)
@@ -164,7 +165,8 @@ def cambiar_ficha(run: Ejecucion) -> None:
 def valores_de_ficha(f: dict) -> dict:
     return {"pregunta": f["pregunta"], "hechos": "\n".join(f["hechos"]), "descartado": "\n".join(f["descartado"]),
             "probado": "\n".join(f["probado"]), "consultados": "\n".join(f["consultados"]),
-            "restricciones": "\n".join(f["restricciones"]), "rondas": str(f["rondas"]),
+            "restricciones": "\n".join(f["restricciones"]),
+            "supuestos": SUP.a_texto(f.get("supuestos")), "rondas": str(f["rondas"]),
             "panel": "\n".join(f"{x['especialidad']}: {x['por_que']}".rstrip(": ") for x in f["panel"])}
 
 
@@ -467,7 +469,8 @@ def preparar_revision_panel(run: Ejecucion) -> None:
         "trials": [{"title": e["nombre"], "registry_id": e.get("registro", "")} for e in u["ensayos"]]}
     for i, p in enumerate(f["panel"], start=1):
         asignacion = asignacion_ciega(run, f"panel_{i}", ["1", "2", "3"])
-        entradas = {"specialty": p["especialidad"], "why": p["por_que"], "case": _caso(f), "findings": hallazgos}
+        entradas = {"specialty": p["especialidad"], "why": p["por_que"], "case": _caso(f), "findings": hallazgos,
+                    **SUP.para_papeles(f)}
         for k in ("1", "2", "3"):
             ranura = f"S{i}-{k}"
             manual.preparar_ficha(run, PASO_REVISION, ranura, "specialist-review", entradas, _ruta_revision(ranura),
@@ -557,7 +560,7 @@ def preparar_ataque(run: Ejecucion) -> None:
         "version": generar_informe(run, escribir=False),
         "verifier_notes": "Sources and trial numbers are checked by the engine after this review.",
         "owner_decisions": f["restricciones"],
-        "faces": [p["especialidad"] for p in f["panel"]],
+        **SUP.para_papeles(f), "faces": [p["especialidad"] for p in f["panel"]],
         "focus": ["Gaps and risks in the report, following the section «Explore options» case type."]}
     manual.preparar_ficha(run, PASO_ATAQUE, "X", "attacker", entradas, ATAQUE, asignado=letra)
     with run.cerrojo:
@@ -659,7 +662,7 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
         lineas += ["El caso está anonimizado: los modelos solo vieron los marcadores. Puedes leer este informe con los "
                    "datos reales solo en este PC.", ""]
 
-    lineas += _resumen(run, u, vistas) if escribir else []
+    lineas += _resumen(run, u, vistas) + SUP.seccion_informe(run) if escribir else []
     lineas += ["## 1. Hipótesis", ""]
     if not u["hipotesis"]:
         lineas += ["Ninguna.", ""]

@@ -131,6 +131,9 @@
     <label>Tratamientos o soluciones ya probados y su resultado (uno por línea) <textarea name="probado" rows="4">{{ t.valores.probado }}</textarea></label>
     <label>Especialistas ya consultados (uno por línea) <textarea name="consultados" rows="3">{{ t.valores.consultados }}</textarea></label>
     <label>Restricciones: viajes, coste, contraindicaciones... (una por línea) <textarea name="restricciones" rows="3">{{ t.valores.restricciones }}</textarea></label>
+    <label>Supuestos críticos (uno por línea): lo que tiene que ser cierto
+      <textarea name="supuestos" rows="4">{{ t.valores.supuestos or "" }}</textarea>
+      <small>Escribe «supuesto | Sería falso si: condición». El consejo dirá de cada uno si cae, se sostiene o queda abierto.</small></label>
     <label>Panel de especialidades: «Especialidad: por qué», una por línea <textarea name="panel" rows="5" required>{{ t.valores.panel }}</textarea></label>
     <label>Rondas de investigación (1 a {{ t.max_rondas }}; cada ronda son 3 llamadas a modelos)
       <input name="rondas" type="number" min="1" max="{{ t.max_rondas }}" value="{{ t.valores.rondas or t.rondas_defecto }}"></label>
@@ -148,6 +151,7 @@
     <dt>Probado</dt><dd>{{ lista(t.ficha.probado) }}</dd>
     <dt>Ya consultados</dt><dd>{{ lista(t.ficha.consultados) }}</dd>
     <dt>Restricciones</dt><dd>{{ lista(t.ficha.restricciones) }}</dd>
+    <dt>Supuestos críticos (el consejo los atacará)</dt><dd>{% if t.ficha.supuestos %}<ol>{% for s in t.ficha.supuestos %}<li>{{ s.texto }}{% if s.falso_si %} <small>Sería falso si: {{ s.falso_si }}</small>{% endif %}</li>{% endfor %}</ol>{% else %}—{% endif %}</dd>
     <dt>Panel</dt><dd><ul>{% for p in t.ficha.panel %}<li><strong>{{ p.especialidad }}</strong>{% if p.por_que %}: {{ p.por_que }}{% endif %}</li>{% endfor %}</ul></dd>
     <dt>Rondas</dt><dd>{{ t.ficha.rondas }}</dd>
     <dt>Llamadas</dt><dd>{{ t.ficha.rondas * 3 + t.ficha.panel|length * 3 + 1 }} llamadas a modelos con búsqueda web
@@ -195,6 +199,7 @@
       <dt>Objeto a validar</dt><dd>{{ t.ficha.objeto_a_validar or "—" }}</dd>
       <dt>Hechos que ya sabes</dt><dd>{{ lista(t.ficha.hechos_conocidos) }}</dd>
       <dt>Restricciones (limitan cualquier solución)</dt><dd>{{ lista(t.ficha.restricciones) }}</dd>
+      <dt>Supuestos críticos (el consejo los atacará)</dt><dd>{% if t.ficha.supuestos %}<ol>{% for s in t.ficha.supuestos %}<li>{{ s.texto }}{% if s.falso_si %} <small>Sería falso si: {{ s.falso_si }}</small>{% endif %}</li>{% endfor %}</ol>{% else %}—{% endif %}</dd>
       <dt>Reglas de esta prueba (no limitan el entregable)</dt><dd>{{ lista(t.ficha.reglas_de_la_prueba) }}</dd>
       <dt>Tus principios{% if "principios" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt><dd>{{ lista(t.ficha.principios) }}</dd>
       <dt>Criterios de criba{% if "criterios_criba" in t.por_defecto %} <span class="etiqueta">por defecto</span>{% endif %}</dt>
@@ -256,6 +261,9 @@
     <label>Restricciones (una por línea): todo lo que limita las soluciones
       <textarea name="restricciones" rows="3">{{ t.valores.restricciones or "" }}</textarea>
       <small>Un límite que solo está en el contexto no llega a los modelos y produce opciones imposibles.</small></label>
+    <label>Supuestos críticos (uno por línea): lo que tiene que ser cierto
+      <textarea name="supuestos" rows="4">{{ t.valores.supuestos or "" }}</textarea>
+      <small>Escribe «supuesto | Sería falso si: condición». El consejo dirá de cada uno si cae, se sostiene o queda abierto.</small></label>
     <label>Reglas de esta prueba (una por línea): cómo se hace la prueba, no límites del entregable
       <textarea name="reglas_de_la_prueba" rows="2">{{ t.valores.reglas_de_la_prueba or "" }}</textarea>
       <small>Por ejemplo, «nada se ejecuta en el servidor durante la prueba». No llegan al constructor.</small></label>
@@ -436,6 +444,12 @@
   <p class="contexto">Alertas del verificador determinista:</p>
   <ul>{% for a in t.alertas %}<li>{{ a }}</li>{% endfor %}</ul>
   {% else %}<p class="contexto">El verificador determinista no dio alertas.</p>{% endif %}
+  {% if t.supuestos %}
+  <details open><summary>Supuestos críticos{% if t.supuestos.version %}, valorados sobre la versión {{ t.supuestos.version }}{% endif %}</summary>
+    <ol>{% for s in t.supuestos.supuestos %}<li>{{ s.texto }} <strong>{{ s.legible|capitalize }}.</strong> {{ s.motivo }}
+      {% if s.resultado != "se_sostiene" and s.pruebas %}<br><small>Cómo comprobarlo: {{ s.pruebas[0] }}</small>{% endif %}</li>{% endfor %}</ol>
+  </details>
+  {% endif %}
   {% if t.veredictos and not t.veredictos_de_la_actual %}
   <p class="mensaje error"><strong>Atención: estos veredictos son de la versión {{ t.veredictos_de }}, no de la {{ t.version }}.</strong>
     Los evaluadores todavía no han juzgado la versión que vas a adoptar.</p>

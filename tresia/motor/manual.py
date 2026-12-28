@@ -70,6 +70,7 @@ def preparar_ficha(run: Ejecucion, paso: str, ranura: str, papel: str, entradas:
             "papel": papel, "tarea": tarea, "destino": destino, "destino_texto": destino_texto,
             "asignado": asignado, "esquema": papeles.esquema_de(papel, tarea),
             "intentos": 0, "estado": "esperando", **({"validar_texto": validar_texto} if validar_texto else {}),
+            **({"supuestos": [s["id"] for s in entradas["assumptions"]]} if entradas.get("assumptions") else {}),
         }
         run.guardar()
     return ficha
@@ -152,7 +153,7 @@ def _recibir(run: Ejecucion, paso: str, ranura: str, texto: str, comprobar_citas
         # cumplirse, la respuesta se acepta con un aviso visible (no se pierde el trabajo).
         from tresia.calculo.contratos import problemas_de_contrato
         from tresia.motor.ejecucion import _ahora
-        contrato = problemas_de_contrato(pend.get("papel"), pend.get("tarea"), datos)
+        contrato = problemas_de_contrato(pend.get("papel"), pend.get("tarea"), datos, pend.get("supuestos"))
         if contrato and pend["intentos"] <= MAX_REINTENTOS:
             errores = contrato
         elif contrato:

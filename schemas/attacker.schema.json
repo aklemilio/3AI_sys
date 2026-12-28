@@ -35,6 +35,7 @@
         "why": {"type": "string"}
       }
     },
+    "assumption_checks": {"type": "array", "items": {"type": "object", "required": ["id", "verdict", "why"], "properties": {"id": {"type": "string"}, "verdict": {"enum": ["holds", "falls", "open"]}, "why": {"type": "string"}, "test": {"type": "string"}}}},
     "path_to_ready": {"type": "array", "items": {"type": "string"}},
     "additions": {
       "type": "array",

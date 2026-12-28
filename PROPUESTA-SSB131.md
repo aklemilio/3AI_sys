@@ -169,8 +169,8 @@ El usuario elige el conjunto de modelos, pero el motor reparte las letras al aza
 arrancar. Así se mantiene la evaluación a ciegas. El informe final lista los modelos
 usados (sin decir cuál dijo qué), por trazabilidad.
 
-**Hecho en la entrega 3 (2026-12-28)**, salvo la fila «Prueba de claridad», que llega con la
-prueba misma en la entrega 4.
+**Hecho en la entrega 3 (2026-12-28).** La fila «Prueba de claridad» llegó con la entrega 4: el
+modelo se elige en la página de la idea, junto al botón de la prueba.
 
 **Dónde se guarda:** la selección queda en la ejecución (`run.json`, `config.modelos`), y una
 idea relanzada la reutiliza. En el producto web habrá además unos valores por defecto
@@ -203,6 +203,17 @@ admite un modelo local. Hay tres opciones:
 4. **Supuestos en el consejo** (requiere aprobar el cambio de los papeles): campo de
    supuestos en la ficha, atacante y miradas apuntando a ellos, sección del informe por
    supuesto, y prueba de claridad con un segundo modelo. Prueba real con una idea tuya.
+
+**Reglas de la entrega 4 (2026-12-28):**
+
+- Cada supuesto recibe un veredicto (cae, se sostiene o abierto) del atacante y de cada mirada
+  experta o especialidad. El motor cuenta modelos, no respuestas: **cae** si al menos dos lo dan
+  por falso y son mayoría; **se sostiene** si al menos dos lo sostienen y ninguno lo da por falso;
+  lo demás **queda abierto**, con la prueba más barata que lo cerraría.
+- La palabra del dueño no basta para sostener un supuesto, aunque esté en los hechos conocidos.
+- Lo que la persona dijo no saber entra como «No se sabe: …» y también se valora.
+- Sin caras en la ficha solo valora el atacante, así que todo queda abierto: la ficha avisa.
+- El verificador, los evaluadores y los investigadores no reciben los supuestos.
 
 ## 10. Decisiones que necesito
 
