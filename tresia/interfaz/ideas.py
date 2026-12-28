@@ -15,7 +15,7 @@ from typing import Callable
 from tresia import adaptadores, perfiles
 from tresia.adaptadores import Adaptador
 from tresia.interfaz.trabajo import Trabajos
-from tresia.motor import anonimizacion
+from tresia.motor import anonimizacion, modelos
 from tresia.motor import preparacion as P
 
 _ID = re.compile(r"[\w.-]{1,120}")
@@ -40,10 +40,12 @@ class TrabajosIdea(Trabajos):
 
 
 class Ideas:
-    def __init__(self, base: Path, perfil: dict | None, entrevistador: Callable[[str], Adaptador] | None = None):
+    def __init__(self, base: Path, perfil: dict | None, entrevistador: Callable[[str], Adaptador] | None = None,
+                 catalogo: dict | None = None):
         self.base, self.perfil = Path(base), perfil
-        self._entrevistador = entrevistador
-        self.trabajos = TrabajosIdea(lambda idea: self.entrevistador(idea.estado.get("nivel", "normal")))
+        self._entrevistador, self.catalogo = entrevistador, catalogo or {}
+        self.trabajos = TrabajosIdea(lambda idea: self.entrevistador(idea.estado.get("nivel", "normal"),
+                                                                    idea.estado.get("entrevistador", "")))
         self.motivo = ""
         if entrevistador is None:
             try:
@@ -51,9 +53,17 @@ class Ideas:
             except ValueError as e:
                 self.motivo = str(e) if perfil else "No hay perfil de modelos."
 
-    def entrevistador(self, nivel: str) -> Adaptador:
+    def elegibles(self) -> list:
+        """Los que pueden entrevistar: en la nube y disponibles en esta instalación."""
+        return [m for m in self.catalogo.values() if not m.local and modelos.disponible(m)[0]]
+
+    def entrevistador(self, nivel: str, elegido: str = "") -> Adaptador:
         if self._entrevistador:
             return self._entrevistador(nivel)
+        if elegido:
+            if elegido not in self.catalogo:
+                raise ValueError(f"El entrevistador elegido («{elegido}») ya no está en el catálogo.")
+            return adaptadores.crear(self.catalogo[elegido].definicion)
         return adaptadores.crear(P.definicion_entrevistador(perfiles.aplicar_nivel(self.perfil or {}, nivel)))
 
     def carpeta(self, ident: str) -> Path | None:
@@ -93,7 +103,8 @@ def ver(m, ruta: str):
     if ruta == "/ideas":
         return m._enviar(200, a.render("ideas.html", ideas=a.ideas.lista(), tipos=P.tipos_disponibles(),
                                        aviso=P.AVISO_PRIVACIDAD, motivo=a.ocultar(a.ideas.motivo), texto="",
-                                       niveles=a.niveles, mensajes=a.mensajes_de("ideas")))
+                                       niveles=a.niveles, entrevistadores=a.ideas.elegibles(),
+                                       mensajes=a.mensajes_de("ideas")))
     r = re.fullmatch(r"/i/([^/]+)/?", ruta)
     if not r or not (carpeta := a.ideas.carpeta(r[1])):
         return m._error(404, "Esa idea no existe.")
@@ -159,12 +170,14 @@ def _responder(idea: P.Idea, f: dict) -> None:
 def recibir(m, ruta: str, f: dict):
     a = m.app
     if ruta == "/ideas/nueva":
-        nivel = f.get("nivel", "normal")
+        nivel, elegido = f.get("nivel", "normal"), f.get("entrevistador", "")
         try:
+            if elegido and elegido not in {x.id for x in a.ideas.elegibles()}:
+                raise ValueError("Ese entrevistador no está disponible. Deja el del nivel o elige otro.")
             if a.ideas.motivo:
                 raise ValueError(f"No hay entrevistador: {a.ocultar(a.ideas.motivo)}")
             idea = P.Idea.crear(a.ideas.base, f.get("texto", ""), f.get("tipo_encargo", "validar"),
-                                nivel if nivel in a.niveles else "normal")
+                                nivel if nivel in a.niveles else "normal", elegido)
         except ValueError as e:
             a.avisar("ideas", "error", str(e))
             return m._ir("/ideas")
@@ -214,6 +227,11 @@ def _lanzar(m, idea: P.Idea, f: dict):
     modo = "manual" if f.get("modo") == "manual" or a.recursos is None else "automatico"
     nivel = f.get("nivel", "normal")
     run = P.lanzar(idea, a.base, modo, nivel if nivel in a.niveles else "normal")
+    # Una idea relanzada en el mismo nivel reutiliza los modelos que elegiste la vez anterior.
+    previa = idea.estado.get("modelos")
+    vale = bool(previa and a.catalogo and previa["nivel"] == run.estado["config"]["nivel"]
+                and not modelos.validar(previa, a.catalogo, run.tipo_encargo)[0])
+    a.modelos_de_partida(run, previa if vale else None)
     if f.get("datos_reales") == "anonimizar":
         anonimizacion.marcar(run, True, "Elegido al lanzar la idea")
     a.avisar(run.carpeta.name, "ok", "Ejecución creada con la ficha de tu idea. Añade más materiales si los tienes "

@@ -10,8 +10,10 @@
   la tabla con los datos reales se queda en este PC.</p>
 {% elif anonimizar %}<p class="mensaje aviso"><strong>Se anonimizará</strong> al cerrar la ingesta. Nada sale hacia ningún modelo hasta que
   apruebes el texto anonimizado.</p>{% endif %}
-{% if nivel == "Alto" %}<p class="contexto">Nivel de los modelos: <strong>Alto</strong>. Las llamadas tardan más y gastan más cuota.
-  El verificador del servidor no cambia.</p>{% endif %}
+{% if nivel == "Alto" %}<p class="contexto">Nivel de los modelos: <strong>Alto</strong>. Las llamadas tardan más y gastan más cuota.</p>{% endif %}
+{% if puede_elegir %}<p class="contexto">Modelos: {{ "elegidos por ti" if modelos_origen == "dueno" else "los del nivel " ~ nivel }}.
+  <a href="/e/{{ id }}/modelos">Elegir los modelos y ver cuántas llamadas hará</a></p>
+{% elif modelos_origen == "dueno" %}<p class="contexto">Modelos elegidos por ti. Ya no se pueden cambiar: el consejo ha empezado.</p>{% endif %}
 {% if idea %}<p class="contexto">Viene de la idea {% if idea.existe %}<a href="/i/{{ idea.id }}">«{{ idea.titulo }}»</a>{% else %}«{{ idea.titulo }}»{% endif %}.</p>{% endif %}
 {% if deriva_de %}<p class="contexto">Deriva de {% if deriva_de.existe %}<a href="/e/{{ deriva_de.carpeta }}">«{{ deriva_de.nombre }}»</a>{% else %}«{{ deriva_de.nombre }}» (ya no está en la carpeta){% endif %}.
   Motivo: {{ deriva_de.motivo }}</p>{% endif %}

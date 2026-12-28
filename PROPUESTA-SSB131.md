@@ -169,7 +169,10 @@ El usuario elige el conjunto de modelos, pero el motor reparte las letras al aza
 arrancar. Así se mantiene la evaluación a ciegas. El informe final lista los modelos
 usados (sin decir cuál dijo qué), por trazabilidad.
 
-**Dónde se guarda:** la selección queda en la ejecución (`configuracion.json`), y una
+**Hecho en la entrega 3 (2026-12-28)**, salvo la fila «Prueba de claridad», que llega con la
+prueba misma en la entrega 4.
+
+**Dónde se guarda:** la selección queda en la ejecución (`run.json`, `config.modelos`), y una
 idea relanzada la reutiliza. En el producto web habrá además unos valores por defecto
 **por usuario**. En el MVP basta con los del nivel en el perfil.
 

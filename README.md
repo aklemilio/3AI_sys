@@ -25,6 +25,10 @@ Hay que lanzarlo desde la carpeta del proyecto: el paquete no se instala en el e
 
 La sección **Ideas** de la interfaz es la fase previa: una conversación corta con un solo modelo en la nube (el entrevistador, `[preparacion]` en el perfil) hasta que la idea está clara. Un semáforo muestra qué falta, la ficha se edita y se aprueba, y «Lanzar al consejo» crea la ejecución con el encuadre ya rellenado. Las ideas se guardan en `ideas/`, dentro de la carpeta de ejecuciones. Los correos, teléfonos, direcciones y documentos se tapan antes de enviar, pero **no los nombres de personas**: no los escribas.
 
+### Elegir los modelos
+
+Antes de que empiece el consejo, «Elegir los modelos» deja cambiar los tres del consejo y el verificador, comprueba las reglas y estima las llamadas. El catálogo está en `perfiles/catalogo.toml`; los modelos propios van en `perfiles/catalogo.local.toml`, que no se sube. Las letras A, B y C se reparten al azar en cada ejecución creada desde la interfaz, y el informe lista los modelos elegidos sin decir cuál aportó cada cosa.
+
 ### Fuentes y consumo
 
 - **Fuentes:** el motor descarga cada fuente que citan los papeles (fase A, ataque, registro de cambios del constructor y afirmaciones del verificador) y busca el fragmento en la página. Los cribadores, el atacante y los evaluadores reciben el resultado. Una fuente inaccesible se vuelve a intentar en la pasada siguiente. Sin conexión, se desactiva con `"comprobar_fuentes": false` en la ficha.

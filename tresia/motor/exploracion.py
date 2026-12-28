@@ -646,6 +646,7 @@ def _resumen(run: Ejecucion, u: dict, vistas: dict) -> list[str]:
 def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
     """El informe §5. Con ``escribir=False`` es el borrador que lee el atacante."""
     from tresia.motor import busqueda
+    from tresia.motor.modelos import seccion_informe
     from tresia.motor.preparacion import nota_de_informe
     f, u = ficha(run), unir(run)
     vistas = vistas_del_panel(run)
@@ -783,7 +784,10 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
         lineas.append(f"{r['n']}. {texto}{' (' + ids + ')' if ids else ''} — **{estado}**.")
     if not citadas:
         lineas.append("Ninguna.")
-    lineas += ["", AVISO, ""]
+    lineas.append("")
+    if escribir:                 # nunca en el borrador que lee el atacante: rompería la evaluación a ciegas
+        lineas += seccion_informe(run)
+    lineas += [AVISO, ""]
     texto = "\n".join(lineas)
     if escribir:
         run.escribir("informe.md", texto)

@@ -50,7 +50,9 @@ def aviso_respaldo(run: Ejecucion) -> str | None:
     if not usos:
         return None
     tareas = ", ".join(dict.fromkeys(nombre_ranura(p, r) for p, r in usos))
-    return (f"el verificador del servidor no hizo {len(usos)} tareas y las hizo el modelo de respaldo, fuera de la "
+    previsto = ("el verificador del servidor" if (run.estado.get("config", {}).get("modelos") or {}).get("verificador_local", True)
+                else "el verificador elegido")
+    return (f"{previsto} no hizo {len(usos)} tareas y las hizo el modelo de respaldo, fuera de la "
             f"rotación: {tareas}. Revisa los avisos del proceso para saber por qué.")
 
 
@@ -127,7 +129,7 @@ ORIGEN_LEGIBLE = {"corte": "por regla", "empate": "por empate en el corte", "eta
                   "dueno": "por decisión del dueño"}
 TIPO_DECISION = {"anadir": "añadió a la cartera", "quitar": "quitó de la cartera", "cierre_ciclo": "cierre de ciclo",
                  "adopcion": "adopción", "derivacion": "nueva ejecución derivada", "linea_base": "línea base",
-                 "lanzar_idea": "idea lanzada al consejo"}
+                 "lanzar_idea": "idea lanzada al consejo", "modelos": "eligió los modelos"}
 
 
 def _nombres_de_opciones(run: Ejecucion) -> dict[str, str]:
@@ -355,6 +357,7 @@ def seccion_miradas(run: Ejecucion) -> list[str]:
 
 
 def generar_informe(run: Ejecucion) -> str:
+    from tresia.motor.modelos import seccion_informe
     from tresia.motor.preparacion import nota_de_informe
     ficha = run.leer("ficha.json") if run.existe("ficha.json") else {}
     metricas = run.leer("metricas.json") if run.existe("metricas.json") else {}
@@ -507,6 +510,7 @@ def generar_informe(run: Ejecucion) -> str:
                 partes.append(f"- … y {len(fallidas) - 40} más (ver fuentes.json).")
             partes.append("")
 
+    partes += seccion_informe(run)
     partes += ["## Método", "", f"Recuento de palabras: {METODO}",
                "Fases: " + " → ".join(n for _, n, _ in FASES) + ".", ""]
     texto = "\n".join(partes)

@@ -113,9 +113,9 @@ class Ocultador:
     """Quita de los textos visibles los nombres de los modelos de la rotación
     (proveedor, ejecutable, modelo e identidades guardadas)."""
 
-    def __init__(self, perfil: dict | None = None):
+    def __init__(self, perfil: dict | None = None, otras: list[dict] | None = None):
         palabras = set(GENERICOS)
-        definiciones = list((perfil or {}).get("modelos", {}).values())
+        definiciones = list((perfil or {}).get("modelos", {}).values()) + list(otras or [])
         for cambios in (perfil or {}).get("niveles", {}).values():      # también los modelos de cada nivel
             definiciones += list(cambios.get("modelos", {}).values())
         for d in definiciones:

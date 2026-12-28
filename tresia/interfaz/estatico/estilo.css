@@ -158,3 +158,8 @@ tr.descartada td { color: #777; }
 .turno.persona { border-left-color: var(--acento); }
 .turno p { margin: 4px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .supuesto { grid-template-columns: 1fr; } }
+
+/* Elegir los modelos (PROPUESTA-SSB131 §7 bis) */
+.boton.secundario { background: transparent; color: var(--acento); }
+.boton[aria-current] { background: var(--dueno-fondo); }
+.modelos .no-disponible td { color: var(--suave); }
