@@ -111,6 +111,7 @@
   <p class="contexto">Tres investigadores estudiarán el caso en rondas; desde la segunda, cada uno ve lo que encontraron los otros.
     El resultado es una unión: lo que trae uno solo se conserva y se marca. Las especialidades del panel orientan la investigación
     y la sección «A quién consultar» del informe.</p>
+  {% if t.de_idea %}<p class="mensaje ok">Formulario rellenado con la ficha de tu idea. Revísalo y completa lo que falte: nada avanza sin tu confirmación.</p>{% endif %}
   {% if not t.propuesta %}
   <details class="enmienda"{% if not t.valores %} open{% endif %}><summary>Pedir una propuesta de ficha y de panel</summary>
     <form method="post" action="/e/{{ id }}/accion/explorar_propuesta" class="apilado">
@@ -216,6 +217,7 @@
     <details><summary>Cambiar las respuestas</summary>
   {% else %}
     <h2>Encuadre: once preguntas</h2>
+    {% if t.de_idea %}<p class="mensaje ok">Formulario rellenado con la ficha de tu idea. Revísalo y completa lo que falte: nada avanza sin tu confirmación.</p>{% endif %}
     {% if t.propuesta %}
     <p class="mensaje aviso"><strong>Formulario rellenado con la propuesta del verificador.</strong> Es solo una propuesta:
       revisa cada campo, corrige lo que haga falta y crea la ficha. Nada avanza sin tu confirmación.</p>
@@ -231,7 +233,7 @@
     {% endfor %}
     {% endif %}
     {{ materiales_editables(t) }}
-    <details{% if not t.propuesta %} open{% endif %}><summary>{{ "Pedir otra propuesta" if t.propuesta else "Pedir una propuesta de ficha al verificador (opcional)" }}</summary>
+    <details{% if not t.propuesta and not t.de_idea %} open{% endif %}><summary>{{ "Pedir otra propuesta" if t.propuesta else "Pedir una propuesta de ficha al verificador (opcional)" }}</summary>
       <form method="post" action="/e/{{ id }}/accion/pedir_propuesta" class="apilado">
         {{ control() }}
         <label>Tu planteamiento (opcional): qué quieres conseguir, qué sabes ya, qué te preocupa

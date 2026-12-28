@@ -22,6 +22,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from tresia import perfiles
+from tresia.interfaz import ideas as I
 from tresia.interfaz import tarjetas as T
 from tresia.interfaz import vistas as V
 from tresia.interfaz.trabajo import Trabajos, ultimo_estado
@@ -36,7 +37,8 @@ MAX_CUERPO = 20 * 1024 * 1024
 
 
 class Aplicacion:
-    def __init__(self, base: Path, perfil: dict | None = None, recursos=None, motivo_sin_recursos: str = ""):
+    def __init__(self, base: Path, perfil: dict | None = None, recursos=None, motivo_sin_recursos: str = "",
+                 entrevistador=None):
         self.base = Path(base)
         self.base.mkdir(parents=True, exist_ok=True)
         self.token = secrets.token_urlsafe(24)
@@ -48,6 +50,8 @@ class Aplicacion:
         self._recursos_nivel = {"normal": recursos}
         self.niveles = perfiles.niveles_disponibles(perfil) if recursos is not None else ["normal"]
         self.trabajos = Trabajos(self.recursos_para)
+        # Fase 0, «Preparar la idea»: nivel -> modelo entrevistador. Las ideas viven en su propia carpeta.
+        self.ideas = I.Ideas(self.base / "ideas", perfil, entrevistador)
         self.mensajes: dict[str, list[tuple[str, str]]] = {}
         self._cerrojo = threading.Lock()
         self.puerto = 0
@@ -134,6 +138,8 @@ class Aplicacion:
                 "hay_resultados": run.existe("grupos.json"), "hay_propuesta": bool(run.estado.get("fase_b", {}).get("versiones")),
                 "hay_informe": run.existe("informe.md"),
                 "salidas": None if trabajando else T.salidas(run),
+                "idea": ({**run.estado["idea"], "existe": self.ideas.carpeta(run.estado["idea"]["id"]) is not None}
+                         if run.estado.get("idea") else None),
                 "deriva_de": self._deriva_de(run), "solo_local": solo_local(run),
                 "anonimizar": anonimizacion.activa(run), "anonimizada": anonimizacion.aprobada(run),
                 "puede_anonimizar": run.fase_actual == "ingesta" and not anonimizacion.aprobada(run),
@@ -218,6 +224,8 @@ class Manejador(BaseHTTPRequestHandler):
             if m[1] not in ESTATICOS:
                 return self._error(404, "No existe.")
             return self._enviar(200, (AQUI / "estatico" / m[1]).read_bytes(), ESTATICOS[m[1]])
+        if ruta == "/ideas" or ruta.startswith("/i/"):
+            return I.ver(self, ruta)
         m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|informe-real|manual/([^/]+)/([^/]+)))?/?", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
@@ -296,6 +304,8 @@ class Manejador(BaseHTTPRequestHandler):
             a.trabajos.lanzar(run.carpeta)
             return self._ir(f"/e/{run.carpeta.name}")
 
+        if ruta.startswith(("/ideas/", "/i/")):
+            return I.recibir(self, ruta, f)
         m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|solo_local|anonimizar|derivar|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")

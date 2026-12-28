@@ -12,6 +12,7 @@
   apruebes el texto anonimizado.</p>{% endif %}
 {% if nivel == "Alto" %}<p class="contexto">Nivel de los modelos: <strong>Alto</strong>. Las llamadas tardan más y gastan más cuota.
   El verificador del servidor no cambia.</p>{% endif %}
+{% if idea %}<p class="contexto">Viene de la idea {% if idea.existe %}<a href="/i/{{ idea.id }}">«{{ idea.titulo }}»</a>{% else %}«{{ idea.titulo }}»{% endif %}.</p>{% endif %}
 {% if deriva_de %}<p class="contexto">Deriva de {% if deriva_de.existe %}<a href="/e/{{ deriva_de.carpeta }}">«{{ deriva_de.nombre }}»</a>{% else %}«{{ deriva_de.nombre }}» (ya no está en la carpeta){% endif %}.
   Motivo: {{ deriva_de.motivo }}</p>{% endif %}
 

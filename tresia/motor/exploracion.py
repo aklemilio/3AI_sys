@@ -646,12 +646,14 @@ def _resumen(run: Ejecucion, u: dict, vistas: dict) -> list[str]:
 def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
     """El informe §5. Con ``escribir=False`` es el borrador que lee el atacante."""
     from tresia.motor import busqueda
+    from tresia.motor.preparacion import nota_de_informe
     f, u = ficha(run), unir(run)
     vistas = vistas_del_panel(run)
     lineas = [f"# Informe: {run.estado['nombre']}", "", AVISO, "",
               f"**Pregunta.** {f['pregunta']}", "",
               f"Investigación: {rondas_hechas(run)} ronda(s) de 3 investigadores. Es una unión, no una votación: "
               "lo que trae un solo investigador se conserva y se marca como «una sola fuente».", ""]
+    lineas += nota_de_informe(run)
     if run.existe("anonimizacion/tabla.json"):
         lineas += ["El caso está anonimizado: los modelos solo vieron los marcadores. Puedes leer este informe con los "
                    "datos reales solo en este PC.", ""]

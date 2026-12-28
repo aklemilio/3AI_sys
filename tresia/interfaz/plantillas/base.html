@@ -11,8 +11,12 @@
 <body>
 <header class="barra">
   <a class="marca" href="/">Tres IA</a>
+  <nav aria-label="Secciones">
+    <a href="/ideas">Ideas</a>
+    <a href="/">Ejecuciones</a>
+  </nav>
   {% if id is defined and id %}
-  <nav>
+  <nav aria-label="Esta ejecución">
     <a href="/e/{{ id }}">Ejecución</a>
     {% if tipo_encargo is not defined or tipo_encargo != "explorar" %}
     <a href="/e/{{ id }}/resultados">Resultados</a>

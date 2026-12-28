@@ -11,7 +11,7 @@ import json
 import re
 
 from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html, nombre_participante
-from tresia.motor import Ejecucion, anonimizacion, asistido, busqueda, derivacion, encuadre, exploracion, fase_b, pasos
+from tresia.motor import Ejecucion, anonimizacion, asistido, busqueda, derivacion, encuadre, exploracion, fase_b, pasos, preparacion
 from tresia.motor.flujo import corregir_fusion
 from tresia.motor.informe import aviso_respaldo, origen_version
 
@@ -73,8 +73,9 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
             p = exploracion.propuesta(run)
             anterior = run.leer("encuadre/ficha_anterior.json") if run.existe("encuadre/ficha_anterior.json") else None
             valores = (exploracion.valores_de_propuesta(p) if p else
-                       exploracion.valores_de_ficha(anterior) if anterior else {})
+                       exploracion.valores_de_ficha(anterior) if anterior else preparacion.valores_de_idea(run))
             return {"tipo": "exploracion_ficha", "valores": valores, "propuesta": p,
+                    "de_idea": not p and not anterior and bool(valores),
                     "rondas_defecto": exploracion.RONDAS_POR_DEFECTO, "max_rondas": exploracion.MAX_RONDAS,
                     "planteamiento": (run.leer(exploracion.PLANTEAMIENTO).get("texto", "")
                                       if run.existe(exploracion.PLANTEAMIENTO) else "")}
@@ -87,6 +88,7 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         preguntas = [p for p in encuadre.preguntas() if p["clave"] != "materiales"]
         if not run.existe("ficha.json"):
             p = asistido.propuesta(run)
+            de_idea = preparacion.valores_de_idea(run)      # aprobados por la persona: mandan sobre la propuesta
             etiquetas_ahora = {m["nombre"]: m["etiqueta"] for m in encuadre.materiales(run, True)}
             de_ingles = {"context": "contexto", "object": "objeto", "constraint": "restriccion", "evidence": "evidencia"}
             sugerencias = [{"nombre": s["name"], "etiqueta": de_ingles[s["label"]], "por_que": s.get("why", ""),
@@ -95,7 +97,8 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                            if s["name"] in etiquetas_ahora and etiquetas_ahora[s["name"]] == "contexto"
                            and de_ingles[s["label"]] == "restriccion"]   # solo esa: sacar límites del contexto
             return {"tipo": "encuadre", "preguntas": preguntas,
-                    "valores": asistido.valores_de_propuesta(p) if p else {},
+                    "valores": {**(asistido.valores_de_propuesta(p) if p else {}), **de_idea},
+                    "de_idea": bool(de_idea),
                     "numeros": asistido.numeros_de_propuesta(p) if p else [],
                     "propuesta": p, "sugerencias": sugerencias, "etiquetas": ETIQUETAS,
                     "materiales": encuadre.materiales(run, True),

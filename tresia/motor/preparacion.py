@@ -30,7 +30,7 @@ from tresia import papeles
 from tresia.adaptadores import Adaptador, AdaptadorError
 from tresia.calculo import citas, esquemas
 from tresia.calculo.limpieza_json import INSTRUCCION_REINTENTO, JSONIrrecuperable, extraer_json
-from tresia.motor.ejecucion import TIPOS_ENCARGO, _ahora, _escribir_atomico, _slug
+from tresia.motor.ejecucion import TIPOS_ENCARGO, Ejecucion, _ahora, _escribir_atomico, _slug
 
 PAPEL = "interviewer"
 MAX_PREGUNTAS = 3
@@ -181,7 +181,7 @@ class Idea:
             "fase": "conversando",          # conversando | aprobada
             "apartados": {a["id"]: {"estado": FALTA, "cita": "", "nota": ""} for a in apartados(tipo)},
             "mensajes": [{"quien": "persona", "texto": enviado, "fecha": _ahora()}],
-            "preguntas": [], "borrador": {}, "turnos": 0, "avisos": [], "decisiones": [], "lanzamientos": [],
+            "preguntas": [], "borrador": {}, "turnos": 0, "turno_pendiente": True, "avisos": [], "decisiones": [], "lanzamientos": [],
         }
         if tapados:
             estado["avisos"].append(_aviso_tapados(tapados))
@@ -252,7 +252,9 @@ def recibir_turno(idea: Idea, texto: str) -> ResultadoTurno:
         n = idea.estado["turnos"] + 1
         intento = idea.estado.setdefault("intentos", 0) + 1
         idea.estado["intentos"] = intento
-        idea.escribir(f"respuestas/turno{n}_intento{intento}.txt", texto)
+        # Un turno que se vuelve a pedir no pisa las respuestas anteriores.
+        k = len(list((idea.carpeta / "respuestas").glob(f"turno{n}_intento*.txt"))) + 1
+        idea.escribir(f"respuestas/turno{n}_intento{k}.txt", texto)
         try:
             datos = extraer_json(texto)
             errores = esquemas.errores(papeles.esquema_de(PAPEL), datos)
@@ -265,7 +267,7 @@ def recibir_turno(idea: Idea, texto: str) -> ResultadoTurno:
                 return ResultadoTurno(False, errores, f"{INSTRUCCION_REINTENTO}\n\nProblems found:\n{detalle}\n")
             return ResultadoTurno(False, errores)
         descartadas = _aplicar(idea, datos)
-        idea.estado["turnos"], idea.estado["intentos"] = n, 0
+        idea.estado["turnos"], idea.estado["intentos"], idea.estado["turno_pendiente"] = n, 0, False
         idea.guardar()
         return ResultadoTurno(True, descartadas=descartadas)
 
@@ -332,6 +334,7 @@ def ejecutar_turno(idea: Idea, adaptador: Adaptador) -> ResultadoTurno:
         raise ValueError("La ficha de la idea ya está aprobada.")
     if adaptador.local:
         raise ValueError("La preparación de la idea usa solo modelos en la nube.")
+    idea.estado["intentos"] = 0           # volver a pedir el turno da otra vez un reintento
     prompt = componer_turno(idea)
     n = idea.estado["turnos"] + 1
     idea.escribir(f"prompts/turno{n}.md", prompt)
@@ -392,7 +395,7 @@ def responder(idea: Idea, respuestas: dict[str, str] | None = None, libre: str =
     with idea.cerrojo:
         idea.estado["mensajes"].append({"quien": "persona", "texto": "\n".join(lineas),
                                         "propio": "\n\n".join(propio), "fecha": _ahora()})
-        idea.estado["preguntas"] = []
+        idea.estado["preguntas"], idea.estado["turno_pendiente"] = [], True
         if tapados:
             idea.estado["avisos"].append(_aviso_tapados(tapados))
         idea.guardar()
@@ -446,6 +449,41 @@ def ficha_desde_borrador(idea: Idea) -> dict:
                         if k in {a["id"] for a in apartados(idea.tipo)} and v and v.strip()},
         "desconocidos": desconocidos,
     }
+
+
+def guardar_ficha(idea: Idea, ficha: dict) -> None:
+    """Los cambios de la persona en la ficha pasan al borrador vigente: el entrevistador los
+    recibe en el turno siguiente. También aquí se tapan los datos personales."""
+    if idea.estado["fase"] != "conversando":
+        raise ValueError("La ficha de la idea ya está aprobada: vuelve a la conversación para cambiarla.")
+    tapados: list[str] = []
+
+    def limpio(v):
+        if isinstance(v, str):
+            texto, t = tapar(v.strip())
+            tapados.extend(t)
+            return texto
+        if isinstance(v, list):
+            return [x for x in map(limpio, v) if x]
+        return {k: limpio(x) for k, x in v.items()}
+
+    # Lo que propuso el entrevistador sigue marcado mientras la persona no lo reescriba.
+    propuestos = {s["text"].strip() for s in (idea.estado["borrador"] or {}).get("assumptions") or [] if s.get("proposed")}
+    supuestos = [{"text": limpio(s["texto"]), "falsified_if": limpio(s.get("falso_si") or ""),
+                  "proposed": s["texto"].strip() in propuestos}
+                 for s in ficha.get("supuestos") or [] if (s.get("texto") or "").strip()]
+    borrador = {
+        "title": limpio(ficha.get("titulo") or ""), "problem": limpio(ficha.get("problema") or ""),
+        "proposal": limpio(ficha.get("propuesta") or ""), "assumptions": supuestos,
+        "constraints": limpio(ficha.get("restricciones") or []), "success": limpio(ficha.get("exito") or ""),
+        "out_of_scope": limpio(ficha.get("fuera_de_alcance") or []),
+        "already_tried": limpio(ficha.get("ya_probado") or []), "extra": limpio(ficha.get("adicionales") or {}),
+    }
+    with idea.cerrojo:
+        idea.estado["borrador"] = borrador
+        if tapados:
+            idea.estado["avisos"].append(_aviso_tapados(tapados))
+        idea.guardar()
 
 
 def aprobar_ficha(idea: Idea, ficha: dict, motivo: str = "") -> dict:
@@ -541,6 +579,51 @@ def valores_para_encargo(ficha: dict, tipo: str) -> dict:
     return {k: v for k, v in valores.items() if v}
 
 
+VALORES_IDEA = "encuadre_idea.json"       # fuera de encuadre/: sigue valiendo al reabrir desde el encuadre
+
+
+def lanzar(idea: Idea, base: Path, modo: str = "automatico", nivel: str = "") -> Ejecucion:
+    """Crea una ejecución del consejo a partir de la ficha aprobada, sin llamar a ningún modelo:
+    la ficha entra como material «objeto a validar» y rellena el formulario del encuadre. La
+    ingesta queda abierta para añadir más materiales. Una idea puede lanzarse varias veces."""
+    from tresia.motor import encuadre
+    if idea.estado["fase"] != "aprobada":
+        raise ValueError("Aprueba la ficha de la idea antes de lanzarla al consejo.")
+    ficha = idea.leer("ficha_idea.json")
+    nivel = nivel or idea.estado.get("nivel", "normal")
+    titulo = ficha.get("titulo") or "Idea sin título"
+    run = Ejecucion.crear(base, titulo[:120], {"modo": modo, "nivel": nivel,
+                                               "tipo_encargo": tipo_de_ejecucion(idea.tipo)})
+    encuadre.ingestar(run, "Ficha de la idea", "objeto", texto=idea.leer("ficha_idea.md"),
+                      descripcion="Preparada y aprobada antes del consejo")
+    run.escribir(VALORES_IDEA, valores_para_encargo(ficha, idea.tipo))
+    prep = ficha.get("preparacion") or {}
+    run.estado["idea"] = {"id": idea.carpeta.name, "titulo": titulo, "estado": prep.get("estado", LISTA),
+                          "motivo": prep.get("motivo", ""), "pendiente": prep.get("pendiente", [])}
+    run.guardar()
+    run.registrar_decision("ingesta", "lanzar_idea", {
+        "idea": titulo, "preparacion": LISTA_LEGIBLE[prep.get("estado", LISTA)], "motivo": prep.get("motivo", "")})
+    with idea.cerrojo:
+        idea.estado["lanzamientos"].append({"fecha": _ahora(), "carpeta": run.carpeta.name, "nivel": nivel})
+        idea.guardar()
+    return run
+
+
+def valores_de_idea(run: Ejecucion) -> dict:
+    """Los valores del formulario que dejó la idea, ya sin los datos que tape la anonimización."""
+    from tresia.motor import anonimizacion
+    return anonimizacion.filtrar(run, run.leer(VALORES_IDEA))[0] if run.existe(VALORES_IDEA) else {}
+
+
+def nota_de_informe(run: Ejecucion) -> list[str]:
+    """Si la idea se lanzó sin estar lista, el informe lo dice."""
+    i = run.estado.get("idea") or {}
+    if not i or i.get("estado") == LISTA:
+        return []
+    return [f"> **La idea se lanzó como «{LISTA_LEGIBLE[i['estado']]}».** Motivo: {i.get('motivo') or '—'} "
+            + ("Quedaba por aclarar: " + "; ".join(i["pendiente"]) if i.get("pendiente") else ""), ""]
+
+
 # --- el entrevistador del perfil ---------------------------------------------------------------
 def definicion_entrevistador(perfil: dict) -> dict:
     """La definición del modelo entrevistador: ``[preparacion] entrevistador`` es la letra de un
@@ -552,7 +635,6 @@ def definicion_entrevistador(perfil: dict) -> dict:
     if definicion.get("local", definicion.get("tipo") == "ollama"):
         raise ValueError("La preparación de la idea usa solo modelos en la nube: el entrevistador no puede ser local.")
     return definicion
-
 
 
 def resumen_estado(idea: Idea) -> dict:
