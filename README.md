@@ -25,6 +25,10 @@ Hay que lanzarlo desde la carpeta del proyecto: el paquete no se instala en el e
 
 La sección **Ideas** de la interfaz es la fase previa: una conversación corta con un solo modelo en la nube (el entrevistador, `[preparacion]` en el perfil) hasta que la idea está clara. Un semáforo muestra qué falta, la ficha se edita y se aprueba, y «Lanzar al consejo» crea la ejecución con el encuadre ya rellenado. Las ideas se guardan en `ideas/`, dentro de la carpeta de ejecuciones. Los correos, teléfonos, direcciones y documentos se tapan antes de enviar, pero **no los nombres de personas**: no los escribas.
 
+### Explorar opciones: casos médicos y de otro tipo
+
+La ficha pregunta el ámbito. En un caso médico, el motor busca además en PubMed, Europe PMC y ClinicalTrials.gov y comprueba ahí las fuentes. En los demás (un negocio, un proyecto, una decisión) buscan solo los modelos en la web, y las leyes, estadísticas y páginas salen «sin comprobar»: ábrelas antes de apoyarte en ellas. En el panel, pon un experto por línea: cada línea opina por separado.
+
 ### Supuestos críticos y prueba de claridad
 
 Los supuestos de la idea pasan a la ficha del encargo («supuesto | Sería falso si: condición»). El atacante y las miradas expertas dan un veredicto por cada uno y el informe dice cuáles caen, cuáles se sostienen y cuáles quedan abiertos. Hacen falta dos modelos de acuerdo, así que conviene declarar alguna cara del problema.

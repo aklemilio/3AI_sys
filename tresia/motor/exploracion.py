@@ -21,6 +21,9 @@ rondas → informe.
 - **Panel y revisión crítica.** Cada especialidad del panel la revisan los tres modelos
   (``specialist-review``): valoran cada hallazgo y lo que echan en falta entra en la unión. Un
   atacante lee el borrador del informe buscando huecos y riesgos.
+- **Ámbito.** La ficha dice si el caso es médico. Si no lo es (``general``), el motor no usa las
+  bases médicas, los papeles son ``researcher-general`` y ``specialist-review-general`` y el
+  informe habla de opciones y proyectos comparables. Las fichas sin ámbito son médicas.
 - **Informe (§5).** Hipótesis ordenadas con sus fuentes, tratamientos o soluciones descritos,
   ensayos, a quién consultar (por qué, qué llevar, qué preguntar, en qué orden) y fuentes.
   Con un aviso fijo: es material para preparar la conversación con los profesionales.
@@ -55,10 +58,15 @@ MAX_RONDAS = 5
 
 AVISO = ("**Aviso.** Este informe es material para preparar la conversación con los profesionales. "
          "No es un diagnóstico ni una indicación de tratamiento: ninguna decisión clínica debe tomarse sin ellos.")
+AVISO_GENERAL = ("**Aviso.** Este informe es material para decidir y para preparar la conversación con los profesionales. "
+                 "No es asesoramiento financiero, legal ni fiscal: no firmes ni comprometas dinero solo por lo que dice aquí.")
+AMBITOS = {"medico": "Médico o de salud", "general": "Otro: negocio, proyecto, decisión..."}
 VEROSIMILITUD = {"high": "alta", "medium": "media", "low": "baja"}
 _PESO = {"high": 3, "medium": 2, "low": 1}
 EVIDENCIA = {"guideline": "guía clínica", "trial": "ensayo", "case-series": "serie de casos",
-             "case-report": "caso aislado", "expert-opinion": "opinión de expertos", "preclinical": "preclínico"}
+             "case-report": "caso aislado", "expert-opinion": "opinión de expertos", "preclinical": "preclínico",
+             "official-data": "datos oficiales", "law": "norma legal", "market-data": "datos de mercado",
+             "study": "estudio", "comparable-project": "proyecto comparable"}
 
 
 def es_exploracion(run: Ejecucion) -> bool:
@@ -67,6 +75,11 @@ def es_exploracion(run: Ejecucion) -> bool:
 
 def ficha(run: Ejecucion) -> dict | None:
     return run.leer("ficha.json") if run.existe("ficha.json") else None
+
+
+def es_general(f: dict | None) -> bool:
+    """¿El caso no es médico? Las fichas anteriores al campo «ámbito» son médicas."""
+    return (f or {}).get("ambito") == "general"
 
 
 def paso_ronda(n: int) -> str:
@@ -141,7 +154,10 @@ def crear_ficha(run: Ejecucion, campos: dict) -> dict:
         raise ValueError("El número de rondas tiene que ser un número.") from e
     if not 1 <= rondas <= MAX_RONDAS:
         raise ValueError(f"Las rondas van de 1 a {MAX_RONDAS}.")
-    nueva = {"tipo": "explorar", "pregunta": pregunta, "hechos": lista(campos.get("hechos")),
+    ambito = str(campos.get("ambito") or "medico")
+    if ambito not in AMBITOS:
+        raise ValueError("Di si el caso es médico o de otro ámbito.")
+    nueva = {"tipo": "explorar", "ambito": ambito, "pregunta": pregunta, "hechos": lista(campos.get("hechos")),
              "descartado": lista(campos.get("descartado")), "probado": lista(campos.get("probado")),
              "consultados": lista(campos.get("consultados")), "restricciones": lista(campos.get("restricciones")),
              "panel": panel, "rondas": rondas, "supuestos": SUP.de_texto(campos.get("supuestos")),
@@ -163,7 +179,7 @@ def cambiar_ficha(run: Ejecucion) -> None:
 
 
 def valores_de_ficha(f: dict) -> dict:
-    return {"pregunta": f["pregunta"], "hechos": "\n".join(f["hechos"]), "descartado": "\n".join(f["descartado"]),
+    return {"ambito": f.get("ambito", "medico"), "pregunta": f["pregunta"], "hechos": "\n".join(f["hechos"]), "descartado": "\n".join(f["descartado"]),
             "probado": "\n".join(f["probado"]), "consultados": "\n".join(f["consultados"]),
             "restricciones": "\n".join(f["restricciones"]),
             "supuestos": SUP.a_texto(f.get("supuestos")), "rondas": str(f["rondas"]),
@@ -191,8 +207,9 @@ def preparar_ronda(run: Ejecucion, n: int) -> None:
         from tresia.motor import busqueda
         if resultados := busqueda.resultados_para_ronda(run, n - 1):
             entradas["engine_search_results"] = resultados
+    papel = "researcher-general" if es_general(f) else "researcher"
     for r in RANURAS:
-        manual.preparar_ficha(run, paso_ronda(n), r, "researcher", entradas, _ruta(n, r), tarea="round",
+        manual.preparar_ficha(run, paso_ronda(n), r, papel, entradas, _ruta(n, r), tarea="round",
                               asignado=asignacion[r])
     with run.cerrojo:          # los investigadores buscan en internet (PROPUESTA-H14 §4)
         for r in RANURAS:
@@ -431,6 +448,8 @@ def cerrar_agrupacion(run: Ejecucion) -> dict:
 def resumen_para_ronda(run: Ejecucion) -> dict:
     """Lo que ven los investigadores en la ronda siguiente: la unión, sin decir quién trajo qué."""
     u = unir(run)
+    # Fuera de lo médico casi ninguna fuente tiene PMID o DOI: sin su dirección no se podría seguir la pista.
+    campos = ("title", "year", "journal", "pmid", "doi") + (("url",) if es_general(ficha(run)) else ())
     return {"hypotheses": [{"name": h["nombre"], "brought_by": f"{h['fuentes']} of 3",
                             "supports": h.get("apoya", [])[:4], "against": h.get("en_contra", [])[:4],
                             "tests": h.get("pruebas", [])[:3]} for h in u["hipotesis"]],
@@ -438,7 +457,7 @@ def resumen_para_ronda(run: Ejecucion) -> dict:
                            for t in u["tratamientos"]],
             "trials": [{"title": e["nombre"], "registry_id": e.get("registro", "")} for e in u["ensayos"]],
             "specialists": [s["nombre"] for s in u["especialistas"]],
-            "references": [{k: r.get(k, "") for k in ("title", "year", "journal", "pmid", "doi")} for r in u["referencias"]],
+            "references": [{k: r.get(k, "") for k in campos} for r in u["referencias"]],
             "gaps": u["huecos"]}
 
 
@@ -467,13 +486,14 @@ def preparar_revision_panel(run: Ejecucion) -> None:
         "treatments": [{"id": f"T{i}", "name": t["nombre"], "for": t.get("para", []), "evidence": t.get("evidencia", []),
                         "experimental": bool(t.get("experimental"))} for i, t in enumerate(u["tratamientos"], start=1)],
         "trials": [{"title": e["nombre"], "registry_id": e.get("registro", "")} for e in u["ensayos"]]}
+    papel = "specialist-review-general" if es_general(f) else "specialist-review"
     for i, p in enumerate(f["panel"], start=1):
         asignacion = asignacion_ciega(run, f"panel_{i}", ["1", "2", "3"])
         entradas = {"specialty": p["especialidad"], "why": p["por_que"], "case": _caso(f), "findings": hallazgos,
                     **SUP.para_papeles(f)}
         for k in ("1", "2", "3"):
             ranura = f"S{i}-{k}"
-            manual.preparar_ficha(run, PASO_REVISION, ranura, "specialist-review", entradas, _ruta_revision(ranura),
+            manual.preparar_ficha(run, PASO_REVISION, ranura, papel, entradas, _ruta_revision(ranura),
                                   asignado=asignacion[k])
     with run.cerrojo:
         for r in run.estado["pendientes"][PASO_REVISION].values():
@@ -562,6 +582,11 @@ def preparar_ataque(run: Ejecucion) -> None:
         "owner_decisions": f["restricciones"],
         **SUP.para_papeles(f), "faces": [p["especialidad"] for p in f["panel"]],
         "focus": ["Gaps and risks in the report, following the section «Explore options» case type."]}
+    if es_general(f):
+        entradas["focus"].append(
+            "This is not a medical case. In the report, options are courses of action and comparable projects take the "
+            "place of trials; use your web search tool with the terms of the subject, not medical ones. Check first "
+            "whether the report answers the owner's question with reasons, and whether its figures and legal claims hold.")
     manual.preparar_ficha(run, PASO_ATAQUE, "X", "attacker", entradas, ATAQUE, asignado=letra)
     with run.cerrojo:
         run.estado["pendientes"][PASO_ATAQUE]["X"]["web"] = True
@@ -622,16 +647,17 @@ ESTADO_ENSAYO = {"RECRUITING": "reclutando", "NOT_YET_RECRUITING": "todavía no 
 def _resumen(run: Ejecucion, u: dict, vistas: dict) -> list[str]:
     """Una página para leer primero: lo principal de cada sección, con el detalle debajo."""
     from tresia.motor import busqueda
+    general = es_general(ficha(run))
     lineas = ["## En resumen", ""]
     if u["hipotesis"]:
-        lineas.append("**Hipótesis principales:**")
+        lineas.append("**Respuestas posibles, de más a menos respaldadas:**" if general else "**Hipótesis principales:**")
         for h in u["hipotesis"][:5]:
             vista = {VISTA[v["vista"]] for v in _vistas_de(vistas, h)}
             lineas.append(f"- {h['nombre']} ({_fuentes(h)}" + (f"; panel: {', '.join(sorted(vista))}" if vista else "") + ").")
         lineas.append("")
     if u["tratamientos"]:
-        lineas.append("**Tratamientos más citados:** " + "; ".join(
-            t["nombre"] + (" (experimental)" if t.get("experimental") else "") for t in u["tratamientos"][:5]) + ".")
+        lineas.append(f"**{'Opciones más citadas' if general else 'Tratamientos más citados'}:** " + "; ".join(
+            t["nombre"] + ((" (sin precedentes conocidos)" if general else " (experimental)") if t.get("experimental") else "") for t in u["tratamientos"][:5]) + ".")
         lineas.append("")
     ensayos = busqueda.estados(run)["ensayos"]
     reclutan = [e for e in u["ensayos"] if ensayos.get((e.get("registro") or "").strip().upper(), {}).get("estado")
@@ -652,8 +678,9 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
     from tresia.motor.modelos import seccion_informe
     from tresia.motor.preparacion import nota_de_informe
     f, u = ficha(run), unir(run)
-    vistas = vistas_del_panel(run)
-    lineas = [f"# Informe: {run.estado['nombre']}", "", AVISO, "",
+    vistas, general = vistas_del_panel(run), es_general(f)
+    aviso = AVISO_GENERAL if general else AVISO
+    lineas = [f"# Informe: {run.estado['nombre']}", "", aviso, "",
               f"**Pregunta.** {f['pregunta']}", "",
               f"Investigación: {rondas_hechas(run)} ronda(s) de 3 investigadores. Es una unión, no una votación: "
               "lo que trae un solo investigador se conserva y se marca como «una sola fuente».", ""]
@@ -663,7 +690,7 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
                    "datos reales solo en este PC.", ""]
 
     lineas += _resumen(run, u, vistas) + SUP.seccion_informe(run) if escribir else []
-    lineas += ["## 1. Hipótesis", ""]
+    lineas += ["## 1. Respuestas posibles" if general else "## 1. Hipótesis", ""]
     if not u["hipotesis"]:
         lineas += ["Ninguna.", ""]
     for i, h in enumerate(u["hipotesis"], start=1):
@@ -675,19 +702,19 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
         lineas += _lineas_panel(h, vistas)
     lineas.append("")
 
-    lineas += ["## 2. Tratamientos o soluciones descritos en la literatura", ""]
+    lineas += ["## 2. Opciones que puedes tomar" if general else "## 2. Tratamientos o soluciones descritos en la literatura", ""]
     if not u["tratamientos"]:
-        lineas += ["Ninguno.", ""]
+        lineas += ["Ninguna." if general else "Ninguno.", ""]
     for t in u["tratamientos"]:
         ev = ", ".join(EVIDENCIA.get(x, x) for x in t.get("evidencia", []) if x) or "sin nivel indicado"
         para = ", ".join(x for x in t.get("para", []) if x)
-        lineas.append(f"- **{t['nombre']}**{' (experimental)' if t.get('experimental') else ''}: "
+        lineas.append(f"- **{t['nombre']}**{(' (sin precedentes conocidos)' if general else ' (experimental)') if t.get('experimental') else ''}: "
                       f"{'para ' + para + '; ' if para else ''}evidencia: {ev}; {_fuentes(t)}." + _citas(u, t["refs"]))
         lineas += _vinetas("Nota", t.get("notas", []))
         lineas += _lineas_panel(t, vistas)
     lineas.append("")
 
-    lineas += ["## 3. Ensayos clínicos que podrían encajar", ""]
+    lineas += ["## 3. Proyectos y programas para comparar o contactar" if general else "## 3. Ensayos clínicos que podrían encajar", ""]
     if not u["ensayos"]:
         lineas += ["Ninguno encontrado.", ""]
     for e in u["ensayos"]:
@@ -717,7 +744,7 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
             lineas.append("")
     n_sec = 5 if panel_res else 4
     lineas += [f"## {n_sec}. A quién consultar", "",
-               "No se nombran médicos ni centros concretos. El orden sugerido sale de lo que depende de otra consulta.", ""]
+               ("" if general else "No se nombran médicos ni centros concretos. ") + "El orden sugerido sale de lo que depende de otra consulta.", ""]
     panel = {_norm(p["especialidad"]): p for p in f["panel"]}
     for s in u["especialistas"]:
         en_panel = any(_mismo(v, p["especialidad"], True) for p in f["panel"] for v in s["variantes"])
@@ -764,6 +791,9 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
     estados_ref = {k: d.get("final", d.get("estado")) for k, d in comprobacion["referencias"].items() if k in citadas}
     cuenta = {e: sum(1 for x in estados_ref.values() if x == e) for e in busqueda.ESTADOS}
     lineas += ["## Fuentes", "",
+               "El motor solo puede comprobar por su cuenta los artículos que están en PubMed o Europe PMC. Las leyes, "
+               "estadísticas y páginas web quedan «sin comprobar»: no quiere decir que sean falsas, sino que tienes que "
+               "abrirlas tú antes de apoyarte en ellas." if general else
                "El motor buscó cada fuente en PubMed o Europe PMC y el verificador comparó su resumen con lo que se "
                "afirma de ella. «Verificada» quiere decir que el resumen lo dice, no que el estudio sea bueno ni que "
                "sirva para tu caso. Lee el artículo antes de llevarlo a una consulta.", "",
@@ -790,7 +820,7 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
     lineas.append("")
     if escribir:                 # nunca en el borrador que lee el atacante: rompería la evaluación a ciegas
         lineas += seccion_informe(run)
-    lineas += [AVISO, ""]
+    lineas += [aviso, ""]
     texto = "\n".join(lineas)
     if escribir:
         run.escribir("informe.md", texto)

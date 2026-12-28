@@ -83,7 +83,7 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                                           lambda r, n=n: exploracion.preparar_ronda(r, n), recursos)):
                     e.detalle = f"Ronda {n} de {f['rondas']}: " + e.detalle
                     return e
-                if n < f["rondas"]:
+                if n < f["rondas"] and not exploracion.es_general(f):
                     # Búsquedas del motor entre rondas: el dueño ve la lista antes de que salga nada.
                     r_ = busqueda.registro(run, n) or busqueda.proponer(run, n)
                     if r_["aprobadas"] is None:

@@ -82,7 +82,9 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                     "rondas_defecto": exploracion.RONDAS_POR_DEFECTO, "max_rondas": exploracion.MAX_RONDAS,
                     "planteamiento": (run.leer(exploracion.PLANTEAMIENTO).get("texto", "")
                                       if run.existe(exploracion.PLANTEAMIENTO) else "")}
-        return {"tipo": "exploracion_confirmar", "ficha": run.leer("ficha.json")}
+        f = run.leer("ficha.json")
+        return {"tipo": "exploracion_confirmar", "ficha": f,
+                "ambito": exploracion.AMBITOS[f.get("ambito", "medico")]}
     if fase == "investigacion" and (m := re.fullmatch(r"busquedas_(\d+)", estado.get("paso") or "")):
         r = busqueda.registro(run, int(m[1])) or {}
         return {"tipo": "busquedas", "ronda": int(m[1]), "propuestas": r.get("propuestas", []),
@@ -363,7 +365,7 @@ def _explorar_propuesta(run, f):
 
 
 def _explorar_ficha(run, f):
-    exploracion.crear_ficha(run, {k: f.get(k, "") for k in ("pregunta", "hechos", "descartado", "probado",
+    exploracion.crear_ficha(run, {k: f.get(k, "") for k in ("ambito", "pregunta", "hechos", "descartado", "probado",
                                                              "consultados", "restricciones", "supuestos", "panel", "rondas")})
     return "Ficha creada. Revísala y confírmala."
 

@@ -125,6 +125,13 @@
   {% else %}<p class="mensaje ok">Propuesta del investigador cargada abajo. Corrígela: nada avanza sin tu confirmación.</p>{% endif %}
   <form method="post" action="/e/{{ id }}/accion/explorar_ficha" class="apilado">
     {{ control() }}
+    <fieldset>
+      <legend>¿De qué ámbito es el caso?</legend>
+      <label class="opcion"><input type="radio" name="ambito" value="medico" required {{ "checked" if t.valores.ambito == "medico" }}>
+        Médico o de salud: el motor busca además en bases médicas y comprueba en ellas las fuentes.</label>
+      <label class="opcion"><input type="radio" name="ambito" value="general" {{ "checked" if t.valores.ambito == "general" }}>
+        Otro (negocio, proyecto, decisión...): los modelos buscan en la web y el informe habla de opciones y proyectos comparables.</label>
+    </fieldset>
     <label>Pregunta: qué quieres averiguar <textarea name="pregunta" rows="2" required>{{ t.valores.pregunta }}</textarea></label>
     <label>Hechos clave: cronología, hallazgos, resultados (uno por línea) <textarea name="hechos" rows="6">{{ t.valores.hechos }}</textarea></label>
     <label>Diagnósticos o explicaciones ya descartados, y cómo (uno por línea) <textarea name="descartado" rows="4">{{ t.valores.descartado }}</textarea></label>
@@ -134,7 +141,8 @@
     <label>Supuestos críticos (uno por línea): lo que tiene que ser cierto
       <textarea name="supuestos" rows="4">{{ t.valores.supuestos or "" }}</textarea>
       <small>Escribe «supuesto | Sería falso si: condición». El consejo dirá de cada uno si cae, se sostiene o queda abierto.</small></label>
-    <label>Panel de especialidades: «Especialidad: por qué», una por línea <textarea name="panel" rows="5" required>{{ t.valores.panel }}</textarea></label>
+    <label>Panel de especialidades: «Especialidad: por qué», una por línea <textarea name="panel" rows="5" required>{{ t.valores.panel }}</textarea>
+      <small>Cada línea opina por separado. Si pones varios expertos en la misma línea, opinarán como uno solo.</small></label>
     <label>Rondas de investigación (1 a {{ t.max_rondas }}; cada ronda son 3 llamadas a modelos)
       <input name="rondas" type="number" min="1" max="{{ t.max_rondas }}" value="{{ t.valores.rondas or t.rondas_defecto }}"></label>
     <button>Crear la ficha</button>
@@ -144,7 +152,9 @@
   {% macro lista(v) %}{% if not v %}—{% else %}<ul>{% for x in v %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}{% endmacro %}
   <h2>¿Confirmas la ficha del caso?</h2>
   <p class="contexto">La ficha guía a los investigadores.{% if t.ficha.partio_de_propuesta %} Partió de la propuesta de un investigador, revisada por ti.{% endif %}</p>
+  {% if t.ficha.panel|length == 1 %}<div class="mensaje aviso">El panel tiene una sola línea: todo lo que pusiste en ella opinará como un solo experto. Si querías varios, cambia la ficha y pon uno por línea. Después de confirmar ya no se puede.</div>{% endif %}
   <dl class="ficha">
+    <dt>Ámbito</dt><dd>{{ t.ambito }}</dd>
     <dt>Pregunta</dt><dd>{{ t.ficha.pregunta }}</dd>
     <dt>Hechos clave</dt><dd>{{ lista(t.ficha.hechos) }}</dd>
     <dt>Descartado</dt><dd>{{ lista(t.ficha.descartado) }}</dd>
