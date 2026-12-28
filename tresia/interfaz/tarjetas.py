@@ -11,7 +11,7 @@ import json
 import re
 
 from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html, nombre_participante
-from tresia.motor import Ejecucion, anonimizacion, asistido, busqueda, derivacion, encuadre, exploracion, fase_b, pasos, preparacion
+from tresia.motor import Ejecucion, anonimizacion, asistido, busqueda, derivacion, encuadre, exploracion, fase_b, pasos, preparacion, supuestos
 from tresia.motor.flujo import corregir_fusion
 from tresia.motor.informe import aviso_respaldo, origen_version
 
@@ -72,8 +72,11 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         if not run.existe("ficha.json"):
             p = exploracion.propuesta(run)
             anterior = run.leer("encuadre/ficha_anterior.json") if run.existe("encuadre/ficha_anterior.json") else None
+            de_idea = preparacion.valores_de_idea(run)
             valores = (exploracion.valores_de_propuesta(p) if p else
-                       exploracion.valores_de_ficha(anterior) if anterior else preparacion.valores_de_idea(run))
+                       exploracion.valores_de_ficha(anterior) if anterior else de_idea)
+            if p and de_idea.get("supuestos"):         # la propuesta de un modelo no los trae
+                valores["supuestos"] = de_idea["supuestos"]
             return {"tipo": "exploracion_ficha", "valores": valores, "propuesta": p,
                     "de_idea": not p and not anterior and bool(valores),
                     "rondas_defecto": exploracion.RONDAS_POR_DEFECTO, "max_rondas": exploracion.MAX_RONDAS,
@@ -111,6 +114,7 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         valores["caras"] = "\n".join(ficha.get("caras", [])) if "caras" in valores else ""
         for k in CAMPOS_LISTA:
             valores[k] = "\n".join(valores.get(k) or [])
+        valores["supuestos"] = supuestos.a_texto(ficha.get("supuestos"))
         valores["criterios_criba"] = "\n".join(f"{c}: {d}" for c, d in (valores.get("criterios_criba") or {}).items())
         if "etapas" not in ficha.get("valores_por_defecto", []):
             valores["etapas"] = "\n".join(ficha.get("etapas", []))
@@ -192,6 +196,7 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
                     "alertas": run.leer(notas_ruta).get("alertas", []) if run.existe(notas_ruta) else [],
                     "veredictos": veredictos, "veredictos_de": juicio["version"],
                     "veredictos_de_la_actual": juicio["de_la_actual"], "acciones": ACCION_CIERRE,
+                    "supuestos": supuestos.valorar(run),
                     "preguntas": fase_b.preguntas_abiertas(run), "respaldo": aviso_respaldo(run),
                     "enmendables": campos_enmendables(run), "enmiendas": fase_b.enmiendas(run),
                     "origen": origen_version(actual), **coste_legible(derivacion.acumulado(run))}
@@ -305,6 +310,8 @@ def _encuadre(run, f):
     for k in CAMPOS_LISTA:
         if lineas := _lineas(f.get(k, "")):
             config[k] = lineas
+    if lista := supuestos.de_texto(f.get("supuestos", "")):
+        config["supuestos"] = lista
     if criterios := _criterios(f.get("criterios_criba", "")):
         config["criterios_criba"] = criterios
     if (cuotas := _cuotas(f)) is not None:
@@ -357,7 +364,7 @@ def _explorar_propuesta(run, f):
 
 def _explorar_ficha(run, f):
     exploracion.crear_ficha(run, {k: f.get(k, "") for k in ("pregunta", "hechos", "descartado", "probado",
-                                                             "consultados", "restricciones", "panel", "rondas")})
+                                                             "consultados", "restricciones", "supuestos", "panel", "rondas")})
     return "Ficha creada. Revísala y confírmala."
 
 

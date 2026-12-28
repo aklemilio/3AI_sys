@@ -15,7 +15,7 @@ from typing import Callable
 from tresia import adaptadores, perfiles
 from tresia.adaptadores import Adaptador
 from tresia.interfaz.trabajo import Trabajos
-from tresia.motor import anonimizacion, modelos
+from tresia.motor import anonimizacion, claridad, modelos
 from tresia.motor import preparacion as P
 
 _ID = re.compile(r"[\w.-]{1,120}")
@@ -26,10 +26,21 @@ SEMAFORO = {P.FALTA: "falta", P.VAGO: "vago", P.SUFICIENTE: "suficiente",
 
 
 class TrabajosIdea(Trabajos):
-    """Un turno del entrevistador en segundo plano por idea."""
+    """Un turno del entrevistador, o la prueba de claridad, en segundo plano por idea."""
+
+    def __init__(self, entrevistador, segundo_modelo):
+        super().__init__(entrevistador)
+        self.segundo_modelo = segundo_modelo
 
     def _correr(self, carpeta: Path) -> None:
         idea = P.Idea.abrir(carpeta)
+        if idea.estado.get("claridad_pendiente"):
+            try:
+                claridad.probar(idea, self.segundo_modelo(idea))
+            except Exception as e:
+                idea.escribir("interfaz_error.txt", traceback.format_exc())
+                claridad.anotar_fallo(idea, f"{type(e).__name__}: {e}")
+            return
         try:
             r = P.ejecutar_turno(idea, self.recursos_para(idea))
             error = "" if r.ok else "; ".join(r.errores[:5])
@@ -41,11 +52,13 @@ class TrabajosIdea(Trabajos):
 
 class Ideas:
     def __init__(self, base: Path, perfil: dict | None, entrevistador: Callable[[str], Adaptador] | None = None,
-                 catalogo: dict | None = None):
+                 catalogo: dict | None = None, segundo_modelo: Callable[[], Adaptador] | None = None):
         self.base, self.perfil = Path(base), perfil
         self._entrevistador, self.catalogo = entrevistador, catalogo or {}
+        self._segundo_modelo = segundo_modelo
         self.trabajos = TrabajosIdea(lambda idea: self.entrevistador(idea.estado.get("nivel", "normal"),
-                                                                    idea.estado.get("entrevistador", "")))
+                                                                    idea.estado.get("entrevistador", "")),
+                                     self.segundo_modelo)
         self.motivo = ""
         if entrevistador is None:
             try:
@@ -65,6 +78,60 @@ class Ideas:
                 raise ValueError(f"El entrevistador elegido («{elegido}») ya no está en el catálogo.")
             return adaptadores.crear(self.catalogo[elegido].definicion)
         return adaptadores.crear(P.definicion_entrevistador(perfiles.aplicar_nivel(self.perfil or {}, nivel)))
+
+    # --- prueba de claridad: siempre otro modelo que el entrevistador ---
+    def _quien_entrevista(self, idea: P.Idea) -> tuple[str, str]:
+        """(identidad, familia) del entrevistador de esta idea."""
+        m = self.catalogo.get(idea.estado.get("entrevistador", ""))
+        if not m:
+            d = P.definicion_entrevistador(perfiles.aplicar_nivel(self.perfil or {}, idea.estado.get("nivel", "normal")))
+            m = self.catalogo.get(modelos._buscar(self.catalogo, d) or "")
+            if not m:
+                return perfiles.identidad(d), ""
+        return m.identidad, m.familia
+
+    def para_claridad(self, idea: P.Idea) -> list:
+        """Los que pueden hacer la prueba, el recomendado primero: de otra familia que el
+        entrevistador y, entre ellos, los del nivel de la idea."""
+        if not self.catalogo or self.motivo:
+            return []
+        identidad, familia = self._quien_entrevista(idea)
+        nivel = idea.estado.get("nivel", "normal")
+        del_nivel = modelos.por_defecto(self.perfil, self.catalogo,
+                                        nivel if nivel in perfiles.niveles_disponibles(self.perfil) else "normal")["consejo"]
+        otros = [m for m in self.elegibles() if m.identidad != identidad]
+        return sorted(otros, key=lambda m: (m.familia == familia, m.id not in del_nivel, m.coste == "alto"))
+
+    def segundo_modelo(self, idea: P.Idea) -> Adaptador:
+        if self._segundo_modelo:
+            return self._segundo_modelo()
+        opciones = self.para_claridad(idea)
+        elegido = idea.estado.get("claridad_modelo", "")
+        m = next((x for x in opciones if x.id == elegido), None) if elegido else next(iter(opciones), None)
+        if not m:
+            raise ValueError("Ese modelo ya no está disponible para la prueba de claridad." if elegido
+                             else "No hay otro modelo disponible para la prueba de claridad.")
+        return adaptadores.crear(m.definicion)
+
+    def comprobar_segundo_modelo(self, idea: P.Idea, elegido: str) -> str:
+        """Un aviso si se puede pero no conviene; ValueError, con propuesta, si no se puede."""
+        if self._segundo_modelo:
+            return ""
+        opciones = self.para_claridad(idea)
+        if not opciones:
+            raise ValueError("La prueba de claridad necesita un segundo modelo en la nube, distinto del entrevistador, "
+                             "y no hay ninguno disponible en esta instalación.")
+        if not elegido:
+            return ""
+        m = next((x for x in opciones if x.id == elegido), None)
+        if not m:
+            raise ValueError("La prueba de claridad la tiene que hacer un modelo disponible y distinto del entrevistador. "
+                             f"Propuesta: «{opciones[0].nombre}».")
+        familia = self._quien_entrevista(idea)[1]
+        if m.familia == familia and opciones[0].familia != familia:
+            return (f"«{m.nombre}» es de la misma familia que el entrevistador y puede entender lo mismo que él. "
+                    f"De otra familia tienes «{opciones[0].nombre}».")
+        return ""
 
     def carpeta(self, ident: str) -> Path | None:
         if not _ID.fullmatch(ident or "") or ident in (".", ".."):
@@ -130,6 +197,10 @@ def contexto(a, ident: str, idea: P.Idea) -> dict:
                       for p in resumen["preguntas"]],
         "ficha": ficha, "filas": filas, "nombres": nombres,
         "adicionales": [x for x in resumen["apartados"] if x["id"] not in comunes],
+        "claridad": claridad.resultado(idea) if not aprobada else None,
+        "claridad_pendiente": bool(idea.estado.get("claridad_pendiente")),
+        "claridad_opciones": a.ideas.para_claridad(idea) if not aprobada else [],
+        "claridad_puede": not aprobada and (a.ideas._segundo_modelo is not None or bool(a.ideas.para_claridad(idea))),
         "ficha_md": idea.leer("ficha_idea.md") if aprobada else "",
         "avisos": list(reversed(idea.estado["avisos"])), "aviso": P.AVISO_PRIVACIDAD,
         "lanzamientos": [{**x, "existe": a.carpeta(x["carpeta"]) is not None}
@@ -167,6 +238,12 @@ def _responder(idea: P.Idea, f: dict) -> None:
     P.responder(idea, respuestas, "\n\n".join([*aparte, f.get("libre", "").strip()]))
 
 
+def _sin_claridad_a_medias(idea: P.Idea) -> None:
+    """Si la aplicación se cerró durante la prueba, lo siguiente que se pida es un turno, no la prueba."""
+    idea.estado["claridad_pendiente"] = False
+    idea.guardar()
+
+
 def recibir(m, ruta: str, f: dict):
     a = m.app
     if ruta == "/ideas/nueva":
@@ -184,30 +261,40 @@ def recibir(m, ruta: str, f: dict):
         a.ideas.trabajos.lanzar(idea.carpeta)
         return m._ir(f"/i/{idea.carpeta.name}")
 
-    r = re.fullmatch(r"/i/([^/]+)/(responder|avanzar|guardar|aprobar|reabrir|lanzar)", ruta)
+    r = re.fullmatch(r"/i/([^/]+)/(responder|avanzar|guardar|claridad|aprobar|reabrir|lanzar)", ruta)
     if not r or not (carpeta := a.ideas.carpeta(r[1])):
         return m._error(404, "Esa idea no existe.")
     ident, accion, buzon = r[1], r[2], f"idea:{r[1]}"
     volver = f"/i/{ident}"
     if a.ideas.trabajos.trabajando(carpeta):
-        a.avisar(buzon, "aviso", "El entrevistador está leyendo: espera a que termine.")
+        a.avisar(buzon, "aviso", "Un modelo está leyendo tu idea: espera a que termine.")
         return m._ir(volver)
     idea = P.Idea.abrir(carpeta)
     # Una pestaña vieja no puede pisar lo que cambió en un turno posterior.
-    if accion in ("responder", "guardar", "aprobar") and f.get("turno") != str(idea.estado["turnos"]):
+    if accion in ("responder", "guardar", "claridad", "aprobar") and f.get("turno") != str(idea.estado["turnos"]):
         a.avisar(buzon, "error", "La página era de un turno anterior y no se ha guardado nada. Revisa la versión actual.")
         return m._ir(volver)
     try:
         if accion == "responder":
+            _sin_claridad_a_medias(idea)
             _responder(idea, f)
             a.ideas.trabajos.lanzar(carpeta)
         elif accion == "avanzar":
             if not idea.estado.get("turno_pendiente"):
                 raise ValueError("No hay ningún turno pendiente.")
+            _sin_claridad_a_medias(idea)
             a.ideas.trabajos.lanzar(carpeta)
         elif accion == "guardar":
             P.guardar_ficha(idea, ficha_del_formulario(f))
             a.avisar(buzon, "ok", "Cambios guardados. El entrevistador los tendrá en cuenta en el turno siguiente.")
+        elif accion == "claridad":
+            P.guardar_ficha(idea, ficha_del_formulario(f))      # se prueba lo que hay en pantalla
+            elegido = f.get("claridad_modelo", "")
+            aviso = a.ideas.comprobar_segundo_modelo(idea, elegido)
+            claridad.pedir(idea, elegido)
+            if aviso:
+                a.avisar(buzon, "aviso", aviso)
+            a.ideas.trabajos.lanzar(carpeta)
         elif accion == "aprobar":
             P.guardar_ficha(idea, ficha_del_formulario(f))      # primero se guarda: un error no pierde los cambios
             P.aprobar_ficha(idea, P.ficha_desde_borrador(idea), f.get("motivo", ""))

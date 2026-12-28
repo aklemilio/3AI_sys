@@ -580,6 +580,8 @@ def valores_para_encargo(ficha: dict, tipo: str) -> dict:
             "prohibiciones": "; ".join(ficha.get("fuera_de_alcance") or []),
             "destinatarios": extra.get("destinatarios", ""),
         }
+    from tresia.motor import supuestos
+    valores["supuestos"] = supuestos.de_idea(ficha)
     return {k: v for k, v in valores.items() if v}
 
 

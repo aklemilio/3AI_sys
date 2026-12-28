@@ -32,6 +32,7 @@ from tresia.motor import manual
 from tresia.motor.encuadre import materiales_para_papeles
 from tresia.motor.ejecucion import Ejecucion
 from tresia.motor.llamadas import _anotar_aviso, rotacion
+from tresia.motor.supuestos import para_papeles
 from tresia.motor.pasos import opciones_para_criba
 from tresia.motor.verificador import (anotar_citas, aplicar_comprobacion_a_afirmaciones, comprobacion_activa,
                                       estado_de_fuentes,
@@ -561,6 +562,8 @@ def _preparar(run: Ejecucion, paso: str) -> None:
                "known_facts": ficha.get("hechos_conocidos") or [],
                "constraints": ficha.get("restricciones") or [],
                "owner_decisions": decisiones_vinculantes(run), "owner_principles": ficha.get("principios", [])}
+    # Los supuestos van a quien construye y a quien ataca; ni al verificador ni a los evaluadores.
+    supuestos = para_papeles(ficha)
     np = nombre_paso(ciclo, paso)
     actual = version_actual(run)
 
@@ -573,7 +576,7 @@ def _preparar(run: Ejecucion, paso: str) -> None:
             entradas = {"mode": "correct", **comunes, "previous_version": run.leer(actual["ruta"]),
                         "findings_with_dispositions": _pendientes_del_ciclo_anterior(run, ciclo - 1),
                         **_preguntas_para_constructor(run)}
-        entradas |= {"length_limits": ficha.get("limites", {}), **_marcas_de_partes(ficha),
+        entradas |= {**supuestos, "length_limits": ficha.get("limites", {}), **_marcas_de_partes(ficha),
                      "forbidden_content": ficha.get("prohibiciones"), "source_register": _registro_fuentes_verificadas(run)}
         manual.preparar_ficha(run, np, "constructor", "builder", entradas, f"{carpeta}/cambios_{nombre}.json",
                               asignado=rot["constructor"], destino_texto=f"{carpeta}/version_{nombre}.md",
@@ -600,14 +603,15 @@ def _preparar(run: Ejecucion, paso: str) -> None:
         motivos = [h["problem"] for h in _motivo_de_derivacion(run, ciclo) + _motivo_del_dueno(run, ciclo - 1, "otro_ciclo")]
         entradas = {"version": run.leer(actual["ruta"]), "change_register": run.leer(actual["cambios"]),
                     "verifier_notes": _notas_verificador(run, ciclo, actual["nombre"]), **comunes,
-                    "faces": ficha.get("caras", []),
+                    **supuestos, "faces": ficha.get("caras", []),
                     "focus": [f"Owner's reason for this cycle: {m}" for m in motivos] + ficha.get("foco_ataque", [])}
         manual.preparar_ficha(run, np, "atacante", "attacker", entradas, f"{carpeta}/ataque.json",
                               asignado=rot["atacante"])
         # Las miradas expertas, en el mismo paso: cada cara por los tres modelos.
         foco = [f"Owner's reason for this cycle: {m}" for m in motivos]
         for k, cara in enumerate(caras_revisadas(ficha), 1):
-            mirada = {"face": cara, "version": entradas["version"], **comunes, **({"focus": foco} if foco else {})}
+            mirada = {"face": cara, "version": entradas["version"], **comunes, **supuestos,
+                      **({"focus": foco} if foco else {})}
             for r in REVISORES:
                 manual.preparar_ficha(run, np, _ranura_mirada(k, r), "expert-review", mirada,
                                       _ruta_mirada(ciclo, k, r), asignado=_modelo_de_revisor(k, r, ciclo))
@@ -636,7 +640,7 @@ def _preparar(run: Ejecucion, paso: str) -> None:
         if paso == "ultima_pasada":     # los evaluadores de la versión final juzgan si se cumplieron
             run.escribir(f"{carpeta}/instrucciones_{nombre}.json", hallazgos)
         entradas = {"mode": "correct", **comunes, "previous_version": run.leer(actual["ruta"]),
-                    "findings_with_dispositions": hallazgos, **_preguntas_para_constructor(run),
+                    "findings_with_dispositions": hallazgos, **_preguntas_para_constructor(run), **supuestos,
                     "length_limits": ficha.get("limites", {}),
                     **_marcas_de_partes(ficha),
                     "forbidden_content": ficha.get("prohibiciones"),

@@ -40,7 +40,8 @@ MAX_CUERPO = 20 * 1024 * 1024
 
 class Aplicacion:
     def __init__(self, base: Path, perfil: dict | None = None, recursos=None, motivo_sin_recursos: str = "",
-                 entrevistador=None, catalogo: dict | None = None):
+                 entrevistador=None, catalogo: dict | None = None,
+                 claridad=None):
         self.base = Path(base)
         self.base.mkdir(parents=True, exist_ok=True)
         self.token = secrets.token_urlsafe(24)
@@ -56,13 +57,14 @@ class Aplicacion:
         self.niveles = perfiles.niveles_disponibles(perfil) if recursos is not None else ["normal"]
         self.trabajos = Trabajos(self.recursos_para)
         # Fase 0, «Preparar la idea»: nivel -> modelo entrevistador. Las ideas viven en su propia carpeta.
-        self.ideas = I.Ideas(self.base / "ideas", perfil, entrevistador, self.catalogo)
+        self.ideas = I.Ideas(self.base / "ideas", perfil, entrevistador, self.catalogo, claridad)
         self.mensajes: dict[str, list[tuple[str, str]]] = {}
         self._cerrojo = threading.Lock()
         self.puerto = 0
         self.env = Environment(loader=FileSystemLoader(AQUI / "plantillas"), autoescape=select_autoescape(["html"]),
                                trim_blocks=True, lstrip_blocks=True)
         self.env.filters["md"] = lambda t: Markup(V.md_a_html(t or ""))
+        self.env.filters["oculto"] = lambda t: self.ocultar(t or "")
         self.env.filters["fase"] = lambda k: V.NOMBRE_FASE.get(k, k)
         self.env.filters["fecha"] = lambda f: (f or "")[:16].replace("T", " ")
         self.env.globals.update(etiquetas=V.ETIQUETAS, nombre_ranura=V.nombre_ranura, sirve=T.SIRVE)

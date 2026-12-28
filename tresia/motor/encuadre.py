@@ -52,6 +52,9 @@ CONFIGURACION_POR_DEFECTO = {
     # para que no vuelva como «premisa por confirmar» (ADDENDUM-prueba2 §1.2 y §2).
     "objeto_a_validar": "",
     "hechos_conocidos": [],
+    # Lo que tiene que ser cierto, con lo que mostraría que es falso (``supuestos.py``): el
+    # atacante y las miradas expertas dan un veredicto por cada uno.
+    "supuestos": [],
     # Lo que limita las soluciones (llega a los papeles) y las reglas de cómo se hace esta
     # prueba, que no son límites del entregable y no llegan al constructor.
     "restricciones": [],
@@ -197,6 +200,10 @@ def avisos_de_ficha(ficha: dict) -> list[str]:
     for a, b in criterios_solapados(criterios):
         avisos.append(f"Los criterios «{a}» y «{b}» parecen medir lo mismo: si es así, pesan doble. Júntalos o "
                       "diferéncialos.")
+    if ficha.get("supuestos") and not ficha.get("caras"):
+        avisos.append("Hay supuestos críticos, pero ninguna cara del problema: solo los valorará el atacante y todos "
+                      "quedarán abiertos, porque hacen falta dos modelos para cerrar uno. Propuesta: añade de dos a "
+                      "cuatro caras (por ejemplo, quién lo usa, quién lo paga y quién lo mantiene).")
     if len(ficha.get("etapas") or []) > 7:
         avisos.append(f"Hay {len(ficha['etapas'])} etapas: deberían ser de 4 a 7 fases del uso real del entregable, "
                       "no una por sección del documento.")

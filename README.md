@@ -25,6 +25,12 @@ Hay que lanzarlo desde la carpeta del proyecto: el paquete no se instala en el e
 
 La sección **Ideas** de la interfaz es la fase previa: una conversación corta con un solo modelo en la nube (el entrevistador, `[preparacion]` en el perfil) hasta que la idea está clara. Un semáforo muestra qué falta, la ficha se edita y se aprueba, y «Lanzar al consejo» crea la ejecución con el encuadre ya rellenado. Las ideas se guardan en `ideas/`, dentro de la carpeta de ejecuciones. Los correos, teléfonos, direcciones y documentos se tapan antes de enviar, pero **no los nombres de personas**: no los escribas.
 
+### Supuestos críticos y prueba de claridad
+
+Los supuestos de la idea pasan a la ficha del encargo («supuesto | Sería falso si: condición»). El atacante y las miradas expertas dan un veredicto por cada uno y el informe dice cuáles caen, cuáles se sostienen y cuáles quedan abiertos. Hacen falta dos modelos de acuerdo, así que conviene declarar alguna cara del problema.
+
+Antes de aprobar la ficha de una idea, «Probar la claridad» pide a un segundo modelo, distinto del entrevistador, que la lea sin la conversación y diga qué entendería distinto. Es una llamada y no bloquea nada.
+
 ### Elegir los modelos
 
 Antes de que empiece el consejo, «Elegir los modelos» deja cambiar los tres del consejo y el verificador, comprueba las reglas y estima las llamadas. El catálogo está en `perfiles/catalogo.toml`; los modelos propios van en `perfiles/catalogo.local.toml`, que no se sube. Las letras A, B y C se reparten al azar en cada ejecución creada desde la interfaz, y el informe lista los modelos elegidos sin decir cuál aportó cada cosa.

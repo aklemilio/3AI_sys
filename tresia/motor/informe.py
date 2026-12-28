@@ -357,6 +357,7 @@ def seccion_miradas(run: Ejecucion) -> list[str]:
 
 
 def generar_informe(run: Ejecucion) -> str:
+    from tresia.motor import supuestos
     from tresia.motor.modelos import seccion_informe
     from tresia.motor.preparacion import nota_de_informe
     ficha = run.leer("ficha.json") if run.existe("ficha.json") else {}
@@ -368,6 +369,7 @@ def generar_informe(run: Ejecucion) -> str:
     if aviso := aviso_respaldo(run):
         partes += [f"> **Atención:** {aviso}", ""]
     partes += _seccion_propuestas(run)
+    partes += supuestos.seccion_informe(run)
 
     adoptada = b.get("version_adoptada")
     ruta = next((v["ruta"] for v in b.get("versiones", []) if v["nombre"] == adoptada), None)

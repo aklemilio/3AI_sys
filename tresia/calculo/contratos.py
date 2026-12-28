@@ -76,9 +76,33 @@ def propuesta_de_ficha(datos: dict) -> list[str]:
     return problemas
 
 
-def problemas_de_contrato(papel: str | None, tarea: str | None, datos) -> list[str]:
+PAPELES_CON_SUPUESTOS = ("attacker", "expert-review", "specialist-review")
+
+
+def supuestos(datos: dict, ids: list[str]) -> list[str]:
+    """Un veredicto por supuesto de la ficha; si queda abierto, con la prueba que lo cerraría."""
+    dados = {c.get("id"): c for c in datos.get("assumption_checks") or [] if isinstance(c, dict)}
+    problemas = []
+    if faltan := [i for i in ids if i not in dados]:
+        problemas.append(f'"assumption_checks" has no entry for {", ".join(faltan)}: give a verdict for every assumption, '
+                         "with its id copied exactly.")
+    if sin_motivo := [i for i in ids if i in dados and not (dados[i].get("why") or "").strip()]:
+        problemas.append(f'Assumption checks {", ".join(sin_motivo)} have no "why": give the concrete reason.')
+    if sin_prueba := [i for i in ids if i in dados and dados[i].get("verdict") == "open"
+                      and not (dados[i].get("test") or "").strip()]:
+        problemas.append(f'Assumptions {", ".join(sin_prueba)} are "open" but have no "test": give the cheapest check '
+                         "that would settle each.")
+    return problemas
+
+
+def problemas_de_contrato(papel: str | None, tarea: str | None, datos, ids_supuestos: list[str] | None = None) -> list[str]:
     if not isinstance(datos, dict):
         return []
+    propios = supuestos(datos, ids_supuestos) if ids_supuestos and papel in PAPELES_CON_SUPUESTOS else []
+    return propios + _del_papel(papel, tarea, datos)
+
+
+def _del_papel(papel: str | None, tarea: str | None, datos: dict) -> list[str]:
     if papel == "attacker":
         return atacante(datos)
     if papel == "cross-verdict":
