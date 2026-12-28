@@ -413,8 +413,9 @@ def supuestos_con_prueba(borrador: dict) -> list[dict]:
 
 def preparacion_lista(idea: Idea) -> tuple[str, list[str]]:
     """(estado, motivos). Lista: todo suficiente o declarado y al menos tres supuestos con su
-    prueba de falsedad. Con huecos: el núcleo suficiente y los supuestos completos, algo más
-    vago o sin tratar. Si no, no lista."""
+    prueba de falsedad. Con huecos: el problema y la propuesta suficientes y los supuestos
+    completos, aunque la persona haya dicho «No lo sé» sobre ellos (decisión del dueño, 28 dic
+    2026); algo más vago o sin tratar. Si no, no lista."""
     est = {k: v["estado"] for k, v in idea.estado["apartados"].items()}
     motivos = []
     for a in apartados(idea.tipo):
@@ -423,7 +424,8 @@ def preparacion_lista(idea: Idea) -> tuple[str, list[str]]:
     n = len(supuestos_con_prueba(idea.estado["borrador"]))
     if n < MIN_SUPUESTOS:
         motivos.append(f"Hay {n} supuestos con su prueba de falsedad; hacen falta al menos {MIN_SUPUESTOS}.")
-    nucleo_ok = all(est[k] == SUFICIENTE for k in NUCLEO) and n >= MIN_SUPUESTOS
+    nucleo_ok = (est["problema"] == est["propuesta"] == SUFICIENTE
+                 and est["supuestos"] in (SUFICIENTE, DESCONOCIDO) and n >= MIN_SUPUESTOS)
     if not motivos:
         return LISTA, []
     return (CON_HUECOS if nucleo_ok else NO_LISTA), motivos

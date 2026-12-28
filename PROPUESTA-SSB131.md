@@ -82,8 +82,9 @@ y con las API de un producto web.
 
 - **Lista**: todos los apartados son `suficiente` o están declarados como desconocidos, y
   hay al menos tres supuestos críticos con su prueba de falsedad.
-- **Lista con huecos**: algún apartado está `vago`, pero el problema, la hipótesis y los
-  supuestos están `suficiente`.
+- **Lista con huecos**: algún apartado está `vago` o `falta`, pero el problema y la hipótesis
+  están `suficiente` y hay al menos tres supuestos con su prueba de falsedad. Un «no lo sé»
+  en los supuestos no lo impide (cambio aprobado por el dueño el 2026-12-28).
 - **No lista**: falta el problema, la hipótesis o los supuestos.
 
 El usuario puede lanzar igualmente una idea «no lista». En ese caso escribe el motivo, que
