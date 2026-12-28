@@ -28,6 +28,16 @@ def cargar(nombre: str = "pc", carpeta: Path = CARPETA) -> dict:
     return perfil
 
 
+def cargar_catalogo(carpeta: Path = CARPETA) -> dict:
+    """El catálogo de modelos que se pueden elegir, con ``catalogo.local.toml`` encima."""
+    catalogo: dict = {}
+    for nombre in ("catalogo.toml", "catalogo.local.toml"):
+        if (carpeta / nombre).exists():
+            with open(carpeta / nombre, "rb") as f:
+                catalogo = _fusionar(catalogo, tomllib.load(f))
+    return catalogo
+
+
 NIVELES = {"normal": "Normal", "alto": "Alto"}
 # Lo único que un nivel puede cambiar: los modelos de la rotación y el respaldo del verificador.
 # El verificador del servidor no cambia (allí hay un solo modelo), pero un nivel puede ponerlo

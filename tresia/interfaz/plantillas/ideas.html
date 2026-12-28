@@ -48,6 +48,12 @@
       <label class="opcion"><input type="radio" name="nivel" value="alto"> Alto: más capaz, más lento y gasta más cuota.</label>
     </fieldset>
     {% endif %}
+    {% if entrevistadores %}
+    <label>Modelo que te entrevista
+      <select name="entrevistador"><option value="">El del nivel (recomendado)</option>
+        {% for m in entrevistadores %}<option value="{{ m.id }}">{{ m.nombre }}{% if m.coste %} · coste {{ m.coste }}{% endif %}</option>{% endfor %}
+      </select></label>
+    {% endif %}
     <button>Empezar</button>
   </form>
   {% endif %}

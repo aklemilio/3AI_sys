@@ -289,7 +289,9 @@ def candidatos_verificador(run: Ejecucion | None, perfil: dict, prompt: str | No
 def usos_del_respaldo(run: Ejecucion) -> list[tuple[str, str]]:
     """(paso, ranura) de las tareas del verificador que no hizo el verificador del
     servidor sino el respaldo. Las pegadas a mano en modo manual no cuentan."""
-    principal = run.estado.get("verificador_servidor")
+    # Si el dueño eligió otro verificador, ese es el previsto y no cuenta como respaldo.
+    elegido = run.estado.get("config", {}).get("modelos") or {}
+    principal = elegido.get("verificador_identidad") or run.estado.get("verificador_servidor")
     if not principal:
         return []
     salida = []

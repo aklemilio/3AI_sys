@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block titulo %}Modelos · {{ nombre }}{% endblock %}
+{% block contenido %}
+<p><a href="/e/{{ id }}">← Volver a la ejecución</a></p>
+<h1>Elegir los modelos</h1>
+<p class="contexto">Vienen marcados los que corresponden; puedes dejarlos así. Los papeles se reparten al azar y, mientras trabajan,
+  no verás cuál es cada uno. El informe final los lista sin decir quién dijo qué.</p>
+{% for e in errores %}<p class="mensaje error" role="alert">{{ e }}</p>{% endfor %}
+
+{% if niveles|length > 1 %}
+<p>Marcar los de un nivel: {% for k, n in niveles %}<a class="boton secundario" href="/e/{{ id }}/modelos?nivel={{ k }}"{% if k == eleccion.nivel %} aria-current="true"{% endif %}>{{ n }}</a> {% endfor %}</p>
+{% endif %}
+
+<section class="tarjeta">
+  <h2>Unas {{ estimacion.total }} llamadas al consejo</h2>
+  <p>Cerca de {{ estimacion.por_modelo }} por modelo. {{ "Supone" if estimacion.supuesto else "Con tu ficha:" }} {{ estimacion.detalle }}.</p>
+  <p class="contexto">El verificador hace otras 10 a 35, según las fuentes y lo largo de los textos. No cuenta reintentos.</p>
+</section>
+
+<form method="post" action="/e/{{ id }}/modelos">
+  <input type="hidden" name="_t" value="{{ token }}"><input type="hidden" name="nivel" value="{{ eleccion.nivel }}">
+  <div class="desplazable">
+  <table class="tabla modelos">
+    <thead><tr><th>Modelo</th><th>Consejo (tres)</th><th>Verificador (uno)</th><th>Coste</th><th>Velocidad</th><th>Busca en la web</th></tr></thead>
+    <tbody>
+    {% for f in filas %}{% set m = f.m %}
+    <tr{% if not f.ok %} class="no-disponible"{% endif %}>
+      <td><strong>{{ m.nombre }}</strong>{% if m.familia %} <small>{{ m.familia }}</small>{% endif %}
+        {% if not f.ok %}<br><small>No disponible: {{ f.motivo }}</small>{% elif f.sin_web %}<br><small>Sin búsqueda web: no sirve para el consejo en «Explorar opciones».</small>{% endif %}</td>
+      <td>{% if f.consejo %}<input type="checkbox" name="consejo" value="{{ m.id }}" aria-label="{{ m.nombre }} en el consejo"{{ " checked" if m.id in eleccion.consejo }}{{ " disabled" if not f.ok }}>{% else %}—{% endif %}</td>
+      <td><input type="radio" name="verificador" value="{{ m.id }}" aria-label="{{ m.nombre }} de verificador"{{ " checked" if m.id == eleccion.verificador }}{{ " disabled" if not f.ok }}></td>
+      <td>{% if m.coste == "alto" %}<span class="etiqueta respuestas">alto</span>{% else %}{{ m.coste or "—" }}{% endif %}</td>
+      <td>{{ m.velocidad or "—" }}</td>
+      <td>{{ "sí" if m.web else "no" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="contexto">El verificador no puede estar en el consejo. La anonimización no se elige: siempre es local.</p>
+  <button>Guardar los modelos</button>
+</form>
+{% endblock %}

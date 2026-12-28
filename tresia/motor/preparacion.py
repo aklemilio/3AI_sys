@@ -166,7 +166,8 @@ class Idea:
         self.cerrojo = threading.RLock()
 
     @classmethod
-    def crear(cls, base: Path, texto: str, tipo: str = "validar", nivel: str = "normal") -> "Idea":
+    def crear(cls, base: Path, texto: str, tipo: str = "validar", nivel: str = "normal",
+              entrevistador: str = "") -> "Idea":
         texto = (texto or "").strip()
         if not texto:
             raise ValueError("Escribe tu idea para empezar.")
@@ -178,6 +179,7 @@ class Idea:
         enviado, tapados = tapar(texto)
         estado = {
             "creada": _ahora(), "actualizada": _ahora(), "tipo_encargo": tipo, "nivel": nivel,
+            "entrevistador": entrevistador,      # del catálogo; vacío = el del nivel
             "fase": "conversando",          # conversando | aprobada
             "apartados": {a["id"]: {"estado": FALTA, "cita": "", "nota": ""} for a in apartados(tipo)},
             "mensajes": [{"quien": "persona", "texto": enviado, "fecha": _ahora()}],

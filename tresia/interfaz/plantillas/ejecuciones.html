@@ -51,6 +51,10 @@
       <label class="opcion"><input type="radio" name="modo" value="manual" {{ "checked" if sin_recursos }}>
         Manual: el motor prepara cada ficha y tú la copias en la web del modelo y pegas la respuesta.</label>
     </fieldset>
+    {% if elegibles %}
+    <label class="opcion"><input type="checkbox" name="elegir_modelos" value="si"> Quiero elegir yo los modelos (en automático).
+      Si no, se usan los del nivel.</label>
+    {% endif %}
     {% if niveles|length > 1 %}
     <fieldset>
       <legend>Nivel de los modelos</legend>

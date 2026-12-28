@@ -10,6 +10,7 @@ Seguridad:
 from __future__ import annotations
 
 import hmac
+import json
 import re
 import secrets
 import threading
@@ -22,11 +23,12 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from tresia import perfiles
+from tresia.interfaz import eleccion as E
 from tresia.interfaz import ideas as I
 from tresia.interfaz import tarjetas as T
 from tresia.interfaz import vistas as V
 from tresia.interfaz.trabajo import Trabajos, ultimo_estado
-from tresia.motor import Ejecucion, anonimizacion, derivacion, manual
+from tresia.motor import Ejecucion, anonimizacion, derivacion, manual, modelos
 from tresia.motor.ejecucion import FASES
 from tresia.motor.llamadas import Recursos, _anotar_aviso, fijar_nivel, marcar_solo_local, nivel, solo_local
 
@@ -38,20 +40,23 @@ MAX_CUERPO = 20 * 1024 * 1024
 
 class Aplicacion:
     def __init__(self, base: Path, perfil: dict | None = None, recursos=None, motivo_sin_recursos: str = "",
-                 entrevistador=None):
+                 entrevistador=None, catalogo: dict | None = None):
         self.base = Path(base)
         self.base.mkdir(parents=True, exist_ok=True)
         self.token = secrets.token_urlsafe(24)
-        self.ocultar = V.Ocultador(perfil)
+        # Modelos que se pueden elegir (PROPUESTA-SSB131 §7 bis). Sin un perfil completo, ninguno.
+        self.catalogo = modelos.catalogo_de(perfil, catalogo) if modelos.configurable(perfil) else {}
+        self.ocultar = V.Ocultador(perfil, [m.definicion for m in self.catalogo.values()])
         self.perfil = perfil
         self.recursos = recursos
         self.motivo_sin_recursos = motivo_sin_recursos
         # Recursos por nivel de los modelos (PROPUESTA-H14 §2); se crean la primera vez que hacen falta.
         self._recursos_nivel = {"normal": recursos}
+        self._recursos_elegidos: dict[str, Recursos] = {}
         self.niveles = perfiles.niveles_disponibles(perfil) if recursos is not None else ["normal"]
         self.trabajos = Trabajos(self.recursos_para)
         # Fase 0, «Preparar la idea»: nivel -> modelo entrevistador. Las ideas viven en su propia carpeta.
-        self.ideas = I.Ideas(self.base / "ideas", perfil, entrevistador)
+        self.ideas = I.Ideas(self.base / "ideas", perfil, entrevistador, self.catalogo)
         self.mensajes: dict[str, list[tuple[str, str]]] = {}
         self._cerrojo = threading.Lock()
         self.puerto = 0
@@ -67,6 +72,8 @@ class Aplicacion:
         if run.estado.get("config", {}).get("modo") == "manual" or self.recursos is None:
             return None
         nv = nivel(run)
+        if elegidos := run.estado["config"].get("modelos"):
+            return self._recursos_de(run, elegidos, nv)
         with self._cerrojo:
             if nv not in self._recursos_nivel:
                 try:
@@ -77,6 +84,28 @@ class Aplicacion:
                                        "Las fichas quedan para el modo manual.")
                     return None
             return self._recursos_nivel[nv]
+
+    def _recursos_de(self, run: Ejecucion, elegidos: dict, nv: str):
+        clave = json.dumps([elegidos["consejo"], elegidos["verificador"], nv], sort_keys=True)
+        with self._cerrojo:
+            if clave not in self._recursos_elegidos:
+                try:
+                    r = Recursos.desde_perfil(modelos.perfil_elegido(self.perfil, elegidos, self.catalogo))
+                    r.nivel = nv
+                    self._recursos_elegidos[clave] = r
+                except Exception as e:      # nunca se cambia de modelo en silencio
+                    _anotar_aviso(run, f"No se pudieron preparar los modelos elegidos: {e}. "
+                                       "Las fichas quedan para el modo manual.")
+                    return None
+            return self._recursos_elegidos[clave]
+
+    def modelos_de_partida(self, run: Ejecucion, eleccion: dict | None = None) -> None:
+        """Al arrancar se fijan los modelos y se reparten las letras: los del nivel, o ``eleccion``."""
+        if self.catalogo and self.recursos is not None and run.estado["config"].get("modo") != "manual" \
+                and not run.estado["config"].get("modelos") and modelos.se_puede_cambiar(run):
+            origen = "dueno" if eleccion else "nivel"
+            modelos.asignar(run, eleccion or modelos.por_defecto(self.perfil, self.catalogo, nivel(run)),
+                            self.catalogo, origen)
 
     def carpeta(self, ident: str) -> Path | None:
         if not _ID.fullmatch(ident or "") or ident in (".", ".."):
@@ -144,7 +173,9 @@ class Aplicacion:
                 "anonimizar": anonimizacion.activa(run), "anonimizada": anonimizacion.aprobada(run),
                 "puede_anonimizar": run.fase_actual == "ingesta" and not anonimizacion.aprobada(run),
                 "nivel": perfiles.NIVELES.get(nivel(run), nivel(run)),
-                "tipo_encargo": run.tipo_encargo}
+                "tipo_encargo": run.tipo_encargo,
+                "modelos_origen": (run.estado.get("config", {}).get("modelos") or {}).get("origen"),
+                "puede_elegir": E.puede(self, run)}
 
     def _deriva_de(self, run: Ejecucion) -> dict | None:
         d = run.estado.get("deriva_de")
@@ -219,18 +250,21 @@ class Manejador(BaseHTTPRequestHandler):
         if ruta == "/":
             return self._enviar(200, a.render("ejecuciones.html", ejecuciones=a.ejecuciones(),
                                               sin_recursos=a.recursos is None, motivo_sin_recursos=a.motivo_sin_recursos,
-                                              niveles=[(n, perfiles.NIVELES[n]) for n in a.niveles]))
+                                              niveles=[(n, perfiles.NIVELES[n]) for n in a.niveles],
+                                              elegibles=bool(a.catalogo) and a.recursos is not None))
         if m := re.fullmatch(r"/estatico/([\w.]+)", ruta):
             if m[1] not in ESTATICOS:
                 return self._error(404, "No existe.")
             return self._enviar(200, (AQUI / "estatico" / m[1]).read_bytes(), ESTATICOS[m[1]])
         if ruta == "/ideas" or ruta.startswith("/i/"):
             return I.ver(self, ruta)
-        m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|informe-real|manual/([^/]+)/([^/]+)))?/?", ruta)
+        m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|informe-real|modelos|manual/([^/]+)/([^/]+)))?/?", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident, vista = m[1], m[2]
         run = Ejecucion.abrir(carpeta)
+        if vista == "modelos":
+            return E.ver(self, ident, run)
         comun = {"id": ident, "nombre": run.estado["nombre"], "tipo_encargo": run.tipo_encargo}
         if vista is None:
             return self._enviar(200, a.render("ejecucion.html", **a.contexto_ejecucion(ident, run)))
@@ -301,12 +335,16 @@ class Manejador(BaseHTTPRequestHandler):
                 run.fijar_tipo_encargo("explorar", "Elegido al crear la ejecución")
             if (nv := f.get("nivel", "normal")) != "normal" and nv in a.niveles:
                 fijar_nivel(run, nv, "Elegido al crear la ejecución")
+            a.modelos_de_partida(run)
+            if f.get("elegir_modelos") == "si" and E.puede(a, run):
+                a.trabajos.lanzar(run.carpeta)
+                return self._ir(f"/e/{run.carpeta.name}/modelos")
             a.trabajos.lanzar(run.carpeta)
             return self._ir(f"/e/{run.carpeta.name}")
 
         if ruta.startswith(("/ideas/", "/i/")):
             return I.recibir(self, ruta, f)
-        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|solo_local|anonimizar|derivar|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
+        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|modelos|solo_local|anonimizar|derivar|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident = m[1]
@@ -318,6 +356,9 @@ class Manejador(BaseHTTPRequestHandler):
         if m[2] == "avanzar":
             a.trabajos.lanzar(carpeta)
             return self._ir(f"/e/{ident}")
+
+        if m[2] == "modelos":
+            return E.guardar(self, ident, run, f, listas)
 
         if m[2] == "derivar":
             try:
@@ -335,6 +376,7 @@ class Manejador(BaseHTTPRequestHandler):
                 run.estado.setdefault("config", {})["modo"] = modo
                 run.guardar()
             run.registrar_decision(run.fase_actual, "modo", {"modo": modo})
+            a.modelos_de_partida(run)
             a.avisar(ident, "ok", "Modo manual: copiarás y pegarás las fichas." if modo == "manual"
                      else "Modo automático: el motor llamará a los modelos.")
             a.trabajos.lanzar(carpeta)
