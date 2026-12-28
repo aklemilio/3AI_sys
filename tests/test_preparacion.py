@@ -179,6 +179,17 @@ def test_regla_de_lista(idea):
     assert P.preparacion_lista(idea)[0] == P.LISTA
     idea.estado["apartados"]["exito"]["estado"] = P.VAGO
     assert P.preparacion_lista(idea)[0] == P.CON_HUECOS
+    # «No lo sé» en los supuestos no castiga si hay tres con su prueba; vago, o con menos de tres, sí.
+    idea.estado["apartados"]["supuestos"]["estado"] = P.DESCONOCIDO
+    assert P.preparacion_lista(idea)[0] == P.CON_HUECOS
+    idea.estado["borrador"] = {"assumptions": SUPUESTOS[:2]}
+    assert P.preparacion_lista(idea)[0] == P.NO_LISTA
+    idea.estado["borrador"] = {"assumptions": SUPUESTOS}
+    idea.estado["apartados"]["supuestos"]["estado"] = P.VAGO
+    assert P.preparacion_lista(idea)[0] == P.NO_LISTA
+    idea.estado["apartados"]["supuestos"]["estado"] = P.SUFICIENTE
+    idea.estado["apartados"]["propuesta"]["estado"] = P.DESCONOCIDO
+    assert P.preparacion_lista(idea)[0] == P.NO_LISTA
     idea.estado["apartados"]["propuesta"]["estado"] = P.VAGO
     assert P.preparacion_lista(idea)[0] == P.NO_LISTA
 
