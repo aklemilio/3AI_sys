@@ -1,0 +1,221 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "synthesis",
+ "title": "Resumen final (skills/synthesis/SKILL.md)",
+ "type": "object",
+ "required": [
+  "answer",
+  "conclusions",
+  "proposals",
+  "next_steps"
+ ],
+ "properties": {
+  "answer": {
+   "type": "string",
+   "minLength": 1
+  },
+  "answer_why": {
+   "type": [
+    "string",
+    "null"
+   ]
+  },
+  "conclusions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "text"
+    ],
+    "properties": {
+     "text": {
+      "type": "string",
+      "minLength": 1
+     },
+     "confidence": {
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ]
+     }
+    }
+   },
+   "minItems": 1
+  },
+  "proposals": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "how_it_works",
+     "first_step",
+     "built_from"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "how_it_works": {
+      "type": "string",
+      "minLength": 1
+     },
+     "owner_role": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "owner_income": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "money": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "requires": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     },
+     "risks": {
+      "type": [
+       "array",
+       "null"
+      ],
+      "items": {
+       "type": "string"
+      }
+     },
+     "first_step": {
+      "type": "string",
+      "minLength": 1
+     },
+     "stops_if": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "built_from": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1
+     }
+    }
+   },
+   "minItems": 1
+  },
+  "owner_ideas": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "verdict",
+     "explanation"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1
+     },
+     "verdict": {
+      "type": "string",
+      "enum": [
+       "works",
+       "works_with_changes",
+       "does_not_work"
+      ]
+     },
+     "explanation": {
+      "type": "string",
+      "minLength": 1
+     },
+     "disagreement": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   }
+  },
+  "discarded": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "why"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "why": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   }
+  },
+  "next_steps": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "step"
+    ],
+    "properties": {
+     "step": {
+      "type": "string",
+      "minLength": 1
+     },
+     "decides": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   },
+   "minItems": 1
+  },
+  "missing_numbers": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "number"
+    ],
+    "properties": {
+     "number": {
+      "type": "string",
+      "minLength": 1
+     },
+     "where": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    }
+   }
+  }
+ }
+}

@@ -11,7 +11,7 @@ import json
 import re
 
 from tresia.interfaz.vistas import ETIQUETAS, ORIGEN_CARTERA, explicaciones, md_a_html, nombre_participante
-from tresia.motor import Ejecucion, anonimizacion, asistido, busqueda, derivacion, encuadre, exploracion, fase_b, pasos, preparacion, supuestos
+from tresia.motor import Ejecucion, anonimizacion, asistido, busqueda, derivacion, encuadre, exploracion, fase_b, pasos, preparacion, sintesis, supuestos
 from tresia.motor.flujo import corregir_fusion
 from tresia.motor.informe import aviso_respaldo, origen_version
 
@@ -207,7 +207,8 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
         if r:
             r = {**r, "faltan": sum(c["status"] != "covered" for c in r["contraste"])}
         return {"tipo": "informe", "html": md_a_html(run.leer("informe.md")) if run.existe("informe.md") else "",
-                "revision": r}
+                "revision": r, "general": exploracion.es_exploracion(run) and exploracion.es_general(exploracion.ficha(run)),
+                "resumen": md_a_html(run.leer(sintesis.RESUMEN)) if run.existe(sintesis.RESUMEN) else ""}
     return {"tipo": "otra", "detalle": estado.get("detalle", "")}
 
 
@@ -445,6 +446,11 @@ def _aprobar_informe(run, f):
     return "Informe aprobado."
 
 
+def _pedir_propuestas(run, f):
+    sintesis.pedir(run, f.get("ideas", ""))
+    return "Tres modelos preparan propuestas finales y otro las reúne en el resumen. El informe completo no cambia."
+
+
 ACCIONES = {
     "material": _material, "cerrar_ingesta": _cerrar_ingesta, "encuadre": _encuadre,
     "confirmar_ficha": _confirmar_ficha, "pedir_propuesta": _pedir_propuesta, "reetiquetar": _reetiquetar, "editar_material": _editar_material,
@@ -454,7 +460,7 @@ ACCIONES = {
     "enmendar_ficha": _enmendar_ficha,
     "anonimizacion_cambiar": _anonimizacion_cambiar, "anonimizacion_aprobar": _anonimizacion_aprobar,
     "explorar_propuesta": _explorar_propuesta, "explorar_ficha": _explorar_ficha, "explorar_cambiar": _explorar_cambiar,
-    "busquedas_aprobar": _busquedas_aprobar,
+    "busquedas_aprobar": _busquedas_aprobar, "pedir_propuestas": _pedir_propuestas,
 }
 CON_LISTAS = {"cartera_cambiar", "anonimizacion_cambiar", "busquedas_aprobar"}
 # En qué fase vale cada acción: una pestaña vieja no puede decidir otra puerta.
@@ -466,5 +472,5 @@ FASE_DE_ACCION = {
     "linea_base": "linea_base", "corregir_fusion": "fusion", "repetir_fusion": "fusion",
     "cartera_cambiar": "cartera", "cartera_aprobar": "cartera", "disposiciones": "fase_b", "cierre": "fase_b",
     "enmendar_ficha": "fase_b",
-    "aprobar_informe": "informe", "busquedas_aprobar": "investigacion",
+    "aprobar_informe": "informe", "pedir_propuestas": "informe", "busquedas_aprobar": "investigacion",
 }

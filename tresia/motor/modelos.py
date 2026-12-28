@@ -242,7 +242,7 @@ def estimar(run: Ejecucion) -> dict:
         from tresia.motor.exploracion import RONDAS_POR_DEFECTO
         rondas = int(ficha.get("rondas") or RONDAS_POR_DEFECTO)
         panel = len(ficha["panel"]) if ficha else PANEL_SUPUESTO
-        total = 1 + 3 * rondas + 3 * panel + 1
+        total = 1 + 3 * rondas + 3 * panel + 1 + (4 if ficha.get("ambito") == "general" else 0)   # propuestas y resumen
         detalle = f"{rondas} rondas y {panel} especialidades en el panel. Cada especialidad más suma 3; cada ronda, otras 3"
     else:
         caras = len(ficha.get("caras") or []) if ficha else CARAS_SUPUESTAS

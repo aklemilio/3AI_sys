@@ -164,8 +164,8 @@
     <dt>Supuestos críticos (el consejo los atacará)</dt><dd>{% if t.ficha.supuestos %}<ol>{% for s in t.ficha.supuestos %}<li>{{ s.texto }}{% if s.falso_si %} <small>Sería falso si: {{ s.falso_si }}</small>{% endif %}</li>{% endfor %}</ol>{% else %}—{% endif %}</dd>
     <dt>Panel</dt><dd><ul>{% for p in t.ficha.panel %}<li><strong>{{ p.especialidad }}</strong>{% if p.por_que %}: {{ p.por_que }}{% endif %}</li>{% endfor %}</ul></dd>
     <dt>Rondas</dt><dd>{{ t.ficha.rondas }}</dd>
-    <dt>Llamadas</dt><dd>{{ t.ficha.rondas * 3 + t.ficha.panel|length * 3 + 1 }} llamadas a modelos con búsqueda web
-      ({{ t.ficha.rondas * 3 }} de investigación, {{ t.ficha.panel|length * 3 }} de revisión del panel y 1 de revisión crítica),
+    <dt>Llamadas</dt><dd>{{ t.ficha.rondas * 3 + t.ficha.panel|length * 3 + 1 + (4 if t.ficha.ambito == "general" else 0) }} llamadas a modelos con búsqueda web
+      ({{ t.ficha.rondas * 3 }} de investigación, {{ t.ficha.panel|length * 3 }} de revisión del panel{% if t.ficha.ambito == "general" %}, 1 de revisión crítica y 4 de propuestas finales y resumen{% else %} y 1 de revisión crítica{% endif %}),
       más las del verificador</dd>
   </dl>
   <form method="post" action="/e/{{ id }}/accion/confirmar_ficha" class="apilado">
@@ -495,7 +495,22 @@
   {% if r.faltan %}<p class="mensaje aviso"><strong>Revisión asistida:</strong> {{ r.faltan }} de {{ r.contraste|length }} puntos de la ficha
     no están cubiertos del todo en la versión {{ r.version }}. El detalle está en el informe, en «Revisión asistida».</p>{% endif %}
   {% endif %}
-  <div class="documento">{{ t.html|safe }}</div>
+  {% if t.resumen %}
+  <div class="documento">{{ t.resumen|safe }}</div>
+  <p><a class="boton secundario" href="/e/{{ id }}/informe">Ver el informe completo</a></p>
+  {% elif not t.general %}<div class="documento">{{ t.html|safe }}</div>
+  {% else %}<p><a class="boton secundario" href="/e/{{ id }}/informe">Ver el informe completo</a></p>{% endif %}
+  {% if t.general %}
+  <details class="enmienda"{% if not t.resumen %} open{% endif %}><summary>Pedir que se examine una idea tuya</summary>
+    <form method="post" action="/e/{{ id }}/accion/pedir_propuestas" class="apilado">
+      {{ control() }}
+      <label>Ideas o propuestas, una por línea{% if not t.resumen %} (opcional){% endif %} <textarea name="ideas" rows="3" maxlength="3000"></textarea></label>
+      <p class="consecuencia">Son 4 llamadas: tres modelos preparan propuestas finales, examinan tus ideas y uno lo reúne en un resumen nuevo.
+        La investigación y el informe completo no se repiten.</p>
+      <button class="secundario">Preparar propuestas y resumen</button>
+    </form>
+  </details>
+  {% endif %}
   <form method="post" action="/e/{{ id }}/accion/aprobar_informe">
     {{ control() }}
     <label>Comentario (opcional) <input name="comentario" maxlength="300"></label>

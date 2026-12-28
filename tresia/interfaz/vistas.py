@@ -55,6 +55,10 @@ def nombre_ranura(paso: str, ranura: str) -> str:
         return f"Especialista {m[1]} (revisor {m[2]})"
     if paso == "ataque_exploracion":
         return "Revisión crítica del borrador"
+    if paso.startswith("propuestas_finales_"):
+        return f"Propuestas finales {n}"
+    if paso.startswith("sintesis_"):
+        return "Resumen final"
     if paso == "agrupar_hallazgos":
         return "Verificador: agrupar lo que es lo mismo"
     if paso == "comprobar_fuentes":

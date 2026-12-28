@@ -65,6 +65,24 @@ ATAQUE = {"effectiveness_review": {"result_needed": "Preparar las consultas", "p
           "path_to_ready": ["Añadir el linfoma"]}
 
 
+def propuestas(letra):
+    """Dos modelos proponen lo mismo y el tercero otra cosa; todos opinan de la idea del dueño."""
+    nombre = "Depósito ante tercero" if letra != "C" else "Cobrar por gestionar"
+    return {"proposals": [{"name": nombre, "how_it_works": "El dinero lo guarda un tercero", "first_step": "Hablar con un notario",
+                           "refs": ["R1"]}],
+            "owner_ideas": [{"id": "O1", "verdict": "works_with_changes" if letra != "C" else "does_not_work",
+                             "why": "Depende del país", "refs": ["R1"]}],
+            "references": [{"id": "R1", "title": f"Ley del depósito {letra}", "url": f"https://example.org/{letra}"}]}
+
+
+SINTESIS = {"answer": "Así no, pero sí de otra manera.", "conclusions": [{"text": "Hace falta terreno", "confidence": "high"}],
+            "proposals": [{"name": "Dinero en manos de un tercero", "how_it_works": "Se libera por hitos",
+                           "first_step": "Hablar con un notario", "risks": ["No sirve para gastar antes"],
+                           "built_from": ["P1", "P2", "P3", "P99"]}],
+            "owner_ideas": [{"id": "O1", "verdict": "works_with_changes", "explanation": "En un país sí", "disagreement": "Uno lo niega"}],
+            "next_steps": [{"step": "Elegir país", "decides": "Qué ley se aplica"}]}
+
+
 class Investigador(Adaptador):
     def __init__(self, letra):
         super().__init__({"proveedor": "falso", "tipo": "falso"})
@@ -78,6 +96,10 @@ class Investigador(Adaptador):
             datos = revision(self.letra)
         elif "You are the attacker" in prompt:
             datos = ATAQUE
+        elif "You design workable proposals" in prompt:
+            datos = propuestas(self.letra)
+        elif "You write the short summary" in prompt:
+            datos = SINTESIS
         else:
             datos = RONDA[self.letra]
         return json.dumps(datos, ensure_ascii=False), json.dumps(datos, ensure_ascii=False)
