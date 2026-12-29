@@ -163,6 +163,25 @@
        "string",
        "null"
       ]
+     },
+     "claim": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "quote": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "article": {
+      "type": [
+       "string",
+       "integer",
+       "null"
+      ]
      }
     }
    }

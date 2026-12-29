@@ -39,7 +39,7 @@ def http(codigo):
 @pytest.mark.parametrize("respuesta, estado", [
     (PAGINA, W.LOCALIZADA), (PAGINA.replace("autoconsumo colectivo", "otra cosa"), W.OTRA), (http(404), W.ROTA), (http(410), W.ROTA),
     (http(403), W.ABRELA), (http(500), W.ABRELA), (OSError("corte"), W.ABRELA), ("<html></html>", W.ABRELA),
-    (("application/octet-stream", b"%PDF-1.7 ..."), W.ABRELA)])
+    (("application/octet-stream", b"%PDF-1.7 roto"), W.ABRELA)])
 def test_estado_de_cada_pagina(monkeypatch, respuesta, estado):
     web(monkeypatch, {"example.org": respuesta})
     assert W.comprobar_una("https://example.org/x", ["Guía de autoconsumo colectivo"])["estado"] == estado

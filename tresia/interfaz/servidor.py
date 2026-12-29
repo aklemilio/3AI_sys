@@ -179,7 +179,8 @@ class Aplicacion:
                 "tipo_encargo": run.tipo_encargo,
                 "modelos_origen": (run.estado.get("config", {}).get("modelos") or {}).get("origen"),
                 "puede_elegir": E.puede(self, run),
-                "puede_fuentes": self.puede_comprobar_fuentes(run), "hay_fuentes": run.existe(fuentes_web.ANEXO)}
+                "puede_fuentes": self.puede_comprobar_fuentes(run), "hay_fuentes": run.existe(fuentes_web.ANEXO),
+                "fuentes_sin_dato": self.puede_comprobar_fuentes(run) and not fuentes_web.con_dato(run)}
 
     @staticmethod
     def puede_comprobar_fuentes(run: Ejecucion) -> bool:
@@ -389,7 +390,11 @@ class Manejador(BaseHTTPRequestHandler):
             if (problema := fuentes_web.problema_de_red()):
                 a.avisar(ident, "error", problema)
                 return self._ir(f"/e/{ident}")
-            a.trabajos.lanzar(carpeta, fuentes_web.generar_anexo)
+            recursos = a.recursos_para(run) if f.get("comparar") else None
+            if f.get("comparar") and recursos is None:
+                a.avisar(ident, "error", "No hay modelos disponibles para comparar los datos.")
+                return self._ir(f"/e/{ident}")
+            a.trabajos.lanzar(carpeta, lambda r: fuentes_web.generar_anexo(r, recursos))
             return self._ir(f"/e/{ident}/fuentes")
 
         if m[2] == "derivar":

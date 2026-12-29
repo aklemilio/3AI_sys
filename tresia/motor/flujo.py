@@ -14,7 +14,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from tresia.motor import anonimizacion, asistido, busqueda, encuadre, exploracion, fase_a, fase_b, fuentes_web, manual, pasos, sintesis
+from tresia.motor import (anonimizacion, asistido, busqueda, comparar, encuadre, exploracion, fase_a, fase_b, fuentes_web, manual,
+                          pasos, sintesis)
 from tresia.motor.ejecucion import HECHA, Ejecucion
 from tresia.motor.informe import generar_informe
 
@@ -44,6 +45,24 @@ def _paso_con_modelo(run: Ejecucion, paso: str, preparar, recursos) -> Estado | 
         return None
     faltan = manual.ranuras_sin_respuesta(run, paso)
     return Estado(run.fase_actual, paso, "respuestas", "Faltan respuestas de los modelos o pegadas a mano.", pendientes=faltan)
+
+
+def _fuentes_citadas(run: Ejecucion, vuelta: int, recursos) -> Estado | None:
+    """Abre las direcciones nuevas y compara cada dato con el texto. ``None`` = hecho."""
+    paso = f"comparar_fuentes_{vuelta}"
+    if comparar.cerrado(run, paso) or not fuentes_web.permitido(run):
+        return None
+    union = run.leer(exploracion.UNION)
+    usos = comparar.usos(union)
+    referencias = [{**r, "usos": usos[r["clave"]]} for r in union["referencias"] if r["clave"] in usos]
+    # Las que ningún hallazgo usa se abren igual (el informe no las cita), pero no gastan comparación.
+    fuentes_web.comprobar(run, union["referencias"])
+    if comparar.preparar(run, paso, referencias, comparar.TOPE_PRIMERA if vuelta == 1 else comparar.TOPE) and (
+            e := _paso_con_modelo(run, paso, lambda r: None, recursos)):
+        e.detalle = "Comparar los datos con sus fuentes: " + e.detalle
+        return e
+    comparar.cerrar(run, paso)
+    return None
 
 
 def avanzar(run: Ejecucion, recursos=None) -> Estado:
@@ -95,8 +114,10 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                                                   "lanzará en PubMed, Europe PMC y ClinicalTrials.gov y apruébalas.")
                     if not busqueda.lanzadas(run, n):
                         busqueda.lanzar(run, n)
-            # Las direcciones citadas se abren antes del panel, para que sepa cuáles fallan.
-            fuentes_web.comprobar(run, exploracion.unir(run)["referencias"])
+            # Las fuentes citadas se abren y se comparan antes del panel, para que sepa cuáles fallan.
+            exploracion.unir(run)
+            if (e := _fuentes_citadas(run, 1, recursos)):
+                return e
             if (e := _paso_con_modelo(run, exploracion.PASO_REVISION, exploracion.preparar_revision_panel, recursos)):
                 e.detalle = "Revisión del panel de especialistas: " + e.detalle
                 return e
@@ -106,7 +127,8 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                 return e
             if not run.existe(exploracion.AGRUPACION):
                 exploracion.cerrar_agrupacion(run)
-            fuentes_web.comprobar(run, run.leer(exploracion.UNION)["referencias"])      # las que añadió el panel
+            if (e := _fuentes_citadas(run, 2, recursos)):       # las que añadió el panel
+                return e
             # La revisión crítica lee el borrador ya agrupado, con el panel.
             if (e := _paso_con_modelo(run, exploracion.PASO_ATAQUE, exploracion.preparar_ataque, recursos)):
                 e.detalle = "Revisión crítica del borrador: " + e.detalle

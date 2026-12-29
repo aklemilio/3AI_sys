@@ -1,8 +1,8 @@
-"""¿Existe cada ley o página citada y es la que dice ser? (PROPUESTA-SSB135, entrega 1).
+"""¿Existe cada ley o página citada y es la que dice ser? (PROPUESTA-SSB135, entregas 1 y 2).
 
 Sin modelos: el motor abre cada dirección una vez, compara el título citado con lo que hay y,
 en las normas del BOE, pregunta al servicio oficial si siguen vigentes. Esto **no** dice si la
-fuente apoya el dato: una fuente «localizada» todavía hay que leerla.
+fuente apoya el dato: el texto leído se guarda y ``comparar`` lo contrasta con lo que se afirma.
 
 Las direcciones las escribe un modelo, así que no son de fiar: solo http(s) en los puertos
 habituales, nunca una dirección de la red local (se comprueba la IP a la que se conecta, también
@@ -12,7 +12,9 @@ insiste: la fuente queda para que la abra el dueño.
 
 from __future__ import annotations
 
+import html
 import http.client
+import hashlib
 import ipaddress
 import json
 import re
@@ -23,28 +25,36 @@ import urllib.parse
 import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from xml.etree import ElementTree
 
+from tresia.calculo import pdf
 from tresia.calculo.fuentes import AGENTE, normalizar, texto_de_html
 from tresia.motor.ejecucion import Ejecucion, _ahora
 
 REGISTRO = "investigacion/web.json"
 ANEXO = "fuentes.md"
 TIEMPO, TIEMPO_TOTAL, TAMANO, PAUSA, HILOS = 10, 20, 4 * 1024 * 1024, 0.4, 8
-TOPE = 75                        # segundos para abrir todas; las que no dé tiempo quedan «ábrela tú»
+TAMANO_PDF, TIEMPO_PDF = 15 * 1024 * 1024, 40
+TOPE = 100                       # segundos para abrir todas; las que no dé tiempo quedan «ábrela tú»
 CONTROL = "example.com"          # sitio público conocido, reservado para ejemplos y pruebas
 SILENCIOS = 2                    # veces que un sitio puede no responder antes de dejar de insistir
 MINIMO_TEXTO = 200               # menos que esto es una página vacía o que se dibuja con programas
 PARECIDO = 0.6                   # parte de las palabras del título citado que deben estar en la página
-BOE_API = "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/{}/metadatos"
+BOE_API = "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/{}/{}"
+MAX_ARTICULOS = 6
 BOE_TEXTO = "https://www.boe.es/diario_boe/txt.php?id={}"
 
 LOCALIZADA, OTRA, DEROGADA, ROTA = "localizada", "otra_pagina", "derogada", "rota"
+COMPROBADA, EN_PARTE, NO_LO_DICE = "comprobada", "en_parte", "no_lo_dice"
 ABRELA, SIN_DIRECCION, NO_PUBLICA = "abrela_tu", "sin_direccion", "no_publica"
 ESTADOS = {
-    LOCALIZADA: "localizada; falta comprobar que diga el dato", OTRA: "se abre, pero no se reconoce el título citado",
+    COMPROBADA: "comprobada: una frase de la fuente apoya el dato", EN_PARTE: "apoya el dato solo en parte",
+    NO_LO_DICE: "se leyó y no se encontró el dato",
+    LOCALIZADA: "localizada; sin confirmar que diga el dato", OTRA: "se abre, pero no se reconoce el título citado",
     DEROGADA: "norma derogada o sin vigencia, según el BOE", ROTA: "la dirección no existe",
     ABRELA: "ábrela tú", SIN_DIRECCION: "sin dirección", NO_PUBLICA: "dirección no válida; no se abrió"}
-FALLAN = (DEROGADA, ROTA, OTRA, NO_PUBLICA)
+FALLAN = (DEROGADA, ROTA, NO_LO_DICE, OTRA, NO_PUBLICA)
+LEIDAS = (LOCALIZADA, COMPROBADA, EN_PARTE, NO_LO_DICE)
 
 
 NO_RESPONDE = "El sitio no respondió."
@@ -143,14 +153,14 @@ def pedir(url: str, acepta: str = "text/html,text/plain,*/*") -> tuple[str, byte
     for m in (_ManejadorHttp(), _ManejadorHttps(), _Redirecciones(), urllib.request.HTTPDefaultErrorHandler(),
               urllib.request.HTTPErrorProcessor()):
         abridor.add_handler(m)
-    limite, trozos, total = time.monotonic() + TIEMPO_TOTAL, [], 0
+    limite, maximo, trozos, total = time.monotonic() + TIEMPO_TOTAL, TAMANO, [], 0
     peticion = urllib.request.Request(limpiar(url), headers={"User-Agent": AGENTE, "Accept": acepta})
     with abridor.open(peticion, timeout=TIEMPO) as r:
-        while total < TAMANO and (t := r.read1(65536)):
+        while total < maximo and (t := r.read1(65536)):
             trozos.append(t)
             total += len(t)
-            if trozos[0].lstrip().startswith(b"%PDF"):        # todavía no se leen: basta con saber que está
-                break
+            if len(trozos) == 1 and t.lstrip().startswith(b"%PDF"):
+                limite, maximo = limite - TIEMPO_TOTAL + TIEMPO_PDF, TAMANO_PDF
             if time.monotonic() > limite:
                 raise TimeoutError("tarda demasiado")
         return r.headers.get_content_type(), b"".join(trozos), r.headers.get_content_charset() or "utf-8"
@@ -168,15 +178,55 @@ def _coincide(titulos: list[str], texto: str) -> bool:
     return any(len(p & hay) / len(p) >= PARECIDO for p in citados)
 
 
-def _r(estado: str, motivo: str = "") -> dict:
-    return {"estado": estado, "motivo": motivo, "fecha": _ahora()}
+def _r(estado: str, motivo: str = "", texto: str = "") -> dict:
+    """``_texto``: lo leído; ``comprobar`` lo guarda en su archivo y no en el registro."""
+    return {"estado": estado, "motivo": motivo, "fecha": _ahora(), **({"_texto": texto} if texto else {})}
 
 
-def _boe(ident: str, titulos: list[str]) -> dict | None:
+def dato(r: dict) -> dict:
+    """El dato concreto que una referencia sostiene, según el modelo que la citó."""
+    return {"dato": " ".join(str(r["claim"]).split()), "cita": " ".join(str(r.get("quote") or "").split()),
+            "articulo": str(r.get("article") or "").strip()}
+
+
+def _articulos(textos: list[str]) -> list[str]:
+    """Números de artículo que se citan: «art. 17», «artículo 9 bis», «arts. 3 y 5»."""
+    salida = []
+    for t in textos:
+        for m in re.finditer(r"\bart(?:iculos?|s?\.|s)?\s*(\d+(?: (?:bis|ter|quater))?(?:(?:, | y | a )\d+)*)", normalizar(t)):
+            salida += re.findall(r"\d+(?: (?:bis|ter|quater))?", m[1])
+    return list(dict.fromkeys(salida))[:MAX_ARTICULOS]
+
+
+def _boe_texto(ident: str, url: str, articulos: list[str]) -> tuple[str, str]:
+    """(texto, qué se leyó): los artículos citados en su última redacción; sin artículos, la norma entera."""
+    try:
+        datos = json.loads(pedir(BOE_API.format(ident, "texto/indice"), "application/json")[1].decode("utf-8"))["data"]
+        bloques = [b for x in datos for b in x.get("bloque") or []]
+        ancla = urllib.parse.urlsplit(url).fragment
+        ids = [b["id"] for b in bloques if b["id"] == ancla
+               or any(re.match(rf"articulo {a}(?! ?(?:bis|ter|quater))\b", normalizar(b.get("titulo") or "")) for a in articulos)]
+        partes = []
+        for i in ids[:MAX_ARTICULOS]:
+            time.sleep(PAUSA / 2)
+            raiz = ElementTree.fromstring(pedir(BOE_API.format(ident, f"texto/bloque/{urllib.parse.quote(i)}"), "application/xml")[1])
+            versiones = sorted(raiz.iter("version"), key=lambda v: v.get("fecha_vigencia") or v.get("fecha_publicacion") or "")
+            hoy = _ahora()[:10].replace("-", "")
+            vigentes = [v for v in versiones if (v.get("fecha_vigencia") or "") <= hoy] or versiones
+            if vigentes:
+                partes.append("\n".join("".join(p.itertext()) for p in vigentes[-1].iter("p")))
+        if partes:
+            return "\n".join(partes), ", ".join((b.get("titulo") or b["id"]).lower() for b in bloques if b["id"] in ids[:MAX_ARTICULOS])
+        return html.unescape(texto_de_html(pedir(f"https://www.boe.es/buscar/act.php?id={ident}")[1].decode("utf-8", errors="replace"))), ""
+    except (OSError, ValueError, KeyError, TypeError, ElementTree.ParseError, http.client.HTTPException):
+        return "", ""
+
+
+def _boe(ident: str, titulos: list[str], url: str = "", datos: list[dict] | None = None) -> dict | None:
     """Lo que dice el servicio oficial del BOE, o None si no tiene esa norma (solo tiene las consolidadas)."""
     try:
-        _, datos, _ = pedir(BOE_API.format(ident), "application/json")
-        d = json.loads(datos.decode("utf-8"))["data"][0]
+        _, crudo, _ = pedir(BOE_API.format(ident, "metadatos"), "application/json")
+        d = json.loads(crudo.decode("utf-8"))["data"][0]
     except (OSError, ValueError, KeyError, IndexError, TypeError, http.client.HTTPException):
         return None
     oficial, numero = str(d.get("titulo") or ""), str(d.get("numero_oficial") or "")
@@ -185,15 +235,19 @@ def _boe(ident: str, titulos: list[str]) -> dict | None:
         return _r(OTRA, f"En el BOE, esa dirección es: {oficial}")
     if "S" in (d.get("estatus_derogacion"), d.get("estatus_anulacion"), d.get("vigencia_agotada")):
         return _r(DEROGADA, oficial)
-    return _r(LOCALIZADA, "Vigente según el BOE.")
+    # El dato dice el artículo; si no, puede estar en el título («Ley 38/1999, art. 17»).
+    articulos = _articulos([f"art. {x['articulo']}" if x["articulo"][:1].isdigit() else x["articulo"] for x in datos or [] if x.get("articulo")]
+                           + [x["dato"] for x in datos or []] + titulos)
+    texto, leido = _boe_texto(ident, url, articulos)
+    return _r(LOCALIZADA, "Vigente según el BOE." + (f" De la norma se leyó solo: {leido}." if leido else ""), texto)
 
 
-def comprobar_una(url: str, titulos: list[str]) -> dict:
+def comprobar_una(url: str, titulos: list[str], datos_: list[dict] | None = None) -> dict:
     try:
         limpia = limpiar(url)
         equipo = urllib.parse.urlsplit(limpia).hostname or ""
         if (equipo == "boe.es" or equipo.endswith(".boe.es")) and (m := re.search(r"BOE-A-\d{4}-\d+", url)):
-            if (r := _boe(m[0], titulos)):
+            if (r := _boe(m[0], titulos, url, datos_)):
                 return r
             if ".pdf" in limpia.lower():          # la misma disposición, en la página con texto
                 limpia = BOE_TEXTO.format(m[0])
@@ -210,17 +264,27 @@ def comprobar_una(url: str, titulos: list[str]) -> dict:
             return _r(NO_PUBLICA, str(e.reason).capitalize() + ".")
         return _r(ABRELA, NO_RESPONDE)
     if datos[:1024].lstrip().startswith(b"%PDF") or tipo == "application/pdf":
-        return _r(ABRELA, "Es un PDF y el motor todavía no los lee.")
+        if len(datos) >= TAMANO_PDF:
+            return _r(ABRELA, "Es un PDF demasiado grande.")
+        try:
+            leido = "\n".join(pdf.paginas(datos))
+        except ValueError as e:
+            return _r(ABRELA, str(e).capitalize() + ".")
+        if len(normalizar(leido)) < MINIMO_TEXTO:
+            return _r(ABRELA, "Es un PDF sin texto, seguramente escaneado.")
+        return _r(LOCALIZADA, "", leido) if _coincide(titulos, leido) else _r(
+            OTRA, "El PDF abre, pero no se encuentra el título citado.", leido)
     try:
         contenido = datos.decode(juego, errors="replace")
     except LookupError:
         contenido = datos.decode("utf-8", errors="replace")
-    texto = normalizar(texto_de_html(contenido))
+    leido = html.unescape(texto_de_html(contenido))
+    texto = normalizar(leido)
     if len(texto) < MINIMO_TEXTO:
         return _r(ABRELA, "La página no trae texto que el motor pueda leer.")
     if not _coincide(titulos, texto):
-        return _r(OTRA, "La página abre, pero no se encuentra el título citado.")
-    return _r(LOCALIZADA)
+        return _r(OTRA, "La página abre, pero no se encuentra el título citado.", leido)
+    return _r(LOCALIZADA, "", leido)
 
 
 # --- todas las de una ejecución -------------------------------------------------------------------
@@ -255,11 +319,14 @@ def comprobar(run: Ejecucion, referencias: list[dict], repetir: bool = False) ->
         return hechas
     from tresia.motor.busqueda import _privada
     pendientes: dict[str, list[str]] = {}
+    datos: dict[str, list[dict]] = defaultdict(list)
     for r in referencias:
         if (u := direccion(r)):
             pendientes.setdefault(u, []).extend(_titulos(r))
+            datos[u] += r.get("datos") or ([dato(r)] if r.get("claim") else [])
     pendientes = {u: t for u, t in pendientes.items()
-                  if u not in hechas or (repetir and hechas[u]["estado"] != LOCALIZADA)}
+                  if u not in hechas or (repetir and hechas[u]["estado"] not in LEIDAS and "comparacion" not in hechas[u])
+                  or (hechas[u]["estado"] in (LOCALIZADA, OTRA) and "texto" not in hechas[u])}      # abiertas sin guardar el texto
     if not pendientes:
         return hechas
     if (problema := problema_de_red()):          # no es culpa de las fuentes: no se anota nada de ellas
@@ -284,13 +351,19 @@ def comprobar(run: Ejecucion, referencias: list[dict], repetir: bool = False) ->
             if _privada(run, urllib.parse.unquote(u)):
                 salida.append((u, _r(NO_PUBLICA, "Lleva datos del caso.")))
                 continue
-            r = comprobar_una(u, pendientes[u])
+            r = comprobar_una(u, pendientes[u], datos[u])
             silencios = silencios + 1 if r["motivo"] == NO_RESPONDE else 0
             salida.append((u, r))
         return salida
     with ThreadPoolExecutor(min(HILOS, len(por_sitio))) as pool:
         for lista in pool.map(sitio, por_sitio.values()):
-            hechas.update(lista)
+            for u, r in lista:
+                leido = r.pop("_texto", "")
+                if r["estado"] in (LOCALIZADA, OTRA):
+                    r["texto"] = f"investigacion/textos/{hashlib.sha1(u.encode('utf-8')).hexdigest()[:16]}.txt" if leido else ""
+                    if leido:
+                        run.escribir(r["texto"], leido)
+                hechas[u] = r
     run.escribir(REGISTRO, hechas)
     return hechas
 
@@ -308,7 +381,8 @@ def etiqueta(e: dict) -> str:
 def recuento(hechas: dict[str, dict], referencias: list[dict]) -> str:
     estados = [estado_de(hechas, r).get("estado") for r in referencias]
     malas = [f"[{r['n']}]" for r, e in zip(referencias, estados) if e in FALLAN]
-    return (f"Localizadas: {estados.count(LOCALIZADA)}. Con problemas: {len(malas)}"
+    return (f"Comprobadas con una frase de la fuente: {estados.count(COMPROBADA)}. Lo dicen en parte: {estados.count(EN_PARTE)}. "
+            f"Localizadas, sin confirmar el dato: {estados.count(LOCALIZADA)}. Con problemas: {len(malas)}"
             + (f" ({', '.join(malas)})" if malas else "") + f". Tienes que abrirlas tú: {estados.count(ABRELA)}. "
             f"Sin dirección: {estados.count(SIN_DIRECCION)}.")
 
@@ -316,9 +390,11 @@ def recuento(hechas: dict[str, dict], referencias: list[dict]) -> str:
 def problemas(run: Ejecucion, referencias: list[dict]) -> list[dict]:
     """Para los papeles: fuentes que fallan, con el problema en claro."""
     en = {DEROGADA: "the official gazette marks this law as repealed or no longer in force", ROTA: "the address does not exist",
-          OTRA: "the page opens but the cited title is not on it"}
+          OTRA: "the page opens but the cited title is not on it",
+          NO_LO_DICE: "the engine read the source and found no passage that backs the claim"}
     hechas = registro(run)
-    return [{"title": r.get("title", ""), "url": direccion(r), "problem": en[e["estado"]]}
+    return [{"title": r.get("title", ""), "url": direccion(r), "problem": en[e["estado"]],
+             **({"claim": e["comparacion"][0]["dato"]} if e["estado"] == NO_LO_DICE else {})}
             for r in referencias if (e := estado_de(hechas, r)).get("estado") in en]
 
 
@@ -331,7 +407,8 @@ def _citadas(run: Ejecucion) -> list[dict]:
 
     def anotar(r: dict, donde: str, usos: list[str]) -> None:
         clave = direccion(r) or X._clave_ref(r)
-        x = juntas.setdefault(clave, {**r, "titulos": [], "donde": [], "usos": []})
+        x = juntas.setdefault(clave, {**r, "titulos": [], "donde": [], "usos": [], "datos": [], "claim": ""})
+        x["datos"] += [d for d in r.get("datos") or ([dato(r)] if r.get("claim") else []) if d not in x["datos"]]
         X._anadir(x["titulos"], _titulos(r))
         X._anadir(x["donde"], [donde])
         X._anadir(x["usos"], usos)
@@ -348,14 +425,24 @@ def _citadas(run: Ejecucion) -> list[dict]:
     return list(juntas.values())
 
 
-def generar_anexo(run: Ejecucion) -> str:
-    """Comprueba las fuentes de un informe hecho y lo cuenta aparte. El informe no se toca."""
+def con_dato(run: Ejecucion) -> bool:
+    """¿Anotaron los modelos el dato concreto de sus fuentes? En los informes anteriores a la entrega 2, no."""
+    return any(r.get("datos") for r in _citadas(run))
+
+
+def generar_anexo(run: Ejecucion, recursos=None) -> str:
+    """Comprueba las fuentes de un informe hecho y lo cuenta aparte. El informe no se toca.
+    Con ``recursos``, el verificador compara además cada dato con el texto (hasta 10 llamadas)."""
+    from tresia.motor import comparar
     if not permitido(run):
         raise ValueError("Las direcciones solo se abren en casos no médicos que no sean «solo local».")
     if (problema := problema_de_red()):
         raise ValueError(problema)
     citadas = _citadas(run)
     hechas = comprobar(run, citadas, repetir=run.existe(ANEXO))
+    if recursos is not None:
+        comparar.comparar_ahora(run, citadas, recursos)
+        hechas = registro(run)
     grupos = defaultdict(list)
     for r in citadas:
         e = estado_de(hechas, r)
@@ -368,7 +455,8 @@ def generar_anexo(run: Ejecucion) -> str:
         salida = [f"- **{donde[0].upper() + donde[1:]}.** {texto}.{enlace}"]
         if e.get("motivo"):
             salida.append(f"  - {e['motivo']}")
-        if usos and r["usos"]:
+        salida += comparar.detalle(e)
+        if usos and r["usos"] and not comparar.detalle(e):
             mas = len(r["usos"]) - 2
             salida.append("  - Se usa para: " + "; ".join(x.rstrip(".") for x in r["usos"][:2]) + (f" (y {mas} más)" if mas > 0 else "") + ".")
         return salida
@@ -378,19 +466,28 @@ def generar_anexo(run: Ejecucion) -> str:
         return [f"## {titulo}", "", explica, "", *filas, ""] if filas else []
     fallan = sum(len(grupos[s]) for s in FALLAN)
     lineas = [f"# Comprobación de las fuentes: {run.estado['nombre']}", "",
-              f"Hecha el {_ahora()[:10]}. El motor abrió cada dirección citada. Comprueba que la fuente existe y es la que "
-              "dice ser, **no que diga lo que el informe le atribuye**. El informe y el resumen no han cambiado.", "",
+              f"Hecha el {_ahora()[:10]}. El motor abrió cada dirección citada. "
+              + ("«Comprobada» quiere decir que una frase literal de la fuente apoya el dato, **no que sea cierto ni que se aplique "
+                 "a tu caso**." if any("comparacion" in e for e in hechas.values()) else
+                 "Comprueba que la fuente existe y es la que dice ser, **no que diga lo que el informe le atribuye**.")
+              + " El informe y el resumen no han cambiado.", "",
               "| Resultado | Fuentes |", "|---|---|",
-              f"| Localizadas | {len(grupos[LOCALIZADA])} |", f"| Con problemas | {fallan} |",
+              *([f"| Comprobadas con una frase de la fuente | {len(grupos[COMPROBADA])} |",
+                 f"| Lo dicen solo en parte | {len(grupos[EN_PARTE])} |"] if any("comparacion" in e for e in hechas.values()) else []),
+              f"| Localizadas, sin confirmar el dato | {len(grupos[LOCALIZADA])} |", f"| Con problemas | {fallan} |",
               f"| Tienes que abrirlas tú | {len(grupos[ABRELA])} |", f"| Sin dirección | {len(grupos[SIN_DIRECCION])} |", ""]
     lineas += seccion("Con problemas", "No te apoyes en ellas sin buscar antes la fuente correcta.", (DEROGADA, ROTA, NO_PUBLICA))
+    lineas += seccion("No se encontró el dato", "Se leyeron las partes más cercanas y ninguna lo dice. En un texto largo puede ser un "
+                      "fallo de la búsqueda: compruébalo.", (NO_LO_DICE,))
     lineas += seccion("No se reconoce el título", "La página abre, pero puede ser otra, una portada o un título traducido.", (OTRA,))
     lineas += seccion("Ábrelas tú", "El motor no pudo leerlas. No quiere decir que sean falsas. Si alguna no te carga, puede que el sitio "
                        "limite el acceso desde algunos países.", (ABRELA,))
     lineas += seccion("Sin dirección", "El modelo no dio enlace. Búscalas por el título antes de usarlas.", (SIN_DIRECCION,))
-    lineas += seccion("Localizadas", "Existen y el título coincide. Falta leer si dicen el dato.", (LOCALIZADA,), usos=False)
+    lineas += seccion("Lo dicen solo en parte", "Dicen algo parecido, más débil o para otro caso.", (EN_PARTE,))
+    lineas += seccion("Comprobadas", "Una frase de la fuente apoya el dato.", (COMPROBADA,))
+    lineas += seccion("Localizadas", "Existen y el título coincide. Falta confirmar que digan el dato.", (LOCALIZADA,), usos=False)
     texto = "\n".join(lineas)
     run.escribir(ANEXO, texto)
-    run.registrar_decision(run.fase_actual, "fuentes_abiertas", {"localizadas": len(grupos[LOCALIZADA]), "con_problemas": fallan,
+    run.registrar_decision(run.fase_actual, "fuentes_abiertas", {"comprobadas": len(grupos[COMPROBADA]), "en_parte": len(grupos[EN_PARTE]), "localizadas": len(grupos[LOCALIZADA]), "con_problemas": fallan,
                            "abrelas_tu": len(grupos[ABRELA]), "sin_direccion": len(grupos[SIN_DIRECCION])})
     return texto

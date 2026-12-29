@@ -265,7 +265,10 @@ def _buscar_referencia(r: dict) -> tuple[str, dict | None]:
 
 def _afirmaciones(union: dict, clave: str) -> list[str]:
     """Lo que la investigación dice que apoya esta fuente."""
-    salida = []
+    # En los casos no médicos cada referencia trae el dato concreto que se toma de ella.
+    salida = [d["dato"] for r in union["referencias"] if r["clave"] == clave for d in r.get("datos") or []]
+    if salida:
+        return salida[:4]
     for h in union["hipotesis"]:
         if clave in h["refs"]:
             salida.append(f"Supports the hypothesis: {h['nombre']}")

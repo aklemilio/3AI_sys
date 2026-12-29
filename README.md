@@ -27,7 +27,7 @@ La sección **Ideas** de la interfaz es la fase previa: una conversación corta 
 
 ### Explorar opciones: casos médicos y de otro tipo
 
-La ficha pregunta el ámbito. En un caso médico, el motor busca además en PubMed, Europe PMC y ClinicalTrials.gov y comprueba ahí las fuentes. En los demás (un negocio, un proyecto, una decisión) buscan solo los modelos en la web, y el motor abre cada dirección citada para ver si existe, si es la fuente que dice ser y, en las normas del BOE, si sigue vigente. Todavía no comprueba que la fuente diga lo que se le atribuye: lee las que sostengan una decisión. En un informe ya hecho, «Comprobar las fuentes» da el resultado en una página aparte. En el panel, pon un experto por línea: cada línea opina por separado.
+La ficha pregunta el ámbito. En un caso médico, el motor busca además en PubMed, Europe PMC y ClinicalTrials.gov y comprueba ahí las fuentes. En los demás (un negocio, un proyecto, una decisión) buscan solo los modelos en la web, y el motor abre cada dirección citada para ver si existe, si es la fuente que dice ser y, en las normas del BOE, si sigue vigente. Lee también los PDF con texto. Después el verificador compara hasta 40 fuentes con el dato que se toma de ellas y copia la frase que lo apoya; sin una frase que el motor encuentre en el texto, ninguna sale «comprobada». En un informe ya hecho, «Comprobar las fuentes» da el resultado en una página aparte. En el panel, pon un experto por línea: cada línea opina por separado.
 
 En los casos no médicos, el informe completo lleva delante un resumen: respuesta corta, conclusiones, propuestas finales y próximos pasos. Tres modelos preparan las propuestas y otro las reúne. Antes de aprobar puedes pedir que se examine una idea tuya: son 4 llamadas y la investigación no se repite.
 
@@ -80,7 +80,7 @@ El entorno virtual vive fuera de la carpeta del proyecto:
 
 ```powershell
 py -3.12 -m venv "$env:LOCALAPPDATA\tresia\venv"
-& "$env:LOCALAPPDATA\tresia\venv\Scripts\python.exe" -m pip install jsonschema truststore pytest
+& "$env:LOCALAPPDATA\tresia\venv\Scripts\python.exe" -m pip install jsonschema truststore jinja2 pypdf pytest
 $env:PYTHONDONTWRITEBYTECODE = 1
 & "$env:LOCALAPPDATA\tresia\venv\Scripts\python.exe" -m pytest -q -p no:cacheprovider
 ```
