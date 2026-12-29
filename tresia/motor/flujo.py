@@ -49,15 +49,19 @@ def _paso_con_modelo(run: Ejecucion, paso: str, preparar, recursos) -> Estado | 
 
 def _fuentes_citadas(run: Ejecucion, vuelta: int, recursos) -> Estado | None:
     """Abre las direcciones nuevas y compara cada dato con el texto. ``None`` = hecho."""
-    paso = f"comparar_fuentes_{vuelta}"
-    if comparar.cerrado(run, paso) or not fuentes_web.permitido(run):
-        return None
     union = run.leer(exploracion.UNION)
     usos = comparar.usos(union)
     referencias = [{**r, "usos": usos[r["clave"]]} for r in union["referencias"] if r["clave"] in usos]
     # Las que ningún hallazgo usa se abren igual (el informe no las cita), pero no gastan comparación.
-    fuentes_web.comprobar(run, union["referencias"])
-    if comparar.preparar(run, paso, referencias, comparar.TOPE_PRIMERA if vuelta == 1 else comparar.TOPE) and (
+    return _comparar_fuentes(run, f"comparar_fuentes_{vuelta}", union["referencias"], referencias,
+                             comparar.TOPE_PRIMERA if vuelta == 1 else comparar.TOPE_PANEL, recursos)
+
+
+def _comparar_fuentes(run: Ejecucion, paso: str, abrir: list[dict], referencias: list[dict], tope: int, recursos) -> Estado | None:
+    if comparar.cerrado(run, paso) or not fuentes_web.permitido(run):
+        return None
+    fuentes_web.comprobar(run, abrir)
+    if comparar.preparar(run, paso, referencias, tope) and (
             e := _paso_con_modelo(run, paso, lambda r: None, recursos)):
         e.detalle = "Comparar los datos con sus fuentes: " + e.detalle
         return e
@@ -219,11 +223,17 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
             if exploracion.es_general(exploracion.ficha(run)) and not run.existe(sintesis.RESUMEN) and not _aprobada(run, fase):
                 # Propuestas finales y resumen: van delante del informe, que no cambia.
                 n = sintesis.pedidos(run)["vuelta"]
-                for paso, preparar, que in ((sintesis.paso_propuestas(n), sintesis.preparar_propuestas, "Propuestas finales: "),
-                                            (sintesis.paso_sintesis(n), sintesis.preparar_sintesis, "Resumen: ")):
-                    if (e := _paso_con_modelo(run, paso, preparar, recursos)):
-                        e.detalle = que + e.detalle
-                        return e
+                if (e := _paso_con_modelo(run, sintesis.paso_propuestas(n), sintesis.preparar_propuestas, recursos)):
+                    e.detalle = "Propuestas finales: " + e.detalle
+                    return e
+                # Las fuentes de las propuestas se comprueban antes del resumen, que dice en cuáles no te puedes apoyar.
+                suyas = sintesis.fuentes_de_propuestas(run, n)
+                tope = comparar.TOPE if n == 1 else max(comparar.TOPE, comparar.comparadas(run) + comparar.POR_VUELTA)
+                if (e := _comparar_fuentes(run, f"comparar_fuentes_propuestas_{n}", suyas, suyas, tope, recursos)):
+                    return e
+                if (e := _paso_con_modelo(run, sintesis.paso_sintesis(n), sintesis.preparar_sintesis, recursos)):
+                    e.detalle = "Resumen: " + e.detalle
+                    return e
                 sintesis.generar_resumen(run)
             if not _aprobada(run, fase):
                 run.pedir_aprobacion()

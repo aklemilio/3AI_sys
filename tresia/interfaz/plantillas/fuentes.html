@@ -4,6 +4,23 @@
 {% block contenido %}
 {% if trabajando %}<h1>Comprobación de las fuentes</h1>
 <p class="mensaje trabajo"><span class="girando" aria-hidden="true"></span> El motor está abriendo las direcciones citadas. Tarda uno o dos minutos; si también compara los datos, varios más. La página se actualiza sola.</p>
-{% elif html %}<article class="documento">{{ html }}</article>
+{% elif html or tuyas %}
+{% if tuyas %}<h1>Comprobación de las fuentes</h1>
+<section id="tuyas"><h2>Las que tienes que abrir tú</h2>
+<p>El motor no pudo leerlas. Abre las que sostengan una decisión y marca si dicen el dato. Queda registrado como comprobación tuya.
+  Si el informe ya está aprobado, no cambia.</p>
+{% for x in tuyas %}<div class="tarjeta" id="t{{ loop.index }}">
+  <p>{% if x.url.startswith(("https://", "http://")) %}<a href="{{ x.url }}" target="_blank" rel="noopener noreferrer">{{ x.titulo }}</a>{% else %}{{ x.titulo }}{% endif %}
+    <span class="leyenda">{{ x.donde }}{% if x.motivo %} · {{ x.motivo }}{% endif %}</span></p>
+  <p>{% if x.dato %}<strong>Busca este dato:</strong> {{ x.dato }}{% else %}<strong>Se usa para:</strong> {{ x.usos|join("; ") }}{% endif %}</p>
+  <form method="post" action="/e/{{ id }}/marcar_fuente"><input type="hidden" name="_t" value="{{ token }}">
+    <input type="hidden" name="url" value="{{ x.url }}"><input type="hidden" name="dato" value="{{ x.dato }}">
+    <input type="hidden" name="n" value="{{ loop.index }}">
+    {% if x.marca %}Marcaste: <strong>{{ "Lo dice" if x.marca.dice else "No lo dice" }}</strong>.
+    <button class="secundario" name="dice" value="quitar">Quitar la marca</button>
+    {% else %}<button class="secundario" name="dice" value="si">Lo dice</button>
+    <button class="secundario" name="dice" value="no">No lo dice</button>{% endif %}</form>
+</div>{% endfor %}</section>{% endif %}
+{% if html %}<article class="documento">{{ html }}</article>{% endif %}
 {% else %}<h1>Comprobación de las fuentes</h1><p>Todavía no se ha hecho. <a href="/e/{{ id }}">Volver a la ejecución</a></p>{% endif %}
 {% endblock %}

@@ -180,6 +180,7 @@ class Aplicacion:
                 "modelos_origen": (run.estado.get("config", {}).get("modelos") or {}).get("origen"),
                 "puede_elegir": E.puede(self, run),
                 "puede_fuentes": self.puede_comprobar_fuentes(run), "hay_fuentes": run.existe(fuentes_web.ANEXO),
+                "fuentes_tuyas": len([x for x in fuentes_web.para_abrir(run) if not x["marca"]]) if self.puede_comprobar_fuentes(run) else 0,
                 "fuentes_sin_dato": self.puede_comprobar_fuentes(run) and not fuentes_web.con_dato(run)}
 
     @staticmethod
@@ -293,7 +294,9 @@ class Manejador(BaseHTTPRequestHandler):
                                               anonimizada=anonimizacion.aprobada(run), real=real, doc=doc,
                                               otro={"informe": "resumen", "resumen": "informe"}[doc] if run.existe("resumen.md") else ""))
         if vista == "fuentes":
-            return self._enviar(200, a.render("fuentes.html", **comun, trabajando=a.trabajos.trabajando(carpeta),
+            trabajando = a.trabajos.trabajando(carpeta)
+            tuyas = fuentes_web.para_abrir(run) if not trabajando and a.puede_comprobar_fuentes(run) else []
+            return self._enviar(200, a.render("fuentes.html", **comun, trabajando=trabajando, tuyas=tuyas,
                                               html=Markup(V.md_a_html(run.leer(fuentes_web.ANEXO))) if run.existe(fuentes_web.ANEXO) else ""))
         if vista in ("final", "final-real"):      # para imprimir o guardar como PDF: el resumen y detrás el informe
             real = vista == "final-real" and anonimizacion.aprobada(run)
@@ -367,7 +370,7 @@ class Manejador(BaseHTTPRequestHandler):
 
         if ruta.startswith(("/ideas/", "/i/")):
             return I.recibir(self, ruta, f)
-        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|modelos|solo_local|anonimizar|derivar|fuentes|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
+        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|modelos|solo_local|anonimizar|derivar|fuentes|marcar_fuente|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident = m[1]
@@ -382,6 +385,18 @@ class Manejador(BaseHTTPRequestHandler):
 
         if m[2] == "modelos":
             return E.guardar(self, ident, run, f, listas)
+
+        if m[2] == "marcar_fuente":
+            valor = {"si": True, "no": False, "quitar": None}
+            if a.trabajos.trabajando(carpeta) or not self.app.puede_comprobar_fuentes(run) or f.get("dice") not in valor:
+                a.avisar(ident, "error", "Ahora no se puede marcar esa fuente. Espera a que el motor termine y vuelve a probar.")
+                return self._ir(f"/e/{ident}")
+            try:
+                fuentes_web.marcar(run, f.get("url", ""), f.get("dato", ""), valor[f["dice"]])
+            except ValueError as e:
+                a.avisar(ident, "error", str(e))
+                return self._ir(f"/e/{ident}")
+            return self._ir(f"/e/{ident}/fuentes#" + (f"t{f['n']}" if re.fullmatch(r"\d{1,4}", f.get("n", "")) else "tuyas"))
 
         if m[2] == "fuentes":
             if not self.app.puede_comprobar_fuentes(run):

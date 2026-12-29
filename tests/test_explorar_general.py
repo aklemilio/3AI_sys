@@ -107,7 +107,7 @@ def test_resumen_delante_e_informe_intacto(tmp_path):
     resumen = run.leer("resumen.md")
     assert estado.espera == "dueno" and "**Así no, pero sí de otra manera.**" in resumen
     assert "La propusieron 3 de 3 modelos." in resumen                  # lo cuenta el motor; P99 no existe y no cuenta
-    assert "https://example.org/A" in resumen and "sin comprobar" in resumen
+    assert "https://example.org/A" in resumen and "ábrela tú" in resumen
     assert "Las ideas que pediste" not in resumen
     assert "## 1. Respuestas posibles" in run.leer("informe.md") and "Así no, pero" not in run.leer("informe.md")
 

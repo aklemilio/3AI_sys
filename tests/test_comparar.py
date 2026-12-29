@@ -4,8 +4,9 @@ import json
 
 import pytest
 
-from test_exploracion import Verificador, sin_red  # noqa: F401
-from test_explorar_general import _terminada
+from test_exploracion import Verificador, caso, sin_red  # noqa: F401
+from test_exploracion import recursos as recursos_falsos
+from test_explorar_general import FICHA, _terminada
 from test_fuentes_web import boe, http, web
 from tresia import papeles
 from tresia.adaptadores.base import AdaptadorError
@@ -90,14 +91,14 @@ def test_pasajes_por_la_cita_y_por_el_parecido():
 def test_sin_frase_literal_no_hay_comprobada(juicio, resultado, estado):
     m = {"datos": [{"dato": "La tarifa es 0,12", "cita": ""}], "pasajes": [FRASE]}
     datos = C._juzgar(m, [{"source": "1", "claim": "La tarifa es 0,12", **juicio}])
-    assert datos[0]["resultado"] == resultado and C._estado(W.LOCALIZADA, datos) == estado
+    assert datos[0]["resultado"] == resultado and C.estado(W.LOCALIZADA, datos) == estado
 
 
 def test_varios_datos_y_afirmaciones_generales():
     d = lambda r, **k: {"resultado": r, **k}                                               # noqa: E731
-    assert C._estado(W.LOCALIZADA, [d(C.SI), d(C.NO)]) == W.EN_PARTE
-    assert C._estado(W.LOCALIZADA, [d(C.NO, general=True)]) == W.LOCALIZADA                # una conclusión entera no es un dato
-    assert C._estado(W.OTRA, [d(C.SI)]) == W.COMPROBADA and C._estado(W.OTRA, [d(C.NO)]) == W.OTRA
+    assert C.estado(W.LOCALIZADA, [d(C.SI), d(C.NO)]) == W.EN_PARTE
+    assert C.estado(W.LOCALIZADA, [d(C.NO, general=True)]) == W.LOCALIZADA                # una conclusión entera no es un dato
+    assert C.estado(W.OTRA, [d(C.SI)]) == W.COMPROBADA and C.estado(W.OTRA, [d(C.NO)]) == W.OTRA
 
 
 # --- en el consejo --------------------------------------------------------------------------------
@@ -229,3 +230,130 @@ def test_el_paso_dentro_del_consejo(tmp_path, monkeypatch):
     hechas = len(v.prompts)
     assert flujo._fuentes_citadas(run, 1, recursos(v)) is None and flujo._fuentes_citadas(run, 2, recursos(v)) is None
     assert len(v.prompts) == hechas                                  # sin fuentes nuevas no hay más llamadas
+
+
+# --- propuestas finales, resumen y marcas del dueño (entrega 3) --------------------------------------
+def _consejo(tmp_path, monkeypatch, v, dato="La tarifa media fue de 0,12 euros en 2024", respuesta=PAGINA):
+    """Consejo entero con modelos falsos cuyas propuestas citan una página con su dato."""
+    import test_exploracion as T
+    from tresia.interfaz import tarjetas
+    from tresia.motor.flujo import avanzar
+    original = T.propuestas
+
+    def con_dato(letra):
+        d = original(letra)
+        d["references"][0] |= {"title": "Guía del autoconsumo colectivo", "claim": dato}
+        return d
+    monkeypatch.setattr(T, "propuestas", con_dato)
+    pedidas = web(monkeypatch, {"": respuesta})
+    run = caso(tmp_path)
+    rec, modelos = recursos_falsos(v)
+    avanzar(run, rec)
+    tarjetas._explorar_ficha(run, FICHA)
+    run.aprobar()
+    avanzar(run, rec)
+    return run, rec, [p for m in modelos.values() for p in m.prompts], pedidas
+
+
+def test_las_fuentes_de_las_propuestas_se_comprueban_antes_del_resumen(tmp_path, monkeypatch):
+    v = Compara()
+    run, _, prompts, _ = _consejo(tmp_path, monkeypatch, v)
+    assert C.cerrado(run, "comparar_fuentes_propuestas_1")
+    [sintesis] = [p for p in prompts if "You write the short summary" in p]
+    assert '"confirmed": 1' in sintesis
+    resumen = run.leer("resumen.md")
+    assert "Fuentes comprobadas: 1 de 1." in resumen and f"«{FRASE}»" in resumen and "Ojo" not in resumen
+
+
+def test_el_resumen_avisa_si_ninguna_fuente_queda_comprobada(tmp_path, monkeypatch):
+    v = Compara()
+    v.veredicto = "not-supported"
+    run, _, _, _ = _consejo(tmp_path, monkeypatch, v)
+    assert "**Ojo: su única fuente no quedó comprobada**" in run.leer("resumen.md")
+    assert "se leyó y no se encontró el dato" in run.leer("resumen.md")
+
+
+def test_cada_referencia_responde_solo_de_su_dato():
+    e = {"estado": W.EN_PARTE, "abierta": W.LOCALIZADA, "motivo": "", "comparacion": [
+        {"dato": "uno", "resultado": C.SI, "frase": FRASE, "por_que": ""}, {"dato": "dos", "resultado": C.NO, "frase": "", "por_que": ""}]}
+    de = lambda d: W.estado_de({"https://example.org": e}, {"url": "https://example.org", "claim": d})["estado"]      # noqa: E731
+    assert [de("uno"), de("dos"), de("tres"), de("")] == [W.COMPROBADA, W.NO_LO_DICE, W.LOCALIZADA, W.EN_PARTE]
+
+
+def test_otro_dato_de_una_pagina_ya_comparada_se_compara_aparte(tmp_path, monkeypatch):
+    run, v = _con_fuentes(tmp_path, monkeypatch, 1), Compara()
+    ref = {"title": "Guía del autoconsumo colectivo", "url": "https://example.org/0", "usos": ["x"]}
+    W.comprobar(run, [ref])
+    for dato in ("La tarifa media", "La memoria del municipio", "La memoria del municipio"):
+        C.comparar_ahora(run, [{**ref, "claim": dato}], recursos(v))
+    assert [d["dato"] for d in W.registro(run)[ref["url"]]["comparacion"]] == ["La tarifa media", "La memoria del municipio"]
+    assert len(v.prompts) == 2 == C.comparadas(run)
+
+
+def test_el_dueno_marca_las_que_abre(tmp_path, monkeypatch):
+    run, rec, _, _ = _consejo(tmp_path, monkeypatch, Compara(), respuesta=http(403))
+    informe = run.leer("informe.md")
+    suyas = W.para_abrir(run)
+    assert len({(x["url"], x["dato"]) for x in suyas}) == len(suyas)          # cada dato, una sola vez
+    assert suyas and "Ojo" in run.leer("resumen.md")
+    for x in suyas:
+        W.marcar(run, x["url"], x["dato"], True)
+    assert "Ojo" not in run.leer("resumen.md") and "comprobada por ti" in run.leer("resumen.md")
+    W.comprobar(run, [{"title": x["titulo"], "url": x["url"]} for x in suyas], repetir=True)
+    assert all(x["marca"]["dice"] for x in W.para_abrir(run))                 # reintentar no borra las marcas
+    suya = next(x for x in suyas if x["dato"])
+    W.marcar(run, suya["url"], suya["dato"], False)
+    assert "la abriste tú y no lo dice" in run.leer("resumen.md")
+    W.marcar(run, suya["url"], suya["dato"], None)
+    assert [x["dato"] for x in W.para_abrir(run) if not x["marca"]] == [suya["dato"]]
+    assert [d["resultado"] for d in run.decisiones() if d["tipo"] == "fuente_revisada"][-2:] == ["no lo dice", "marca quitada"]
+    with pytest.raises(ValueError):
+        W.marcar(run, "https://example.org/inventada", "", True)
+    # Con el informe aprobado, la marca se guarda pero ni el informe ni el resumen cambian.
+    from tresia.motor.flujo import avanzar
+    run.aprobar()
+    avanzar(run, rec)
+    antes = run.leer("informe.md"), run.leer("resumen.md")
+    W.marcar(run, suya["url"], suya["dato"], False)
+    assert (run.leer("informe.md"), run.leer("resumen.md")) == antes and informe
+    assert "No te apoyes en ellas" in W._escribir_anexo(run, W._citadas(run))[0]
+
+
+def test_botones_en_la_pagina(tmp_path, monkeypatch):
+    import re
+    import threading
+    import urllib.parse
+    import urllib.request
+
+    from tresia.interfaz.servidor import Aplicacion, crear_servidor
+    run, _, _, _ = _consejo(tmp_path, monkeypatch, Compara(), respuesta=http(403))
+    app = Aplicacion(run.carpeta.parent)
+    s = crear_servidor(app, 0)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        base = f"http://127.0.0.1:{app.puerto}"
+        url = f"{base}/e/{run.carpeta.name}"
+        leer = lambda u: urllib.request.urlopen(u, timeout=10).read().decode("utf-8")                                  # noqa: E731
+        assert "Abrir las que te tocan" in leer(url)
+        pagina = leer(url + "/fuentes")
+        assert 'rel="noopener noreferrer"' in pagina and "La tarifa media fue de 0,12" in pagina
+        x = W.para_abrir(run)[0]
+        testigo = re.search(r'name="_t" value="([^"]+)"', pagina)[1]
+        cuerpo = urllib.parse.urlencode({"_t": testigo, "url": x["url"], "dato": x["dato"], "dice": "si", "n": "1"}).encode()
+        r = urllib.request.urlopen(urllib.request.Request(url + "/marcar_fuente", data=cuerpo, headers={"Origin": base}), timeout=10)
+        assert "Quitar la marca" in r.read().decode("utf-8")
+        assert W.para_abrir(run)[0]["marca"]["dice"] is True
+    finally:
+        s.shutdown()
+        s.server_close()
+
+
+def test_la_misma_fuente_con_dos_direcciones_usa_la_que_se_comprobo(tmp_path, monkeypatch):
+    # Los tres modelos citan la misma guía en direcciones distintas; solo la de B se deja leer.
+    def pedir(url, acepta=""):
+        if url.endswith("/B"):
+            return "text/html", PAGINA.encode("utf-8"), "utf-8"
+        raise http(403)
+    monkeypatch.setattr("test_comparar.web", lambda m, r: m.setattr(W, "pedir", pedir))
+    run, _, _, _ = _consejo(tmp_path, monkeypatch, Compara())
+    assert "Fuentes comprobadas: 1 de 1." in run.leer("resumen.md") and "https://example.org/B" in run.leer("resumen.md")

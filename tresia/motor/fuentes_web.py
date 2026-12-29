@@ -1,4 +1,4 @@
-"""¿Existe cada ley o página citada y es la que dice ser? (PROPUESTA-SSB135, entregas 1 y 2).
+"""¿Existe cada ley o página citada y es la que dice ser? (PROPUESTA-SSB135).
 
 Sin modelos: el motor abre cada dirección una vez, compara el título citado con lo que hay y,
 en las normas del BOE, pregunta al servicio oficial si siguen vigentes. Esto **no** dice si la
@@ -46,14 +46,16 @@ BOE_TEXTO = "https://www.boe.es/diario_boe/txt.php?id={}"
 
 LOCALIZADA, OTRA, DEROGADA, ROTA = "localizada", "otra_pagina", "derogada", "rota"
 COMPROBADA, EN_PARTE, NO_LO_DICE = "comprobada", "en_parte", "no_lo_dice"
+CONFIRMADA, DESMENTIDA = "confirmada", "desmentida"          # las abrió el dueño
 ABRELA, SIN_DIRECCION, NO_PUBLICA = "abrela_tu", "sin_direccion", "no_publica"
 ESTADOS = {
     COMPROBADA: "comprobada: una frase de la fuente apoya el dato", EN_PARTE: "apoya el dato solo en parte",
     NO_LO_DICE: "se leyó y no se encontró el dato",
+    CONFIRMADA: "comprobada por ti: la abriste y lo dice", DESMENTIDA: "la abriste tú y no lo dice",
     LOCALIZADA: "localizada; sin confirmar que diga el dato", OTRA: "se abre, pero no se reconoce el título citado",
     DEROGADA: "norma derogada o sin vigencia, según el BOE", ROTA: "la dirección no existe",
     ABRELA: "ábrela tú", SIN_DIRECCION: "sin dirección", NO_PUBLICA: "dirección no válida; no se abrió"}
-FALLAN = (DEROGADA, ROTA, NO_LO_DICE, OTRA, NO_PUBLICA)
+FALLAN = (DESMENTIDA, DEROGADA, ROTA, NO_LO_DICE, OTRA, NO_PUBLICA)
 LEIDAS = (LOCALIZADA, COMPROBADA, EN_PARTE, NO_LO_DICE)
 
 
@@ -363,15 +365,37 @@ def comprobar(run: Ejecucion, referencias: list[dict], repetir: bool = False) ->
                     r["texto"] = f"investigacion/textos/{hashlib.sha1(u.encode('utf-8')).hexdigest()[:16]}.txt" if leido else ""
                     if leido:
                         run.escribir(r["texto"], leido)
+                if (marcas := hechas.get(u, {}).get("marcas")):      # lo que ya comprobó el dueño no se pierde al reintentar
+                    r["marcas"] = marcas
                 hechas[u] = r
     run.escribir(REGISTRO, hechas)
     return hechas
 
 
 def estado_de(hechas: dict[str, dict], r: dict) -> dict:
-    """Estado de una referencia; ``{}`` si tiene dirección y no se ha intentado abrir."""
+    """Estado de una referencia; ``{}`` si tiene dirección y no se ha intentado abrir. Dos referencias
+    pueden citar la misma página para datos distintos: cada una responde solo del suyo."""
+    from tresia.motor import comparar
     u = direccion(r)
-    return hechas.get(u, {}) if u else {"estado": SIN_DIRECCION, "motivo": ""}
+    if not u:
+        return {"estado": SIN_DIRECCION, "motivo": ""}
+    if not (e := hechas.get(u)):
+        return {}
+    suyos = datos_propios(r)
+    if suyos and "comparacion" in e:
+        base = e.get("abierta") or (OTRA if e["estado"] == OTRA else LOCALIZADA)
+        juzgados = [d for d in e["comparacion"] if d["dato"] in suyos]
+        e = {**e, "comparacion": juzgados, "estado": comparar.estado(base, juzgados) if juzgados else base}
+    if e.get("abierta") == OTRA and e["estado"] != OTRA:
+        e = {**e, "motivo": ""}                   # el título no coincidía, pero la página dice el dato
+    marcas = [e.get("marcas", {}).get(d) for d in suyos or [""]]
+    if any(m and not m["dice"] for m in marcas):
+        return {**e, "estado": DESMENTIDA, "motivo": ""}
+    return {**e, "estado": CONFIRMADA, "motivo": ""} if all(marcas) else e
+
+
+def datos_propios(r: dict) -> list[str]:
+    return [d["dato"] for d in r.get("datos") or ([dato(r)] if str(r.get("claim") or "").strip() else [])]
 
 
 def etiqueta(e: dict) -> str:
@@ -381,7 +405,8 @@ def etiqueta(e: dict) -> str:
 def recuento(hechas: dict[str, dict], referencias: list[dict]) -> str:
     estados = [estado_de(hechas, r).get("estado") for r in referencias]
     malas = [f"[{r['n']}]" for r, e in zip(referencias, estados) if e in FALLAN]
-    return (f"Comprobadas con una frase de la fuente: {estados.count(COMPROBADA)}. Lo dicen en parte: {estados.count(EN_PARTE)}. "
+    tuyas = f"Comprobadas por ti: {estados.count(CONFIRMADA)}. " if CONFIRMADA in estados else ""
+    return (f"Comprobadas con una frase de la fuente: {estados.count(COMPROBADA)}. {tuyas}Lo dicen en parte: {estados.count(EN_PARTE)}. "
             f"Localizadas, sin confirmar el dato: {estados.count(LOCALIZADA)}. Con problemas: {len(malas)}"
             + (f" ({', '.join(malas)})" if malas else "") + f". Tienes que abrirlas tú: {estados.count(ABRELA)}. "
             f"Sin dirección: {estados.count(SIN_DIRECCION)}.")
@@ -391,10 +416,11 @@ def problemas(run: Ejecucion, referencias: list[dict]) -> list[dict]:
     """Para los papeles: fuentes que fallan, con el problema en claro."""
     en = {DEROGADA: "the official gazette marks this law as repealed or no longer in force", ROTA: "the address does not exist",
           OTRA: "the page opens but the cited title is not on it",
+          DESMENTIDA: "the owner opened the source and it does not say the claim",
           NO_LO_DICE: "the engine read the source and found no passage that backs the claim"}
     hechas = registro(run)
     return [{"title": r.get("title", ""), "url": direccion(r), "problem": en[e["estado"]],
-             **({"claim": e["comparacion"][0]["dato"]} if e["estado"] == NO_LO_DICE else {})}
+             **({"claim": next(d["dato"] for d in e["comparacion"] if d["resultado"] == "no")} if e["estado"] == NO_LO_DICE else {})}
             for r in referencias if (e := estado_de(hechas, r)).get("estado") in en]
 
 
@@ -439,10 +465,17 @@ def generar_anexo(run: Ejecucion, recursos=None) -> str:
     if (problema := problema_de_red()):
         raise ValueError(problema)
     citadas = _citadas(run)
-    hechas = comprobar(run, citadas, repetir=run.existe(ANEXO))
+    comprobar(run, citadas, repetir=run.existe(ANEXO))
     if recursos is not None:
         comparar.comparar_ahora(run, citadas, recursos)
-        hechas = registro(run)
+    texto, cuenta = _escribir_anexo(run, citadas)
+    run.registrar_decision(run.fase_actual, "fuentes_abiertas", cuenta)
+    return texto
+
+
+def _escribir_anexo(run: Ejecucion, citadas: list[dict]) -> tuple[str, dict]:
+    from tresia.motor import comparar
+    hechas = registro(run)
     grupos = defaultdict(list)
     for r in citadas:
         e = estado_de(hechas, r)
@@ -474,20 +507,60 @@ def generar_anexo(run: Ejecucion, recursos=None) -> str:
               "| Resultado | Fuentes |", "|---|---|",
               *([f"| Comprobadas con una frase de la fuente | {len(grupos[COMPROBADA])} |",
                  f"| Lo dicen solo en parte | {len(grupos[EN_PARTE])} |"] if any("comparacion" in e for e in hechas.values()) else []),
+              *([f"| Comprobadas por ti | {len(grupos[CONFIRMADA])} |"] if grupos[CONFIRMADA] else []),
               f"| Localizadas, sin confirmar el dato | {len(grupos[LOCALIZADA])} |", f"| Con problemas | {fallan} |",
               f"| Tienes que abrirlas tú | {len(grupos[ABRELA])} |", f"| Sin dirección | {len(grupos[SIN_DIRECCION])} |", ""]
-    lineas += seccion("Con problemas", "No te apoyes en ellas sin buscar antes la fuente correcta.", (DEROGADA, ROTA, NO_PUBLICA))
+    lineas += seccion("Con problemas", "No te apoyes en ellas sin buscar antes la fuente correcta.", (DESMENTIDA, DEROGADA, ROTA, NO_PUBLICA))
     lineas += seccion("No se encontró el dato", "Se leyeron las partes más cercanas y ninguna lo dice. En un texto largo puede ser un "
                       "fallo de la búsqueda: compruébalo.", (NO_LO_DICE,))
     lineas += seccion("No se reconoce el título", "La página abre, pero puede ser otra, una portada o un título traducido.", (OTRA,))
     lineas += seccion("Ábrelas tú", "El motor no pudo leerlas. No quiere decir que sean falsas. Si alguna no te carga, puede que el sitio "
                        "limite el acceso desde algunos países.", (ABRELA,))
     lineas += seccion("Sin dirección", "El modelo no dio enlace. Búscalas por el título antes de usarlas.", (SIN_DIRECCION,))
+    lineas += seccion("Comprobadas por ti", "Las abriste y dicen el dato.", (CONFIRMADA,))
     lineas += seccion("Lo dicen solo en parte", "Dicen algo parecido, más débil o para otro caso.", (EN_PARTE,))
     lineas += seccion("Comprobadas", "Una frase de la fuente apoya el dato.", (COMPROBADA,))
     lineas += seccion("Localizadas", "Existen y el título coincide. Falta confirmar que digan el dato.", (LOCALIZADA,), usos=False)
     texto = "\n".join(lineas)
     run.escribir(ANEXO, texto)
-    run.registrar_decision(run.fase_actual, "fuentes_abiertas", {"comprobadas": len(grupos[COMPROBADA]), "en_parte": len(grupos[EN_PARTE]), "localizadas": len(grupos[LOCALIZADA]), "con_problemas": fallan,
+    return texto, ({"comprobadas": len(grupos[COMPROBADA]), "en_parte": len(grupos[EN_PARTE]), "localizadas": len(grupos[LOCALIZADA]), "con_problemas": fallan,
                            "abrelas_tu": len(grupos[ABRELA]), "sin_direccion": len(grupos[SIN_DIRECCION])})
-    return texto
+
+
+# --- lo que abre el dueño -------------------------------------------------------------------------
+def para_abrir(run: Ejecucion) -> list[dict]:
+    """Cada dato de una fuente que el motor no pudo leer, con la marca del dueño si ya la abrió."""
+    hechas, salida = registro(run), {}
+    for r in _citadas(run):
+        e = hechas.get(direccion(r)) or {}
+        if e.get("estado") != ABRELA:
+            continue
+        for d in datos_propios(r) or [""]:
+            x = salida.setdefault((direccion(r), d), {
+                "url": direccion(r), "titulo": r.get("title") or direccion(r), "donde": [], "dato": d, "usos": [],
+                "motivo": e.get("motivo", ""), "marca": e.get("marcas", {}).get(d)})
+            x["donde"] += [y for y in r["donde"] if y not in x["donde"]]
+            x["usos"] += [y for y in r["usos"] if y not in x["usos"]]
+    return [{**x, "donde": ", ".join(x["donde"]), "usos": x["usos"][:2]} for x in salida.values()]
+
+
+def marcar(run: Ejecucion, url: str, dato_: str, dice: bool | None) -> None:
+    """El dueño abrió la fuente: lo dice, no lo dice, o quita su marca (``None``). Un informe aprobado no cambia."""
+    from tresia.motor import exploracion, sintesis
+    from tresia.motor.ejecucion import HECHA
+    if not any(x["url"] == url and x["dato"] == dato_ for x in para_abrir(run)):
+        raise ValueError("Esa fuente no está en la lista de las que tienes que abrir tú.")
+    hechas = registro(run)
+    marcas = hechas[url].setdefault("marcas", {})
+    marcas.pop(dato_, None)
+    if dice is not None:
+        marcas[dato_] = {"dice": dice, "fecha": _ahora()}
+    run.escribir(REGISTRO, hechas)
+    run.registrar_decision(run.fase_actual, "fuente_revisada", {
+        "direccion": url, "dato": dato_, "resultado": {True: "lo dice", False: "no lo dice", None: "marca quitada"}[dice]})
+    if run.existe(ANEXO):
+        _escribir_anexo(run, _citadas(run))
+    if run.estado["fases"]["informe"] != HECHA and not any(d["tipo"] == "aprobacion" for d in run.decisiones("informe")):
+        exploracion.generar_informe(run)
+        if run.existe(sintesis.RESUMEN):
+            sintesis.generar_resumen(run)
