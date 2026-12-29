@@ -48,7 +48,7 @@ def test_informe_general_sin_molde_medico(tmp_path):
     for medico in ("Tratamientos", "Ensayos clínicos", "diagnóstico", "médicos", "clínica debe"):
         assert medico not in informe, medico
     for propio in ("## 1. Respuestas posibles", "## 2. Opciones que puedes tomar", "## 3. Proyectos y programas",
-                   "No es asesoramiento financiero", "«sin comprobar»"):
+                   "No es asesoramiento financiero", "«Comprobada» quiere decir"):
         assert propio in informe, propio
 
 

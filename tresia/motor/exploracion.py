@@ -293,6 +293,7 @@ def _clave_ref(r: dict) -> str:
 def unir(run: Ejecucion) -> dict:
     """Une lo que trajeron todos los investigadores en todas las rondas. Cada elemento lleva
     sus modelos (letras de la asignación ciega, nunca se muestran) y cuántos lo trajeron."""
+    from tresia.motor import fuentes_web
     refs: dict[str, dict] = {}
     union = {"hipotesis": [], "tratamientos": [], "ensayos": [], "especialistas": [], "busquedas": [], "huecos": []}
 
@@ -314,6 +315,8 @@ def unir(run: Ejecucion) -> dict:
                     if r.get(campo) and not previa.get(campo):
                         previa[campo] = str(r[campo])
                 _anadir(previa.setdefault("titulos", []), [str(r.get("title") or "")])
+                if str(r.get("claim") or "").strip() and (d := fuentes_web.dato(r)) not in previa.setdefault("datos", []):
+                    previa["datos"].append(d)
                 if modelo not in previa["modelos"]:
                     previa["modelos"].append(modelo)
 
@@ -677,7 +680,7 @@ def _resumen(run: Ejecucion, u: dict, vistas: dict) -> list[str]:
 
 def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
     """El informe §5. Con ``escribir=False`` es el borrador que lee el atacante."""
-    from tresia.motor import busqueda, fuentes_web
+    from tresia.motor import busqueda, comparar, fuentes_web
     from tresia.motor.modelos import seccion_informe
     from tresia.motor.preparacion import nota_de_informe
     f, u = ficha(run), unir(run)
@@ -795,9 +798,9 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
     cuenta = {e: sum(1 for x in estados_ref.values() if x == e) for e in busqueda.ESTADOS}
     web = fuentes_web.registro(run) if general else {}
     lineas += ["## Fuentes", "",
-               "El motor abre cada dirección y mira si existe y es la fuente citada. **Todavía no comprueba que diga lo que "
-               "se le atribuye**, salvo en los artículos de PubMed o Europe PMC: lee las que sostengan una decisión. "
-               "«Ábrela tú» y «sin comprobar» no quieren decir que sea falsa." if web else
+               "El motor abrió cada dirección y buscó en el texto el dato que se toma de ella. «Comprobada» quiere decir que una "
+               "frase literal de la fuente lo apoya, no que sea cierto ni que se aplique a tu caso. «Se leyó y no se encontró» "
+               "puede ser un fallo de la búsqueda en un texto largo. Lee las que sostengan una decisión." if web else
                "El motor no abrió las direcciones citadas. «Sin comprobar» no quiere decir que sean falsas, sino que "
                "tienes que abrirlas tú antes de apoyarte en ellas." if general else
                "El motor buscó cada fuente en PubMed o Europe PMC y el verificador comparó su resumen con lo que se "
@@ -811,6 +814,8 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
                f"Verificadas: {cuenta['verificada']}. Existen pero no apoyan lo que se afirma: {cuenta['no_apoya']}. "
                f"Existen sin resumen para comprobarlo: {cuenta['sin_resumen']}. "
                f"No encontradas: {cuenta['no_encontrada']}. Sin comprobar: {cuenta['no_comprobada']}.", ""]
+    if web:
+        lineas += comparar.fuentes_que_mirar(web, [r for r in u["referencias"] if r["clave"] in citadas], comparar.usos(u))
     for r in u["referencias"]:
         if r["clave"] not in citadas:          # listadas por un modelo, pero ningún hallazgo las usa
             continue
@@ -828,6 +833,8 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
         if web and estado == busqueda.ESTADOS["no_comprobada"] and (e := fuentes_web.estado_de(web, r)):
             estado = fuentes_web.etiqueta(e)
         lineas.append(f"{r['n']}. {texto}{' (' + ids + ')' if ids else ''} — **{estado}**.")
+        if web:
+            lineas += comparar.detalle(fuentes_web.estado_de(web, r), "   ")
     if not citadas:
         lineas.append("Ninguna.")
     lineas.append("")

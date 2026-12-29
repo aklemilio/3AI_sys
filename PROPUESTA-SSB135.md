@@ -83,6 +83,9 @@ porque una fuente falle. Se marca, para que decida el dueño.
 - **Orden de prioridad para el tope:** fuentes de las propuestas finales, después las de
   los supuestos que caen y después las más citadas. Lo que quede fuera se indica como «sin
   comparar».
+  *Entrega 2:* primero las que traen un dato concreto y, entre ellas, las más citadas. Hasta
+  30 antes del panel; el resto queda para lo que añadan los expertos. Al comparar todavía no
+  hay supuestos resueltos ni propuestas: ese orden llega con la entrega 3.
 
 ## 6. Qué vería el dueño
 
