@@ -31,6 +31,7 @@ REGISTRO = "investigacion/web.json"
 ANEXO = "fuentes.md"
 TIEMPO, TIEMPO_TOTAL, TAMANO, PAUSA, HILOS = 10, 20, 4 * 1024 * 1024, 0.4, 8
 TOPE = 75                        # segundos para abrir todas; las que no dé tiempo quedan «ábrela tú»
+CONTROL = "example.com"          # sitio público conocido, reservado para ejemplos y pruebas
 SILENCIOS = 2                    # veces que un sitio puede no responder antes de dejar de insistir
 MINIMO_TEXTO = 200               # menos que esto es una página vacía o que se dibuja con programas
 PARECIDO = 0.6                   # parte de las palabras del título citado que deben estar en la página
@@ -73,6 +74,19 @@ def _conectar(destino, timeout=TIEMPO, source_address=None):
         except OSError as e:
             error = e
     raise error
+
+
+def problema_de_red() -> str:
+    """Por qué no se pueden abrir direcciones ahora, o «». Hay redes (algunas VPN, filtros, empresas) que dan una
+    dirección interna a cualquier sitio público: ahí no se distingue lo público de lo local y no se abre nada."""
+    try:
+        ips = [x[4][0] for x in socket.getaddrinfo(CONTROL, 443, type=socket.SOCK_STREAM)]
+    except OSError:
+        return "No hay conexión a internet. No se abrió ninguna fuente."
+    if not all(_es_publica(ip) for ip in ips):
+        return ("Tu conexión pasa por una VPN, un filtro o una red de empresa que cambia las direcciones de los sitios, y el "
+                "motor no puede abrirlos de forma segura. No se abrió ninguna fuente. Apágalo o cambia de red y vuelve a probar.")
+    return ""
 
 
 class _Http(http.client.HTTPConnection):
@@ -248,6 +262,11 @@ def comprobar(run: Ejecucion, referencias: list[dict], repetir: bool = False) ->
                   if u not in hechas or (repetir and hechas[u]["estado"] != LOCALIZADA)}
     if not pendientes:
         return hechas
+    if (problema := problema_de_red()):          # no es culpa de las fuentes: no se anota nada de ellas
+        from tresia.motor.llamadas import _anotar_aviso
+        if not any(a["texto"] == problema for a in run.estado.get("avisos", [])):
+            _anotar_aviso(run, problema)
+        return hechas
     por_sitio = defaultdict(list)
     for u in pendientes:
         por_sitio[re.sub(r"^\w+://(www\.)?", "", u).split("/")[0].lower()].append(u)
@@ -333,6 +352,8 @@ def generar_anexo(run: Ejecucion) -> str:
     """Comprueba las fuentes de un informe hecho y lo cuenta aparte. El informe no se toca."""
     if not permitido(run):
         raise ValueError("Las direcciones solo se abren en casos no médicos que no sean «solo local».")
+    if (problema := problema_de_red()):
+        raise ValueError(problema)
     citadas = _citadas(run)
     hechas = comprobar(run, citadas, repetir=run.existe(ANEXO))
     grupos = defaultdict(list)
@@ -364,7 +385,8 @@ def generar_anexo(run: Ejecucion) -> str:
               f"| Tienes que abrirlas tú | {len(grupos[ABRELA])} |", f"| Sin dirección | {len(grupos[SIN_DIRECCION])} |", ""]
     lineas += seccion("Con problemas", "No te apoyes en ellas sin buscar antes la fuente correcta.", (DEROGADA, ROTA, NO_PUBLICA))
     lineas += seccion("No se reconoce el título", "La página abre, pero puede ser otra, una portada o un título traducido.", (OTRA,))
-    lineas += seccion("Ábrelas tú", "El motor no pudo leerlas. No quiere decir que sean falsas.", (ABRELA,))
+    lineas += seccion("Ábrelas tú", "El motor no pudo leerlas. No quiere decir que sean falsas. Si alguna no te carga, puede que el sitio "
+                       "limite el acceso desde algunos países.", (ABRELA,))
     lineas += seccion("Sin dirección", "El modelo no dio enlace. Búscalas por el título antes de usarlas.", (SIN_DIRECCION,))
     lineas += seccion("Localizadas", "Existen y el título coincide. Falta leer si dicen el dato.", (LOCALIZADA,), usos=False)
     texto = "\n".join(lineas)

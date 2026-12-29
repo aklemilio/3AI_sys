@@ -386,6 +386,9 @@ class Manejador(BaseHTTPRequestHandler):
             if not self.app.puede_comprobar_fuentes(run):
                 a.avisar(ident, "error", "Las fuentes se comprueban con el informe hecho, en casos no médicos que no sean «solo local».")
                 return self._ir(f"/e/{ident}")
+            if (problema := fuentes_web.problema_de_red()):
+                a.avisar(ident, "error", problema)
+                return self._ir(f"/e/{ident}")
             a.trabajos.lanzar(carpeta, fuentes_web.generar_anexo)
             return self._ir(f"/e/{ident}/fuentes")
 

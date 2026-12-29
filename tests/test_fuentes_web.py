@@ -13,6 +13,7 @@ from tresia.motor import exploracion as X
 from tresia.motor import fuentes_web as W
 from tresia.motor.llamadas import marcar_solo_local
 
+RED = W.problema_de_red
 PEDIR = W.pedir                    # la de verdad: conftest la sustituye en cada prueba
 PAGINA = "<html><script>var x</script><p>Guía del autoconsumo colectivo.</p>" + "<p>Texto de relleno.</p>" * 30
 
@@ -138,3 +139,28 @@ def test_no_se_insiste_en_un_sitio_que_no_responde_ni_se_pasa_del_tope(tmp_path,
     pedidas = web(monkeypatch, {"": PAGINA})
     otra = {"title": "x", "url": "https://otro.example.org/"}
     assert W.comprobar(run, [otra])[otra["url"]]["motivo"] == "No dio tiempo a abrirla." and not pedidas
+
+
+@pytest.mark.parametrize("ip, dice", [("10.0.0.102", "cambia las direcciones"), ("198.18.0.4", "cambia las direcciones"),
+                                      (None, "No hay conexión"), ("93.184.215.14", "")])
+def test_una_red_que_cambia_las_direcciones_no_estropea_el_resultado(tmp_path, monkeypatch, ip, dice):
+    run, _, _ = _terminada(tmp_path)
+    antes, pedidas = W.registro(run), web(monkeypatch, {"": PAGINA})
+
+    def resolver(*a, **k):
+        if ip is None:
+            raise socket.gaierror("sin red")
+        return [(2, 1, 6, "", (ip, 443))]
+    monkeypatch.setattr(socket, "getaddrinfo", resolver)
+    monkeypatch.setattr(W, "problema_de_red", RED)
+    refs = [{"title": "x", "url": "https://example.org/nueva"}]
+    W.comprobar(run, refs)
+    W.comprobar(run, refs)
+    if not dice:
+        assert len(pedidas) == 1 and "https://example.org/nueva" in W.registro(run)
+        return
+    assert W.registro(run) == antes and not pedidas
+    assert sum(dice in a["texto"] for a in run.estado["avisos"]) == 1        # se avisa una vez
+    with pytest.raises(ValueError, match=dice):
+        W.generar_anexo(run)
+    assert not run.existe(W.ANEXO)

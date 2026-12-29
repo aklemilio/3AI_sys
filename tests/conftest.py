@@ -29,6 +29,7 @@ def sin_web(monkeypatch):
 
     monkeypatch.setattr(fuentes_web, "pedir", pedir)
     monkeypatch.setattr(fuentes_web, "PAUSA", 0)
+    monkeypatch.setattr(fuentes_web, "problema_de_red", lambda: "")
 
 
 def cargar(nombre: str):
