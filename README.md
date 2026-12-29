@@ -31,6 +31,8 @@ La ficha pregunta el ámbito. En un caso médico, el motor busca además en PubM
 
 En los casos no médicos, el informe completo lleva delante un resumen: respuesta corta, conclusiones, propuestas finales y próximos pasos. Tres modelos preparan las propuestas y otro las reúne. Antes de aprobar puedes pedir que se examine una idea tuya: son 4 llamadas y la investigación no se repite.
 
+El botón «Imprimir o guardar en PDF» reúne en un solo documento el resumen, si lo hay, y el informe completo.
+
 ### Supuestos críticos y prueba de claridad
 
 Los supuestos de la idea pasan a la ficha del encargo («supuesto | Sería falso si: condición»). El atacante y las miradas expertas dan un veredicto por cada uno y el informe dice cuáles caen, cuáles se sostienen y cuáles quedan abiertos. Hacen falta dos modelos de acuerdo, así que conviene declarar alguna cara del problema.

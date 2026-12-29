@@ -27,7 +27,11 @@ def main() -> None:
         motivo = f"No se pudo cargar el perfil «{args.perfil}»: {e}"
 
     app = Aplicacion(Path(args.carpeta), perfil, recursos, motivo)
-    servidor = crear_servidor(app, args.puerto)
+    try:
+        servidor = crear_servidor(app, args.puerto)
+    except OSError as e:
+        raise SystemExit(f"No se pudo abrir el puerto {args.puerto} ({e.strerror}). Si ya hay una ventana de Tres IA abierta, "
+                         f"úsala o ciérrala con Ctrl+C; si no, elige otro puerto con --puerto.")
     url = f"http://127.0.0.1:{app.puerto}/"
     print(f"Interfaz en {url}  (Ctrl+C para cerrar)")
     if motivo:

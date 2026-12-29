@@ -5,6 +5,7 @@
   no la copies en ningún modelo ni la compartas. <a href="/e/{{ id }}/{{ doc }}">Ver la versión anonimizada</a>
   {% else %}Informe anonimizado: es lo que vieron los modelos. <a href="/e/{{ id }}/{{ doc }}-real">Verlo con los datos reales (solo en este PC)</a>{% endif %}</p>{% endif %}
 {% if otro %}<p><a class="boton secundario" href="/e/{{ id }}/{{ otro }}">{{ "Ver el resumen y las propuestas" if otro == "resumen" else "Ver el informe completo" }}</a></p>{% endif %}
-{% if html %}<article class="documento">{{ html }}</article>
+{% if html %}<p class="no-imprimir"><a class="boton secundario" href="/e/{{ id }}/final{{ "-real" if real }}">Imprimir o guardar en PDF</a></p>
+<article class="documento">{{ html }}</article>
 {% else %}<h1>Informe</h1><p>El informe se genera al terminar la fase B.</p>{% endif %}
 {% endblock %}

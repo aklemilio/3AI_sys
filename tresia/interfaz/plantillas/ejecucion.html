@@ -37,7 +37,8 @@
     {% if ui.terminada %}
       <p class="mensaje ok">{{ ui.detalle }}</p>
       {% if tipo_encargo == "explorar" %}
-      <p><a class="boton" href="/e/{{ id }}/informe">Ver el informe</a></p>
+      <p><a class="boton" href="/e/{{ id }}/informe">Ver el informe</a>
+        <a class="boton secundario" href="/e/{{ id }}/final">Imprimir o guardar en PDF</a></p>
       {% else %}
       <p><a class="boton" href="/e/{{ id }}/propuesta">Ver la propuesta final y su porqué</a></p>
       {% endif %}
