@@ -138,8 +138,8 @@ def preparar_sintesis(run: Ejecucion) -> None:
 
 
 # --- el resumen -----------------------------------------------------------------------------------
-def _fuentes(run: Ejecucion, n: int, usadas: set[str], ideas: bool) -> tuple[dict[str, list[int]], list[str]]:
-    """Las fuentes de las propuestas usadas, numeradas sin repetir. (id de propuesta u «Ideas» → números, lista)."""
+def _fuentes(run: Ejecucion, n: int, usadas: set[str], ideas: bool) -> tuple[dict[str, list[int]], list[dict]]:
+    """Las fuentes de las propuestas usadas, numeradas sin repetir. (id de propuesta u «Ideas» → números, referencias)."""
     por_ranura = {r: {x.get("id"): x for x in d.get("references") or []} for r, d in _recibidas(run, n)}
     numeros, lista, de = {}, [], {}
 
@@ -150,9 +150,7 @@ def _fuentes(run: Ejecucion, n: int, usadas: set[str], ideas: bool) -> tuple[dic
                 continue
             if clave not in numeros:
                 numeros[clave] = len(numeros) + 1
-                texto = ". ".join(str(x[c]) for c in ("authors", "title", "journal", "year") if x.get(c))
-                enlace = x.get("url") or (f"DOI {x['doi']}" if x.get("doi") else "")
-                lista.append(f"{numeros[clave]}. {texto}{f' ({enlace})' if enlace else ''} — sin comprobar.")
+                lista.append(x)
             de.setdefault(quien, []).append(numeros[clave])
     for i, r, p in _numeradas(run, n):
         if i in usadas:
@@ -173,13 +171,39 @@ def _citas(numeros) -> str:
     return " Fuentes: " + ", ".join(f"[{x}]" for x in n) + "." if n else ""
 
 
+def _usadas(run: Ejecucion, n: int) -> tuple[list[dict], dict[str, str]]:
+    """Las propuestas del resumen, con los ids de las que sale cada una («de»), y de qué ranura es cada id."""
+    ranura_de = {i: r for i, r, _ in _numeradas(run, n)}
+    return [{**p, "de": [i for i in dict.fromkeys(p.get("built_from") or []) if i in ranura_de]}
+            for p in run.leer(_ruta(n, "sintesis")).get("proposals") or []], ranura_de
+
+
+def referencias(run: Ejecucion) -> list[tuple[int, dict, list[str]]]:
+    """(número en el resumen, referencia, para qué se usa). Vacía si no hay resumen."""
+    n = pedidos(run)["vuelta"]
+    if not run.existe(RESUMEN) or not run.existe(_ruta(n, "sintesis")):
+        return []
+    propuestas, ideas = _usadas(run, n)[0], _ideas(run)
+    de, lista = _fuentes(run, n, {i for p in propuestas for i in p["de"]}, bool(ideas))
+    usos: dict[int, list[str]] = {}
+    for nombre, ids in [(p["name"], p["de"]) for p in propuestas] + [(o["idea"], [o["id"]]) for o in ideas]:
+        for k in {x for i in ids for x in de.get(i, [])}:
+            usos.setdefault(k, []).append(nombre)
+    return [(k, x, usos.get(k, [])) for k, x in enumerate(lista, start=1)]
+
+
+def _linea_fuente(n: int, x: dict) -> str:
+    texto = ". ".join(str(x[c]) for c in ("authors", "title", "journal", "year") if x.get(c))
+    enlace = x.get("url") or (f"DOI {x['doi']}" if x.get("doi") else "")
+    return f"{n}. {texto}{f' ({enlace})' if enlace else ''} — sin comprobar."
+
+
 def generar_resumen(run: Ejecucion) -> str:
     n = pedidos(run)["vuelta"]
     s, ideas = run.leer(_ruta(n, "sintesis")), _ideas(run)
-    ranura_de = {i: r for i, r, _ in _numeradas(run, n)}
-    propuestas = [{**p, "de": [i for i in dict.fromkeys(p.get("built_from") or []) if i in ranura_de]}
-                  for p in s.get("proposals") or []]
-    de, fuentes = _fuentes(run, n, {i for p in propuestas for i in p["de"]}, bool(ideas))
+    propuestas, ranura_de = _usadas(run, n)
+    de, referencias_ = _fuentes(run, n, {i for p in propuestas for i in p["de"]}, bool(ideas))
+    fuentes = [_linea_fuente(i, x) for i, x in enumerate(referencias_, start=1)]
     lineas = [f"# Resumen: {run.estado['nombre']}", "", X.AVISO_GENERAL, "",
               "Lo escribió un modelo a partir del informe completo y de las propuestas de tres modelos. "
               "El informe completo sigue aparte, con todo el detalle.", "",
@@ -237,7 +261,7 @@ def generar_resumen(run: Ejecucion) -> str:
                            [f"- **{x['number']}**" + (f" {x['where']}" if x.get("where") else "") for x in s["missing_numbers"]])
     if fuentes:
         lineas += _plegado(f"Fuentes de las propuestas ({len(fuentes)}, sin comprobar)",
-                           ["El motor no puede comprobar leyes ni páginas web: abre las que sostengan una decisión.", "", *fuentes])
+                           ["El motor no las ha comprobado: abre las que sostengan una decisión.", "", *fuentes])
     texto = "\n".join(lineas)
     run.escribir(RESUMEN, texto)
     return texto

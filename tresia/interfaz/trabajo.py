@@ -12,6 +12,7 @@ from typing import Callable
 from tresia.motor import Ejecucion
 from tresia.motor.ejecucion import _ahora
 from tresia.motor.flujo import avanzar
+from tresia.motor.llamadas import _anotar_aviso
 
 ARCHIVO = "interfaz.json"     # último estado devuelto por avanzar(), para mostrarlo sin volver a calcular
 
@@ -27,13 +28,15 @@ class Trabajos:
             h = self._hilos.get(str(carpeta))
             return bool(h and h.is_alive())
 
-    def lanzar(self, carpeta: Path) -> bool:
-        """Avanza la ejecución hasta la próxima espera. False si ya estaba trabajando."""
+    def lanzar(self, carpeta: Path, tarea: Callable[[Ejecucion], object] | None = None) -> bool:
+        """Avanza la ejecución hasta la próxima espera, o hace solo ``tarea`` (sin cambiar de paso).
+        False si ya estaba trabajando."""
         with self._cerrojo:
             h = self._hilos.get(str(carpeta))
             if h and h.is_alive():
                 return False
-            h = threading.Thread(target=self._correr, args=(Path(carpeta),), daemon=True, name=f"tresia:{carpeta.name}")
+            args = (Path(carpeta), *([tarea] if tarea else []))
+            h = threading.Thread(target=self._correr, args=args, daemon=True, name=f"tresia:{carpeta.name}")
             self._hilos[str(carpeta)] = h
             h.start()
             return True
@@ -44,8 +47,15 @@ class Trabajos:
         if h:
             h.join(segundos)
 
-    def _correr(self, carpeta: Path) -> None:
+    def _correr(self, carpeta: Path, tarea: Callable[[Ejecucion], object] | None = None) -> None:
         run = Ejecucion.abrir(carpeta)
+        if tarea:
+            try:
+                tarea(run)
+            except Exception as e:      # la ejecución sigue donde estaba: basta con avisar
+                run.escribir("interfaz_error.txt", traceback.format_exc())
+                _anotar_aviso(run, f"No se pudo terminar la tarea: {e}")
+            return
         try:
             estado = avanzar(run, self.recursos_para(run))
             datos = {"estado": asdict(estado), "error": None}

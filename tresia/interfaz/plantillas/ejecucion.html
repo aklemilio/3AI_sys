@@ -70,6 +70,16 @@
 {% if tarjeta %}
   {% include "_tarjeta.html" %}
 {% endif %}
+{% if puede_fuentes and not trabajando %}
+<section>
+  <h2>Fuentes citadas</h2>
+  <p>El motor abre cada dirección del informe y del resumen y te dice cuáles existen, cuáles fallan y cuáles tienes que abrir tú.
+    No gasta llamadas a los modelos y no cambia el informe: el resultado va en una página aparte.</p>
+  {% if hay_fuentes %}<p><a class="boton" href="/e/{{ id }}/fuentes">Ver la comprobación</a></p>{% endif %}
+  <form method="post" action="/e/{{ id }}/fuentes"><input type="hidden" name="_t" value="{{ token }}">
+    <button class="secundario">{{ "Volver a probar las que fallaron" if hay_fuentes else "Comprobar las fuentes" }}</button></form>
+</section>
+{% endif %}
 {% if salidas %}{% set s = salidas %}{% include "_salidas.html" %}{% endif %}
 
 {% if avisos %}

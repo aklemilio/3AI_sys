@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Fuentes · {{ nombre }}{% endblock %}
+{% block cabeza %}{% if trabajando %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block contenido %}
+{% if trabajando %}<h1>Comprobación de las fuentes</h1>
+<p class="mensaje trabajo"><span class="girando" aria-hidden="true"></span> El motor está abriendo las direcciones citadas. Tarda alrededor de un minuto y la página se actualiza sola.</p>
+{% elif html %}<article class="documento">{{ html }}</article>
+{% else %}<h1>Comprobación de las fuentes</h1><p>Todavía no se ha hecho. <a href="/e/{{ id }}">Volver a la ejecución</a></p>{% endif %}
+{% endblock %}
