@@ -29,7 +29,7 @@ from tresia.interfaz import ideas as I
 from tresia.interfaz import tarjetas as T
 from tresia.interfaz import vistas as V
 from tresia.interfaz.trabajo import Trabajos, ultimo_estado
-from tresia.motor import Ejecucion, anonimizacion, derivacion, manual, modelos
+from tresia.motor import Ejecucion, anonimizacion, derivacion, fuentes_web, manual, modelos
 from tresia.motor.ejecucion import FASES
 from tresia.motor.llamadas import Recursos, _anotar_aviso, fijar_nivel, marcar_solo_local, nivel, solo_local
 
@@ -178,7 +178,12 @@ class Aplicacion:
                 "nivel": perfiles.NIVELES.get(nivel(run), nivel(run)),
                 "tipo_encargo": run.tipo_encargo,
                 "modelos_origen": (run.estado.get("config", {}).get("modelos") or {}).get("origen"),
-                "puede_elegir": E.puede(self, run)}
+                "puede_elegir": E.puede(self, run),
+                "puede_fuentes": self.puede_comprobar_fuentes(run), "hay_fuentes": run.existe(fuentes_web.ANEXO)}
+
+    @staticmethod
+    def puede_comprobar_fuentes(run: Ejecucion) -> bool:
+        return run.fase_actual == "informe" and run.existe("informe.md") and fuentes_web.permitido(run)
 
     def _deriva_de(self, run: Ejecucion) -> dict | None:
         d = run.estado.get("deriva_de")
@@ -261,7 +266,7 @@ class Manejador(BaseHTTPRequestHandler):
             return self._enviar(200, (AQUI / "estatico" / m[1]).read_bytes(), ESTATICOS[m[1]])
         if ruta == "/ideas" or ruta.startswith("/i/"):
             return I.ver(self, ruta)
-        m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|informe-real|resumen|resumen-real|final|final-real|modelos|manual/([^/]+)/([^/]+)))?/?", ruta)
+        m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|informe-real|resumen|resumen-real|final|final-real|fuentes|modelos|manual/([^/]+)/([^/]+)))?/?", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident, vista = m[1], m[2]
@@ -286,9 +291,12 @@ class Manejador(BaseHTTPRequestHandler):
             return self._enviar(200, a.render("informe.html", **comun, html=Markup(V.md_a_html(texto)),
                                               anonimizada=anonimizacion.aprobada(run), real=real, doc=doc,
                                               otro={"informe": "resumen", "resumen": "informe"}[doc] if run.existe("resumen.md") else ""))
+        if vista == "fuentes":
+            return self._enviar(200, a.render("fuentes.html", **comun, trabajando=a.trabajos.trabajando(carpeta),
+                                              html=Markup(V.md_a_html(run.leer(fuentes_web.ANEXO))) if run.existe(fuentes_web.ANEXO) else ""))
         if vista in ("final", "final-real"):      # para imprimir o guardar como PDF: el resumen y detrás el informe
             real = vista == "final-real" and anonimizacion.aprobada(run)
-            partes = [run.leer(n) for n in ("resumen.md", "informe.md") if run.existe(n)]
+            partes = [run.leer(n) for n in ("resumen.md", "informe.md", fuentes_web.ANEXO) if run.existe(n)]
             if real:
                 partes = [anonimizacion.desanonimizar(run, t) for t in partes]
             aprobado = [d["fecha"] for d in run.decisiones() if d["fase"] == "informe" and d["tipo"] == "aprobacion"]
@@ -358,7 +366,7 @@ class Manejador(BaseHTTPRequestHandler):
 
         if ruta.startswith(("/ideas/", "/i/")):
             return I.recibir(self, ruta, f)
-        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|modelos|solo_local|anonimizar|derivar|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
+        m = re.fullmatch(r"/e/([^/]+)/(avanzar|modo|modelos|solo_local|anonimizar|derivar|fuentes|accion/(\w+)|manual/([^/]+)/([^/]+))", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident = m[1]
@@ -373,6 +381,16 @@ class Manejador(BaseHTTPRequestHandler):
 
         if m[2] == "modelos":
             return E.guardar(self, ident, run, f, listas)
+
+        if m[2] == "fuentes":
+            if not self.app.puede_comprobar_fuentes(run):
+                a.avisar(ident, "error", "Las fuentes se comprueban con el informe hecho, en casos no médicos que no sean «solo local».")
+                return self._ir(f"/e/{ident}")
+            if (problema := fuentes_web.problema_de_red()):
+                a.avisar(ident, "error", problema)
+                return self._ir(f"/e/{ident}")
+            a.trabajos.lanzar(carpeta, fuentes_web.generar_anexo)
+            return self._ir(f"/e/{ident}/fuentes")
 
         if m[2] == "derivar":
             try:

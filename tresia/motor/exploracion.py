@@ -474,6 +474,7 @@ def ranuras_revision(f: dict) -> list[str]:
 def preparar_revision_panel(run: Ejecucion) -> None:
     """Cada especialidad del panel la revisan los tres modelos por separado, con búsqueda web.
     Los hallazgos llevan ids (H1, T1…) guardados aparte para leer las valoraciones después."""
+    from tresia.motor import fuentes_web
     from tresia.motor.llamadas import asignacion_ciega
     f, u = ficha(run), unir(run)
     base = {f"H{i}": h["nombre"] for i, h in enumerate(u["hipotesis"], start=1)}
@@ -486,6 +487,8 @@ def preparar_revision_panel(run: Ejecucion) -> None:
         "treatments": [{"id": f"T{i}", "name": t["nombre"], "for": t.get("para", []), "evidence": t.get("evidencia", []),
                         "experimental": bool(t.get("experimental"))} for i, t in enumerate(u["tratamientos"], start=1)],
         "trials": [{"title": e["nombre"], "registry_id": e.get("registro", "")} for e in u["ensayos"]]}
+    if (fallan := fuentes_web.problemas(run, u["referencias"])):
+        hallazgos["sources_that_failed_the_engine_check"] = fallan
     papel = "specialist-review-general" if es_general(f) else "specialist-review"
     for i, p in enumerate(f["panel"], start=1):
         asignacion = asignacion_ciega(run, f"panel_{i}", ["1", "2", "3"])
@@ -674,7 +677,7 @@ def _resumen(run: Ejecucion, u: dict, vistas: dict) -> list[str]:
 
 def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
     """El informe §5. Con ``escribir=False`` es el borrador que lee el atacante."""
-    from tresia.motor import busqueda
+    from tresia.motor import busqueda, fuentes_web
     from tresia.motor.modelos import seccion_informe
     from tresia.motor.preparacion import nota_de_informe
     f, u = ficha(run), unir(run)
@@ -790,13 +793,21 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
     citadas = {k for clave in ("hipotesis", "tratamientos", "ensayos") for x in u[clave] for k in x["refs"]}
     estados_ref = {k: d.get("final", d.get("estado")) for k, d in comprobacion["referencias"].items() if k in citadas}
     cuenta = {e: sum(1 for x in estados_ref.values() if x == e) for e in busqueda.ESTADOS}
+    web = fuentes_web.registro(run) if general else {}
     lineas += ["## Fuentes", "",
-               "El motor solo puede comprobar por su cuenta los artículos que están en PubMed o Europe PMC. Las leyes, "
-               "estadísticas y páginas web quedan «sin comprobar»: no quiere decir que sean falsas, sino que tienes que "
-               "abrirlas tú antes de apoyarte en ellas." if general else
+               "El motor abre cada dirección y mira si existe y es la fuente citada. **Todavía no comprueba que diga lo que "
+               "se le atribuye**, salvo en los artículos de PubMed o Europe PMC: lee las que sostengan una decisión. "
+               "«Ábrela tú» y «sin comprobar» no quieren decir que sea falsa." if web else
+               "El motor no abrió las direcciones citadas. «Sin comprobar» no quiere decir que sean falsas, sino que "
+               "tienes que abrirlas tú antes de apoyarte en ellas." if general else
                "El motor buscó cada fuente en PubMed o Europe PMC y el verificador comparó su resumen con lo que se "
                "afirma de ella. «Verificada» quiere decir que el resumen lo dice, no que el estudio sea bueno ni que "
                "sirva para tu caso. Lee el artículo antes de llevarlo a una consulta.", "",
+               f"Artículos cuyo resumen lo dice: {cuenta['verificada']}. Artículos que no lo apoyan o no se encuentran: "
+               f"{cuenta['no_apoya'] + cuenta['no_encontrada']}. Artículos sin resumen: {cuenta['sin_resumen']}. "
+               + fuentes_web.recuento(
+                   web, [r for r in u["referencias"] if r["clave"] in citadas
+                         and estados_ref.get(r["clave"], "no_comprobada") == "no_comprobada"]) if web else
                f"Verificadas: {cuenta['verificada']}. Existen pero no apoyan lo que se afirma: {cuenta['no_apoya']}. "
                f"Existen sin resumen para comprobarlo: {cuenta['sin_resumen']}. "
                f"No encontradas: {cuenta['no_encontrada']}. Sin comprobar: {cuenta['no_comprobada']}.", ""]
@@ -814,6 +825,8 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
         ids = ", ".join(x for x in (f"PMID {r['pmid']}" if r.get("pmid") else "", f"DOI {r['doi']}" if r.get("doi") else "",
                                     r.get("url", "")) if x)
         estado = busqueda.ESTADOS[estados_ref.get(r["clave"], "no_comprobada")]
+        if web and estado == busqueda.ESTADOS["no_comprobada"] and (e := fuentes_web.estado_de(web, r)):
+            estado = fuentes_web.etiqueta(e)
         lineas.append(f"{r['n']}. {texto}{' (' + ids + ')' if ids else ''} — **{estado}**.")
     if not citadas:
         lineas.append("Ninguna.")

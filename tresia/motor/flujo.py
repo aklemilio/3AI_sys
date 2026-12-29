@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from tresia.motor import anonimizacion, asistido, busqueda, encuadre, exploracion, fase_a, fase_b, manual, pasos, sintesis
+from tresia.motor import anonimizacion, asistido, busqueda, encuadre, exploracion, fase_a, fase_b, fuentes_web, manual, pasos, sintesis
 from tresia.motor.ejecucion import HECHA, Ejecucion
 from tresia.motor.informe import generar_informe
 
@@ -95,7 +95,8 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                                                   "lanzará en PubMed, Europe PMC y ClinicalTrials.gov y apruébalas.")
                     if not busqueda.lanzadas(run, n):
                         busqueda.lanzar(run, n)
-            exploracion.unir(run)
+            # Las direcciones citadas se abren antes del panel, para que sepa cuáles fallan.
+            fuentes_web.comprobar(run, exploracion.unir(run)["referencias"])
             if (e := _paso_con_modelo(run, exploracion.PASO_REVISION, exploracion.preparar_revision_panel, recursos)):
                 e.detalle = "Revisión del panel de especialistas: " + e.detalle
                 return e
@@ -105,6 +106,7 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                 return e
             if not run.existe(exploracion.AGRUPACION):
                 exploracion.cerrar_agrupacion(run)
+            fuentes_web.comprobar(run, run.leer(exploracion.UNION)["referencias"])      # las que añadió el panel
             # La revisión crítica lee el borrador ya agrupado, con el panel.
             if (e := _paso_con_modelo(run, exploracion.PASO_ATAQUE, exploracion.preparar_ataque, recursos)):
                 e.detalle = "Revisión crítica del borrador: " + e.detalle

@@ -19,6 +19,19 @@ def sin_red(monkeypatch):
     monkeypatch.setattr(fuentes, "descargar", descargar)
 
 
+@pytest.fixture(autouse=True)
+def sin_web(monkeypatch):
+    """Las direcciones citadas tampoco se abren: el sitio «no responde»."""
+    from tresia.motor import fuentes_web
+
+    def pedir(url, acepta=""):
+        raise OSError("sin red en las pruebas")
+
+    monkeypatch.setattr(fuentes_web, "pedir", pedir)
+    monkeypatch.setattr(fuentes_web, "PAUSA", 0)
+    monkeypatch.setattr(fuentes_web, "problema_de_red", lambda: "")
+
+
 def cargar(nombre: str):
     return json.loads((CASO / nombre).read_text(encoding="utf-8"))
 
