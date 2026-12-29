@@ -163,3 +163,21 @@ tr.descartada td { color: #777; }
 .boton.secundario { background: transparent; color: var(--acento); }
 .boton[aria-current] { background: var(--dueno-fondo); }
 .modelos .no-disponible td { color: var(--suave); }
+
+.documento li > ul, .documento li > ol { margin: 4px 0 10px; }
+.parte-final + .parte-final { margin-top: 32px; }
+
+/* Papel y PDF: siempre en claro, sin menús ni botones, y cada parte en página nueva */
+@media print {
+  :root { --fondo: #ffffff; --papel: #ffffff; --texto: #000000; --suave: #444444; --borde: #bbbbbb; --acento: #1f3f99; }
+  @page { size: A4; margin: 18mm 16mm;
+    @bottom-center { content: counter(page) " / " counter(pages); font: 9pt system-ui, "Segoe UI", sans-serif; color: #444444; } }
+  body { font-size: 10.5pt; }
+  main { max-width: none; padding: 0; }
+  .barra, .no-imprimir, .boton, button { display: none; }
+  .documento { border: 0; padding: 0; }
+  .parte-final + .parte-final { break-before: page; margin-top: 0; }
+  h1, h2, h3, h4, h5, summary { break-after: avoid; }
+  p, li { orphans: 3; widows: 3; }
+  tr { break-inside: avoid; }
+}

@@ -164,6 +164,27 @@ def test_pagina_del_resumen_y_del_informe(tmp_path):
     assert "1. Respuestas posibles" not in html                         # el informe largo, en su página
 
 
+def test_version_para_imprimir_resumen_y_luego_informe(tmp_path):
+    import http.client
+    import threading
+    from tresia.interfaz.servidor import Aplicacion, crear_servidor
+    run, _, _ = _terminada(tmp_path)
+    servidor = crear_servidor(Aplicacion(tmp_path), 0)
+    puerto = servidor.server_address[1]
+    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", puerto)
+        c.request("GET", f"/e/{run.carpeta.name}/final")
+        r = c.getresponse()
+        html = r.read().decode("utf-8")
+    finally:
+        servidor.shutdown()
+        servidor.server_close()
+    assert r.status == 200 and "data-imprimir" in html and "todavía no está aprobado" in html
+    assert html.index("Respuesta corta") < html.index("1. Respuestas posibles")
+    assert "<details>" not in html                                      # en papel no se puede desplegar nada
+
+
 def test_el_entrevistador_dice_que_mira_cada_experto():
     cuerpo = papeles.cargar("interviewer").cuerpo
     assert "what this one should look at" in cuerpo and "one kind of expert per line" in cuerpo

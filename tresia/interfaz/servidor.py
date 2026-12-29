@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hmac
 import json
+import os
 import re
 import secrets
 import threading
@@ -260,7 +261,7 @@ class Manejador(BaseHTTPRequestHandler):
             return self._enviar(200, (AQUI / "estatico" / m[1]).read_bytes(), ESTATICOS[m[1]])
         if ruta == "/ideas" or ruta.startswith("/i/"):
             return I.ver(self, ruta)
-        m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|informe-real|resumen|resumen-real|modelos|manual/([^/]+)/([^/]+)))?/?", ruta)
+        m = re.fullmatch(r"/e/([^/]+)(?:/(resultados|propuesta|decisiones|informe|informe-real|resumen|resumen-real|final|final-real|modelos|manual/([^/]+)/([^/]+)))?/?", ruta)
         if not m or not (carpeta := a.carpeta(m[1])):
             return self._error(404, "Esa ejecución no existe.")
         ident, vista = m[1], m[2]
@@ -285,6 +286,15 @@ class Manejador(BaseHTTPRequestHandler):
             return self._enviar(200, a.render("informe.html", **comun, html=Markup(V.md_a_html(texto)),
                                               anonimizada=anonimizacion.aprobada(run), real=real, doc=doc,
                                               otro={"informe": "resumen", "resumen": "informe"}[doc] if run.existe("resumen.md") else ""))
+        if vista in ("final", "final-real"):      # para imprimir o guardar como PDF: el resumen y detrás el informe
+            real = vista == "final-real" and anonimizacion.aprobada(run)
+            partes = [run.leer(n) for n in ("resumen.md", "informe.md") if run.existe(n)]
+            if real:
+                partes = [anonimizacion.desanonimizar(run, t) for t in partes]
+            aprobado = [d["fecha"] for d in run.decisiones() if d["fase"] == "informe" and d["tipo"] == "aprobacion"]
+            return self._enviar(200, a.render(
+                "final.html", **comun, anonimizada=anonimizacion.aprobada(run), real=real, aprobado=aprobado[-1] if aprobado else "",
+                partes=[Markup(V.md_a_html(t).replace("<details>", "<details open>")) for t in partes]))
         if vista == "decisiones":
             decisiones = [{**d, "fase_nombre": V.NOMBRE_FASE.get(d["fase"], d["fase"]),
                            "detalle": ", ".join(f"{k}: {v}" for k, v in d.items()
@@ -450,9 +460,14 @@ class Manejador(BaseHTTPRequestHandler):
         return self._ir(volver)
 
 
+class _Servidor(ThreadingHTTPServer):
+    # En Windows, reutilizar la dirección deja abrir dos aplicaciones en el mismo puerto y contesta la vieja.
+    allow_reuse_address = os.name != "nt"
+
+
 def crear_servidor(app: Aplicacion, puerto: int = 8765) -> ThreadingHTTPServer:
     manejador = type("ManejadorTresia", (Manejador,), {"app": app})
-    servidor = ThreadingHTTPServer(("127.0.0.1", puerto), manejador)
+    servidor = _Servidor(("127.0.0.1", puerto), manejador)
     servidor.daemon_threads = True
     app.puerto = servidor.server_address[1]
     return servidor

@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titulo %}{{ nombre }} - informe final{% endblock %}
+{% block contenido %}
+<div class="no-imprimir">
+{% if anonimizada %}<p class="mensaje aviso">{% if real %}<strong>Con los datos reales.</strong> No copies este PDF en ningún modelo ni lo compartas.
+  <a href="/e/{{ id }}/final">Ver la versión anonimizada</a>
+  {% else %}Versión anonimizada. <a href="/e/{{ id }}/final-real">Verla con los datos reales (solo en este PC)</a>{% endif %}</p>{% endif %}
+{% if partes %}<p><button type="button" data-imprimir>Imprimir o guardar en PDF</button></p>
+<p class="contexto">Para guardarlo, elige «Guardar como PDF» como impresora.{% if partes|length > 1 %} Primero va el resumen y después el informe completo.{% endif %}</p>
+{% else %}<p>El informe todavía no está hecho.</p>{% endif %}
+</div>
+{% if partes %}<p class="contexto">{% if aprobado %}Informe aprobado el {{ aprobado|fecha }}.{% else %}Borrador: el informe todavía no está aprobado.{% endif %}</p>{% endif %}
+{% for p in partes %}<article class="documento parte-final">{{ p }}</article>
+{% endfor %}
+{% endblock %}

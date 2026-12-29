@@ -282,6 +282,23 @@ def test_markdown_escapa_y_solo_enlaza_http():
     assert '<a href="https://ejemplo.org/a"' in html and "<table>" in html and "<li>dos</li>" in html
 
 
+def test_dos_aplicaciones_no_comparten_puerto(tmp_path):
+    uno = crear_servidor(Aplicacion(tmp_path), 0)
+    try:
+        with pytest.raises(OSError):
+            crear_servidor(Aplicacion(tmp_path), uno.server_address[1])
+    finally:
+        uno.server_close()
+
+
+def test_las_listas_conservan_su_numero():
+    html = vistas.md_a_html("1. **Uno**\n  - A favor: x\n   - Panel: y\n     - Detalle\n2. Dos\n\n4. Cuatro\n\ntexto\n\n1) a 2) b 3) c")
+    assert re.findall(r'<li value="(\d+)">', html) == ["1", "2", "4", "1", "2", "3"]
+    assert html.count("<ul>") == html.count("</ul>") == 2 and html.count("<ol>") == html.count("</ol>") == 3
+    assert html.count("<li") == html.count("</li>") == 9
+    assert html.index("Panel: y") < html.index("<li>Detalle") < html.index("</ul>") < html.index("Dos")
+
+
 def test_nombres_legibles_de_las_ranuras():
     assert vistas.nombre_ranura("fase_a", "E2") == "Explorador 2"
     assert vistas.nombre_ranura("criba", "S3") == "Cribador 3"

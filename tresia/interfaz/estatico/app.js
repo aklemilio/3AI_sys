@@ -33,6 +33,10 @@ document.querySelectorAll("textarea[data-archivo]").forEach((caja) => {
   });
 });
 
+document.addEventListener("click", (ev) => {
+  if (ev.target.closest("[data-imprimir]")) window.print();
+});
+
 // Al imprimir o exportar a PDF se abre todo lo plegado, para que no se pierda ningún detalle.
 window.addEventListener("beforeprint", () => {
   document.querySelectorAll("details:not([open])").forEach((d) => {

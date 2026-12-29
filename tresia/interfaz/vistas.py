@@ -160,20 +160,45 @@ def _celdas(linea: str) -> list[str]:
     return [c.strip() for c in linea.strip().strip("|").split("|")]
 
 
+def _enumerados(numero: str | None, texto: str) -> list[tuple[str | None, str]]:
+    """«1) uno 2) dos» escrito en una sola línea son dos puntos de la lista, no uno."""
+    puntos, n = [], 1
+    while numero == "1" and (corte := re.search(rf"\s{n + 1}\)\s", texto)):
+        puntos.append((str(n), texto[:corte.start()]))
+        texto, n = texto[corte.end():], n + 1
+    return puntos + [(str(n) if puntos else numero, texto)]
+
+
 def md_a_html(texto: str) -> str:
-    """Encabezados, listas, tablas, citas (>), bloques plegables del informe, negrita, código
+    """Encabezados, listas (también anidadas, con el número que trae el texto), tablas, citas (>), bloques plegables del informe, negrita, código
     y enlaces. Todo lo demás, párrafos."""
-    salida, parrafo, lista = [], [], None
+    salida, parrafo, listas = [], [], []        # listas: las que están abiertas, de fuera adentro
     lineas = texto.splitlines()
 
+    def cerrar_listas(quedan: int = 0):
+        while len(listas) > quedan:
+            salida[-1] += "</li>"
+            salida.append(f"</{listas.pop()}>")
+
+    def punto(nivel: int, numero: str | None, contenido: str):
+        tipo = "ol" if numero else "ul"
+        nivel = min(nivel, len(listas))
+        cerrar_listas(nivel + 1)
+        if len(listas) == nivel + 1 and listas[-1] != tipo:
+            cerrar_listas(nivel)
+        if len(listas) == nivel + 1:
+            salida[-1] += "</li>"
+        else:
+            salida.append(f"<{tipo}>")
+            listas.append(tipo)
+        # El número es el del texto: las fuentes tienen saltos y el resto del informe las cita por él.
+        salida.append((f'<li value="{int(numero)}">' if numero else "<li>") + _en_linea(contenido))
+
     def cerrar():
-        nonlocal lista
         if parrafo:
             salida.append("<p>" + "<br>".join(_en_linea(l) for l in parrafo) + "</p>")
             parrafo.clear()
-        if lista:
-            salida.append(f"</{lista}>")
-            lista = None
+        cerrar_listas()
 
     i = 0
     while i < len(lineas):
@@ -214,18 +239,13 @@ def md_a_html(texto: str) -> str:
                               + "".join("<tr>" + "".join(f"<td>{_en_linea(c)}</td>" for c in _celdas(f)) + "</tr>"
                                         for f in cuerpo[1:]) + "</tbody></table>")
             continue
-        elif m := re.match(r"\s*(?:[-*+]|(\d+)[.)])\s+(.*)", linea):
+        elif m := re.match(r"(\s*)(?:[-*+]|(\d{1,6})[.)])\s+(.*)", linea):
             if parrafo:
                 cerrar()
-            tipo = "ol" if m[1] else "ul"
-            if lista != tipo:
-                if lista:
-                    salida.append(f"</{lista}>")
-                salida.append(f"<{tipo}>")
-                lista = tipo
-            salida.append(f"<li>{_en_linea(m[2])}</li>")
+            for numero, contenido in _enumerados(m[2], m[3]):
+                punto(len(m[1]) // 2, numero, contenido)
         else:
-            if lista:
+            if listas:
                 cerrar()
             parrafo.append(linea)
         i += 1
