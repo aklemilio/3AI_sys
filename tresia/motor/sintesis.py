@@ -11,7 +11,9 @@ motor con ``built_from``: el resumen no lo dice por su cuenta.
 
 from __future__ import annotations
 
+from tresia.motor import comparar
 from tresia.motor import exploracion as X
+from tresia.motor import fuentes_web as W
 from tresia.motor import manual
 from tresia.motor import supuestos as SUP
 from tresia.motor.ejecucion import HECHA, Ejecucion
@@ -128,7 +130,12 @@ def preparar_sintesis(run: Ejecucion) -> None:
     from tresia.motor.llamadas import asignacion_ciega
     n = pedidos(run)["vuelta"]
     entradas = _comunes(run)
-    entradas["proposals"] = [{"id": i, **{k: v for k, v in p.items() if k != "refs"}} for i, _, p in _numeradas(run, n)]
+    hechas = W.registro(run)
+    refs = {r: {x.get("id"): x for x in d.get("references") or []} for r, d in _recibidas(run, n)}
+    entradas["proposals"] = [
+        {"id": i, **{k: v for k, v in p.items() if k != "refs"},
+         **({"source_check": _recuento_en(hechas, [refs[r][k] for k in p.get("refs") or [] if k in refs[r]])} if hechas else {})}
+        for i, r, p in _numeradas(run, n)]
     if ideas := _ideas(run):
         entradas["owner_ideas"] = [{**o, "opinions": [
             {k: x.get(k, "") for k in ("verdict", "why", "how", "limits")}
@@ -137,11 +144,35 @@ def preparar_sintesis(run: Ejecucion) -> None:
     manual.preparar_ficha(run, paso_sintesis(n), "S", "synthesis", entradas, _ruta(n, "sintesis"), asignado=letra)
 
 
+def fuentes_de_propuestas(run: Ejecucion, n: int) -> list[dict]:
+    """Las referencias que usa alguna propuesta o alguna opinión sobre una idea del dueño, con para qué."""
+    salida, ideas = [], {o["id"]: o["idea"] for o in _ideas(run)}
+    for _, d in _recibidas(run, n):
+        usos: dict[str, list[str]] = {}
+        for nombre, x in [(p.get("name", ""), p) for p in d.get("proposals") or []] \
+                + [(ideas.get(o.get("id"), ""), o) for o in d.get("owner_ideas") or []]:
+            for k in x.get("refs") or []:
+                usos.setdefault(k, []).append(nombre)
+        salida += [{**x, "usos": usos[x["id"]]} for x in d.get("references") or [] if x.get("id") in usos]
+    return salida
+
+
+def _recuento_en(hechas: dict, refs: list[dict]) -> dict:
+    """Para el papel que escribe el resumen: cuántas fuentes de la propuesta respaldan de verdad su dato."""
+    e = [W.estado_de(hechas, x).get("estado") for x in refs]
+    return {"sources": len(e), "confirmed": sum(x in (W.COMPROBADA, W.CONFIRMADA) for x in e), "partly": e.count(W.EN_PARTE),
+            "failed": sum(x in W.FALLAN for x in e)}
+
+
+def _vale(hechas: dict, x: dict) -> bool:
+    return W.estado_de(hechas, x).get("estado") in (W.COMPROBADA, W.CONFIRMADA)
+
+
 # --- el resumen -----------------------------------------------------------------------------------
 def _fuentes(run: Ejecucion, n: int, usadas: set[str], ideas: bool) -> tuple[dict[str, list[int]], list[dict]]:
     """Las fuentes de las propuestas usadas, numeradas sin repetir. (id de propuesta u «Ideas» → números, referencias)."""
     por_ranura = {r: {x.get("id"): x for x in d.get("references") or []} for r, d in _recibidas(run, n)}
-    numeros, lista, de = {}, [], {}
+    numeros, lista, de, hechas = {}, [], {}, W.registro(run)
 
     def anotar(quien: str, ranura: str, refs) -> None:
         for i in refs or []:
@@ -150,7 +181,13 @@ def _fuentes(run: Ejecucion, n: int, usadas: set[str], ideas: bool) -> tuple[dic
                 continue
             if clave not in numeros:
                 numeros[clave] = len(numeros) + 1
-                lista.append(x)
+                lista.append({**x, "claim": "", "datos": []})
+            junta = lista[numeros[clave] - 1]             # otro modelo puede tomar de la misma fuente otro dato
+            junta["url"] = junta.get("url") or x.get("url")
+            if W.direccion(x) != W.direccion(junta) and _vale(hechas, x) and not _vale(hechas, junta):
+                junta |= {"url": x.get("url"), "doi": x.get("doi"), "datos": []}      # la misma fuente, por la dirección que se pudo leer
+            if str(x.get("claim") or "").strip() and (d := W.dato(x)) not in junta["datos"]:
+                junta["datos"].append(d)
             de.setdefault(quien, []).append(numeros[clave])
     for i, r, p in _numeradas(run, n):
         if i in usadas:
@@ -192,18 +229,37 @@ def referencias(run: Ejecucion) -> list[tuple[int, dict, list[str]]]:
     return [(k, x, usos.get(k, [])) for k, x in enumerate(lista, start=1)]
 
 
-def _linea_fuente(n: int, x: dict) -> str:
+def _aviso_de_fuentes(hechas: dict, refs: list[dict]) -> str:
+    """Qué respaldo real tienen las fuentes de una propuesta. Vacío si no se abrieron."""
+    if not hechas:
+        return ""
+    if not refs:
+        return " **Ojo: no cita ninguna fuente.**"
+    e = [W.estado_de(hechas, x).get("estado") for x in refs]
+    bien, parte, tuyas = sum(x in (W.COMPROBADA, W.CONFIRMADA) for x in e), e.count(W.EN_PARTE), e.count(W.ABRELA)
+    resto = "; ".join(x for x in (f"{parte} lo dice{'n' if parte > 1 else ''} solo en parte" if parte else "",
+                                  f"{tuyas} tienes que abrirla{'s' if tuyas > 1 else ''} tú" if tuyas else "") if x)
+    if bien:
+        return f" Fuentes comprobadas: {bien} de {len(e)}{f' ({resto})' if resto else ''}."
+    return f" **Ojo: ninguna de sus {len(e)} fuentes quedó comprobada**{f' ({resto})' if resto else ''}." if len(e) > 1 else \
+        f" **Ojo: su única fuente no quedó comprobada**{f' ({resto})' if resto else ''}."
+
+
+def _linea_fuente(n: int, x: dict, hechas: dict) -> str:
     texto = ". ".join(str(x[c]) for c in ("authors", "title", "journal", "year") if x.get(c))
     enlace = x.get("url") or (f"DOI {x['doi']}" if x.get("doi") else "")
-    return f"{n}. {texto}{f' ({enlace})' if enlace else ''} — sin comprobar."
+    e = W.estado_de(hechas, x) if hechas else {}
+    return "\n".join([f"{n}. {texto}{f' ({enlace})' if enlace else ''} — {W.etiqueta(e) if e else 'sin comprobar'}.",
+                      *comparar.detalle(e, "   ")])
 
 
 def generar_resumen(run: Ejecucion) -> str:
     n = pedidos(run)["vuelta"]
     s, ideas = run.leer(_ruta(n, "sintesis")), _ideas(run)
+    hechas = W.registro(run)
     propuestas, ranura_de = _usadas(run, n)
     de, referencias_ = _fuentes(run, n, {i for p in propuestas for i in p["de"]}, bool(ideas))
-    fuentes = [_linea_fuente(i, x) for i, x in enumerate(referencias_, start=1)]
+    fuentes = [_linea_fuente(i, x, hechas) for i, x in enumerate(referencias_, start=1)]
     lineas = [f"# Resumen: {run.estado['nombre']}", "", X.AVISO_GENERAL, "",
               "Lo escribió un modelo a partir del informe completo y de las propuestas de tres modelos. "
               "El informe completo sigue aparte, con todo el detalle.", "",
@@ -221,7 +277,8 @@ def generar_resumen(run: Ejecucion) -> str:
         respaldo = f"La propusieron {modelos} de 3 modelos." if modelos > 1 else \
             "La propuso un solo modelo." if modelos else "El resumen no dice de qué propuesta sale: compruébala."
         lineas += [f"### {i}. {p['name']}", "", f"{p['how_it_works']}", "",
-                   f"{respaldo}{_citas(x for q in p['de'] for x in de.get(q, []))}", ""]
+                   f"{respaldo}{_citas(x for q in p['de'] for x in de.get(q, []))}"
+                   + _aviso_de_fuentes(hechas, [referencias_[x - 1] for x in sorted({x for q in p["de"] for x in de.get(q, [])})]), ""]
         lineas += [f"- **{t}:** {p[k]}" for t, k in (("De dónde cobras", "owner_income"), ("Primer paso", "first_step"))
                    if p.get(k)] + [""]
         detalle = [f"- **{t}:** {p[k]}" for t, k in (("Tu papel", "owner_role"), ("El primer dinero", "money"),
@@ -243,7 +300,8 @@ def generar_resumen(run: Ejecucion) -> str:
             votos = [VEREDICTO[x["verdict"]] for _, r in _recibidas(run, n) for x in r.get("owner_ideas") or []
                      if x.get("id") == o["id"] and x.get("verdict") in VEREDICTO]
             lineas += [f"**{VEREDICTO.get(d.get('verdict'), 'Sin veredicto').capitalize()}.** {d.get('explanation', '')}"
-                       + _citas(de.get(o["id"], [])), ""]
+                       + _citas(de.get(o["id"], []))
+                       + _aviso_de_fuentes(hechas, [referencias_[x - 1] for x in sorted(set(de.get(o["id"], [])))]), ""]
             if votos:
                 lineas += [f"- Lo que dijo cada modelo: {'; '.join(votos)}."]
             if d.get("disagreement"):
@@ -260,8 +318,13 @@ def generar_resumen(run: Ejecucion) -> str:
         lineas += _plegado("Números que faltan, y dónde conseguirlos",
                            [f"- **{x['number']}**" + (f" {x['where']}" if x.get("where") else "") for x in s["missing_numbers"]])
     if fuentes:
-        lineas += _plegado(f"Fuentes de las propuestas ({len(fuentes)}, sin comprobar)",
-                           ["El motor no las ha comprobado: abre las que sostengan una decisión.", "", *fuentes])
+        if hechas:
+            lineas += _plegado(f"Fuentes de las propuestas ({len(fuentes)})", [
+                "«Comprobada» quiere decir que una frase literal de la fuente apoya el dato, no que sea cierto ni que se aplique a tu "
+                "caso. " + W.recuento(hechas, [{**x, "n": i} for i, x in enumerate(referencias_, start=1)]), "", *fuentes])
+        else:
+            lineas += _plegado(f"Fuentes de las propuestas ({len(fuentes)}, sin comprobar)",
+                               ["El motor no las ha comprobado: abre las que sostengan una decisión.", "", *fuentes])
     texto = "\n".join(lineas)
     run.escribir(RESUMEN, texto)
     return texto

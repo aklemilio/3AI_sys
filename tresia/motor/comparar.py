@@ -17,7 +17,8 @@ from tresia.motor import manual
 from tresia.motor.ejecucion import Ejecucion
 
 TOPE = 40                        # fuentes comparadas por consejo
-TOPE_PRIMERA = 30                # antes del panel; el resto queda para lo que añadan los expertos
+TOPE_PRIMERA, TOPE_PANEL = 24, 28   # antes y después del panel; el resto queda para las propuestas finales
+POR_VUELTA = 12                  # si el dueño pide otra vuelta de propuestas, al menos estas para ella
 POR_LOTE = 4                     # fuentes por llamada (contexto de 8192 del verificador)
 DATOS_POR_FUENTE = 3
 TROZO, PASO_TROZO = 700, 500
@@ -91,7 +92,7 @@ def _mapa(paso: str) -> str:
 
 
 def comparadas(run: Ejecucion) -> int:
-    return sum(1 for e in W.registro(run).values() if "comparacion" in e)
+    return sum(e.get("veces", 1) for e in W.registro(run).values() if "comparacion" in e)
 
 
 def _candidatas(run: Ejecucion, referencias: list[dict]) -> list[tuple[str, dict]]:
@@ -100,11 +101,14 @@ def _candidatas(run: Ejecucion, referencias: list[dict]) -> list[tuple[str, dict
     for r in referencias:
         u = W.direccion(r)
         e = hechas.get(u, {})
-        if r.get("pmid") or not e.get("texto") or "comparacion" in e or e["estado"] not in (W.LOCALIZADA, W.OTRA):
+        if r.get("pmid") or not e.get("texto") or e["estado"] not in (*W.LEIDAS, W.OTRA):
             continue
+        # La misma página puede sostener otro dato: se compara solo lo que falte. Las conclusiones generales, una vez.
+        vistos = {d["dato"] for d in e.get("comparacion") or []}
+        faltan = [d for d in datos_de(r) if d["dato"] not in vistos and not (d.get("general") and "comparacion" in e)]
         x = juntas.setdefault(u, {"title": r.get("title", ""), "datos": [], "usos": 0})
         x["usos"] += len(r.get("usos") or [])
-        x["datos"] += [d for d in datos_de(r) if d not in x["datos"]]
+        x["datos"] += [d for d in faltan if d not in x["datos"]]
     con = [(u, x) for u, x in juntas.items() if x["datos"]]
     return sorted(con, key=lambda c: (bool(c[1]["datos"][0].get("general")), -c[1]["usos"]))
 
@@ -148,7 +152,7 @@ def _juzgar(m: dict, juicios: list[dict]) -> list[dict]:
     return salida
 
 
-def _estado(previo: str, datos: list[dict]) -> str:
+def estado(previo: str, datos: list[dict]) -> str:
     r = {d["resultado"] for d in datos}
     if r == {SI}:
         return W.COMPROBADA
@@ -173,14 +177,14 @@ def cerrar(run: Ejecucion, paso: str) -> None:
     for n in respondidas:
         m = mapa[n]
         e = hechas.get(m["url"])
-        if not e or "comparacion" in e:
+        if not e:
             continue
-        datos = _juzgar(m, juicios.get(n, []))
-        if all(d["resultado"] == SIN for d in datos):
-            e["comparacion"] = datos
-            continue
-        nuevo = _estado(e["estado"], datos)
-        hechas[m["url"]] = {**e, "estado": nuevo, "comparacion": datos, "motivo": "" if nuevo in (W.COMPROBADA, W.EN_PARTE) else e["motivo"]}
+        previos = e.get("comparacion") or []
+        nuevos = [d for d in _juzgar(m, juicios.get(n, [])) if d["dato"] not in {p["dato"] for p in previos}]
+        e["abierta"] = e.get("abierta") or (e["estado"] if e["estado"] == W.OTRA else W.LOCALIZADA)
+        e["veces"] = e.get("veces", 1 if previos else 0) + 1
+        e["comparacion"] = previos + nuevos
+        e["estado"] = estado(e["abierta"], e["comparacion"])
     run.escribir(W.REGISTRO, hechas)
     run.escribir(f"investigacion/comparar/{paso}.cerrado.json", {"fuentes": len(respondidas)})
 
@@ -213,7 +217,7 @@ _TEXTO = {SI: "La fuente lo dice", EN_PARTE: "La fuente lo dice solo en parte", 
 def detalle(e: dict, sangria: str = "  ") -> list[str]:
     """Líneas con cada dato, el resultado y la frase literal. Que una fuente no diga una conclusión entera no se cuenta."""
     salida = []
-    for d in e.get("comparacion") or []:
+    for d in e.get("comparacion") or [] if e.get("estado") not in (W.CONFIRMADA, W.DESMENTIDA) else []:
         if d.get("general") and d["resultado"] in (NO, SIN):
             continue
         frase = " ".join(d["frase"].split())
@@ -238,6 +242,7 @@ def fuentes_que_mirar(hechas: dict, referencias: list[dict], usos_: dict[str, li
         salida += ["### Con problemas", ""] + [
             f"- **[{r['n']}]** {r.get('title', '')}: {W.etiqueta(e)}.{_que_buscar(r, usos_.get(r['clave'], []))}" for r, e in malas] + [""]
     if (tuyas := [r for r, e in con if e.get("estado") == W.ABRELA]):
-        salida += ["### Ábrelas tú", "", "El motor no pudo leerlas. No quiere decir que sean falsas.", ""] + [
+        salida += ["### Ábrelas tú", "", "El motor no pudo leerlas. No quiere decir que sean falsas. "
+                   "Cuando las abras, marca el resultado en «Fuentes citadas», en la página de la ejecución.", ""] + [
             f"- **[{r['n']}]** {r.get('title', '')}: {W.direccion(r)}{_que_buscar(r, usos_.get(r['clave'], []))}" for r in tuyas] + [""]
     return salida + ["### Todas las fuentes", ""] if salida else []

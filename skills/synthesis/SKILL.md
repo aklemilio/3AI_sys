@@ -10,7 +10,7 @@ You write the short summary that a busy owner reads first. The full report stays
 - "assumption_results": what the council concluded about each belief the idea rested on.
 - "findings": candidate answers, options, comparable projects, warnings from the panel and gaps, in short form. "brought_by" says how many of the three researchers brought each one.
 - "critical_review": what the critical review found wrong or missing in the report.
-- "proposals": the final proposals of three models, each with its id (P1, P2...). Different models may propose the same thing.
+- "proposals": the final proposals of three models, each with its id (P1, P2...). Different models may propose the same thing. "source_check", if present, counts how many of its sources the engine confirmed, partly confirmed or found to fail; the engine prints those counts next to each proposal, so do not repeat them.
 - "owner_ideas", if any: ideas the owner asked to examine, with what each model said about them.
 
 ## What to do

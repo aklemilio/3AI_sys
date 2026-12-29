@@ -85,7 +85,10 @@ porque una fuente falle. Se marca, para que decida el dueño.
   comparar».
   *Entrega 2:* primero las que traen un dato concreto y, entre ellas, las más citadas. Hasta
   30 antes del panel; el resto queda para lo que añadan los expertos. Al comparar todavía no
-  hay supuestos resueltos ni propuestas: ese orden llega con la entrega 3.
+  hay supuestos resueltos ni propuestas.
+  *Entrega 3:* el tope se reparte: 24 antes del panel, hasta 28 después y el resto, 12 como
+  mínimo, para las propuestas finales. No se da prioridad a los supuestos que caen, porque
+  se resuelven cuando la mayor parte ya está comparada.
 
 ## 6. Qué vería el dueño
 
