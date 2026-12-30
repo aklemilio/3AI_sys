@@ -75,13 +75,16 @@ def tarjeta(run: Ejecucion, estado: dict | None) -> dict | None:
             de_idea = preparacion.valores_de_idea(run)
             valores = (exploracion.valores_de_propuesta(p) if p else
                        exploracion.valores_de_ficha(anterior) if anterior else de_idea)
-            if p and de_idea.get("supuestos"):         # la propuesta de un modelo no los trae
-                valores["supuestos"] = de_idea["supuestos"]
-            return {"tipo": "exploracion_ficha", "valores": valores, "propuesta": p,
-                    "de_idea": not p and not anterior and bool(valores),
+            if p:                                      # lo que aprobó la persona manda: la propuesta solo rellena huecos
+                valores = {**valores, **de_idea}
+            # Una idea preparada sin expertos: se ofrece pedirlos, sin gastar la llamada por su cuenta.
+            sin_panel = bool(de_idea) and not valores.get("panel")
+            return {"tipo": "exploracion_ficha", "valores": valores, "propuesta": p, "sin_panel": sin_panel,
+                    "de_idea": not anterior and bool(de_idea),
                     "rondas_defecto": exploracion.RONDAS_POR_DEFECTO, "max_rondas": exploracion.MAX_RONDAS,
                     "planteamiento": (run.leer(exploracion.PLANTEAMIENTO).get("texto", "")
-                                      if run.existe(exploracion.PLANTEAMIENTO) else "")}
+                                      if run.existe(exploracion.PLANTEAMIENTO) else
+                                      preparacion.PEDIR_PANEL if sin_panel and valores.get("ambito") == "general" else "")}
         f = run.leer("ficha.json")
         return {"tipo": "exploracion_confirmar", "ficha": f,
                 "ambito": exploracion.AMBITOS[f.get("ambito", "medico")]}

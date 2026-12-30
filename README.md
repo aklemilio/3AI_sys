@@ -23,7 +23,7 @@ Hay que lanzarlo desde la carpeta del proyecto: el paquete no se instala en el e
 
 ### Preparar una idea antes del consejo
 
-La sección **Ideas** de la interfaz es la fase previa: una conversación corta con un solo modelo en la nube (el entrevistador, `[preparacion]` en el perfil) hasta que la idea está clara. Un semáforo muestra qué falta, la ficha se edita y se aprueba, y «Lanzar al consejo» crea la ejecución con el encuadre ya rellenado. Las ideas se guardan en `ideas/`, dentro de la carpeta de ejecuciones. Los correos, teléfonos, direcciones y documentos se tapan antes de enviar, pero **no los nombres de personas**: no los escribas.
+La sección **Ideas** de la interfaz es la fase previa: una conversación corta con un solo modelo en la nube (el entrevistador, `[preparacion]` en el perfil) hasta que la idea está clara. Un semáforo muestra qué falta, la ficha se edita y se aprueba, y «Lanzar al consejo» crea la ejecución con la ficha del caso ya rellenada, sin pasar por la ingesta de materiales ni por la línea base. «Validar una idea» se lanza como una investigación de un caso no médico: busca en la web, la revisan los expertos de la ficha y se comprueban las fuentes. «Mejorar un documento» sí pide el documento. Las ideas se guardan en `ideas/`, dentro de la carpeta de ejecuciones. Los correos, teléfonos, direcciones y documentos se tapan antes de enviar, pero **no los nombres de personas**: no los escribas.
 
 ### Explorar opciones: casos médicos y de otro tipo
 

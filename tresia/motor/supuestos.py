@@ -47,10 +47,10 @@ def a_texto(supuestos: list[dict]) -> str:
 
 def de_idea(ficha_idea: dict) -> str:
     """Los supuestos de la ficha de la idea y, detrás, los apartados que la persona dijo no saber."""
-    from tresia.motor.preparacion import COMUNES, COMUNES_POR_TIPO
+    from tresia.motor.preparacion import COMUNES, COMUNES_POR_TIPO, desconocidos as sin_saber
     propios = {n for i, n, _ in COMUNES if i == "supuestos"} | {
         c["supuestos"][0] for c in COMUNES_POR_TIPO.values() if "supuestos" in c}
-    desconocidos = [{"texto": f"{NO_SE_SABE} {d}"} for d in ficha_idea.get("desconocidos") or [] if d not in propios]
+    desconocidos = [{"texto": f"{NO_SE_SABE} {d}"} for d in sin_saber(ficha_idea) if d not in propios]
     return a_texto([*(ficha_idea.get("supuestos") or []), *desconocidos])
 
 

@@ -250,17 +250,84 @@ def test_el_perfil_define_el_entrevistador_en_la_nube():
     assert P.definicion_entrevistador(perfil)["proveedor"] == "claude"
 
 
-def test_validar_una_idea_se_prepara_y_se_lanza_como_mejorar(tmp_path):
+def test_validar_una_idea_se_lanza_como_investigacion(tmp_path):
     i = P.Idea.crear(tmp_path, IDEA)
     assert i.tipo == "validar" and P.tipos_disponibles()["validar"] == "Validar una idea"
-    assert {"alternativas", "primer_paso"} <= set(i.estado["apartados"])
+    assert {"alternativas", "primer_paso", "especialidades"} <= set(i.estado["apartados"])
     assert "destinatarios" not in i.estado["apartados"]
     assert "validate an idea" in P.componer_turno(i)
-    assert P.tipo_de_ejecucion("validar") == "mejorar" and P.tipo_de_ejecucion("explorar") == "explorar"
+    assert P.tipo_de_ejecucion("validar") == "explorar" and P.tipo_de_ejecucion("explorar") == "explorar"
     v = P.valores_para_encargo({"problema": "Olvidan vacunas", "propuesta": "App", "exito": "80 % a tiempo",
                                 "ya_probado": ["Llamadas"], "fuera_de_alcance": ["Precios"],
                                 "adicionales": {"alternativas": "SMS del programa de gestión",
-                                                "primer_paso": "Probar con dos clínicas"}}, "validar")
-    assert v["objeto_a_validar"] == "App" and v["objetivo"] == "80 % a tiempo"
-    assert v["hechos_conocidos"] == "Olvidan vacunas\nLlamadas\nSMS del programa de gestión"
-    assert v["cobertura_obligatoria"] == "80 % a tiempo; Probar con dos clínicas"
+                                                "primer_paso": "Probar con dos clínicas",
+                                                "especialidades": "Veterinario: si lo usaría"}}, "validar")
+    assert v["ambito"] == "general" and v["pregunta"].endswith("La idea: App") and v["panel"] == "Veterinario: si lo usaría"
+    assert v["hechos"].splitlines() == ["Olvidan vacunas", "Alternativas actuales: SMS del programa de gestión",
+                                        "Primer paso posible: Probar con dos clínicas", "Qué demostraría que funciona: 80 % a tiempo"]
+    assert v["probado"] == "Llamadas" and v["restricciones"] == "Fuera de alcance: Precios"
+
+
+def _aprobada(tmp_path, tipo="validar", **cambios):
+    i = P.Idea.crear(tmp_path / "ideas", IDEA, tipo)
+    ficha = {"titulo": "Recordatorios", "problema": "Olvidan vacunas", "propuesta": "App", "supuestos": [], "restricciones": [],
+             "exito": "", "fuera_de_alcance": [], "ya_probado": [], "adicionales": {}, "desconocidos": []} | cambios
+    P.aprobar_ficha(i, ficha, "Prueba")
+    return i
+
+
+def test_lanzar_una_idea_no_pasa_por_la_ingesta(tmp_path):
+    from tresia.interfaz import tarjetas
+    from tresia.motor.flujo import avanzar
+    i = _aprobada(tmp_path)
+    run = P.lanzar(i, tmp_path / "ej", "manual")
+    assert avanzar(run, None).fase == "encuadre"                                    # directo a la ficha del caso
+    t = tarjetas.tarjeta(run, {"espera": "dueno"})
+    assert t["sin_panel"] and "tipos de experto" in t["planteamiento"] and not run.estado["pendientes"]   # se ofrece, no se lanza sola
+    assert avanzar(P.lanzar(i, tmp_path / "ej2", "manual", con_materiales=True), None).fase == "ingesta"
+    con = P.lanzar(_aprobada(tmp_path / "b", adicionales={"especialidades": "Legal: permisos"}), tmp_path / "ej4", "manual")
+    avanzar(con, None)
+    assert not tarjetas.tarjeta(con, {"espera": "dueno"})["sin_panel"]
+    # «Mejorar un documento» necesita el documento: su ingesta sigue abierta.
+    assert avanzar(P.lanzar(_aprobada(tmp_path / "c", "mejorar"), tmp_path / "ej5", "manual"), None).fase == "ingesta"
+
+
+def test_la_ficha_de_la_idea_manda_sobre_la_propuesta_del_panel(tmp_path):
+    from tresia.interfaz import tarjetas
+    from tresia.motor import exploracion
+    from tresia.motor.flujo import avanzar
+    run = P.lanzar(_aprobada(tmp_path), tmp_path / "ej", "manual")
+    avanzar(run, None)
+    run.escribir(exploracion.PROPUESTA, {"question": "Otra", "key_facts": ["Otro"], "ruled_out": ["Nada"],
+                                         "panel": [{"specialty": "Legal", "why": "permisos"}]})
+    t = tarjetas.tarjeta(run, {"espera": "dueno"})
+    assert t["valores"]["pregunta"].endswith("La idea: App") and t["valores"]["hechos"] == "Olvidan vacunas"
+    assert t["valores"]["panel"] == "Legal: permisos" and t["valores"]["ambito"] == "general"
+
+
+def test_lo_que_se_escribio_deja_de_ser_desconocido(tmp_path):
+    ficha = {"problema": "Olvidan vacunas", "exito": "", "supuestos": [{"texto": "Pagarán", "falso_si": "nadie paga"}],
+             "adicionales": {"alternativas": "SMS"},
+             "desconocidos": ["Problema y usuario", "Supuestos críticos", "Criterio de éxito", "Alternativas actuales o competencia"]}
+    assert P.desconocidos(ficha) == ["Criterio de éxito"]
+    from tresia.motor import supuestos
+    assert supuestos.de_idea(ficha).splitlines() == ["Pagarán | Sería falso si: nadie paga", "No se sabe: Criterio de éxito"]
+
+
+def test_una_idea_antigua_sin_expertos_se_abre(tmp_path):
+    i = P.Idea.crear(tmp_path, IDEA)
+    del i.estado["apartados"]["especialidades"]
+    i.guardar()
+    assert P.Idea.abrir(i.carpeta).estado["apartados"]["especialidades"]["estado"] == P.FALTA
+    assert P.resumen_estado(P.Idea.abrir(i.carpeta))["apartados"]
+
+
+def test_desde_una_idea_no_hay_linea_base_ni_novedad(tmp_path):
+    from tresia.motor import encuadre
+    from tresia.motor.flujo import avanzar
+    run = P.lanzar(_aprobada(tmp_path, "mejorar"), tmp_path / "ej", "manual")
+    encuadre.cerrar_ingesta(run)
+    avanzar(run, None)
+    encuadre.responder_encuadre(run, {"objetivo": "Mejorarla"}, {"objeto_a_validar": "El documento"})
+    run.aprobar()
+    assert avanzar(run, None).fase == "fase_a" and encuadre.sin_linea_base(run)

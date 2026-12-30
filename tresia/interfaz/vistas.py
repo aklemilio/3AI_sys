@@ -11,7 +11,7 @@ import re
 
 from tresia.calculo import citas
 from tresia.calculo import fuentes as F
-from tresia.motor import Ejecucion
+from tresia.motor import Ejecucion, encuadre
 from tresia.motor.ejecucion import FASES
 
 NOMBRE_FASE = {k: n for k, n, _ in FASES}
@@ -287,11 +287,12 @@ def _valor(v) -> str:
 def metricas_legibles(run: Ejecucion) -> list[dict]:
     """[{fase, filas: [(nombre, valor)]}] en el orden de las fases."""
     todas = run.leer("metricas.json") if run.existe("metricas.json") else {}
-    salida = []
+    salida, sin_base = [], encuadre.sin_linea_base(run)
     for clave, nombre, _ in FASES:
         if not (m := todas.get(clave)):
             continue
-        filas = [(METRICA.get(k, k.replace("_", " ").capitalize()), _valor(v)) for k, v in m.items() if k not in OCULTAS]
+        filas = [(METRICA.get(k, k.replace("_", " ").capitalize()), _valor(v)) for k, v in m.items()
+                 if k not in OCULTAS and not (sin_base and k in ("nuevos", "novedad", "nuevas_frente_a_linea_base"))]
         salida.append({"fase": nombre, "clave": clave, "filas": filas})
     return salida
 

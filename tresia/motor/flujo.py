@@ -163,6 +163,8 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
             run.avanzar()
 
         elif fase == "linea_base":
+            if run.estado.get("idea") and not run.existe("linea_base.json"):
+                run.escribir("linea_base.json", {"origen": "idea", "opciones": []})     # partiendo de una idea no se pide
             if not run.existe("linea_base.json"):
                 return Estado(fase, espera="dueno", detalle="Escribe la lista de opciones obvias (línea base).")
             run.avanzar()

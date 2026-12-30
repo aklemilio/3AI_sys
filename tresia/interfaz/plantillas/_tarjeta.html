@@ -111,9 +111,10 @@
   <p class="contexto">Tres investigadores estudiarán el caso en rondas; desde la segunda, cada uno ve lo que encontraron los otros.
     El resultado es una unión: lo que trae uno solo se conserva y se marca. Las especialidades del panel orientan la investigación
     y la sección «A quién consultar» del informe.</p>
-  {% if t.de_idea %}<p class="mensaje ok">Formulario rellenado con la ficha de tu idea. Revísalo y completa lo que falte: nada avanza sin tu confirmación.</p>{% endif %}
+  {% if t.de_idea %}<p class="mensaje ok">Formulario rellenado con la ficha de tu idea{% if t.propuesta %}; lo que faltaba lo propuso un investigador{% endif %}. Revísalo, sobre todo el panel: nada avanza sin tu confirmación.</p>{% endif %}
   {% if not t.propuesta %}
-  <details class="enmienda"{% if not t.valores %} open{% endif %}><summary>Pedir una propuesta de ficha y de panel</summary>
+  {% if t.sin_panel %}<p class="mensaje aviso">Tu idea se preparó sin expertos. Escríbelos abajo, en «Panel», o pide que los proponga un investigador: es una llamada y no cambia lo que ya aprobaste. Si quieres elegir los modelos, hazlo antes de pedirla.</p>{% endif %}
+  <details class="enmienda"{% if not t.valores or t.sin_panel %} open{% endif %}><summary>{{ "Pedir una propuesta de expertos" if t.sin_panel else "Pedir una propuesta de ficha y de panel" }}</summary>
     <form method="post" action="/e/{{ id }}/accion/explorar_propuesta" class="apilado">
       {{ control() }}
       <label>Qué quieres averiguar, con tus palabras (opcional) <textarea name="planteamiento" rows="3">{{ t.planteamiento }}</textarea></label>
@@ -122,7 +123,8 @@
       <button class="secundario">Pedir propuesta</button>
     </form>
   </details>
-  {% else %}<p class="mensaje ok">Propuesta del investigador cargada abajo. Corrígela: nada avanza sin tu confirmación.</p>{% endif %}
+  {% elif not t.de_idea %}<p class="mensaje ok">Propuesta del investigador cargada abajo. Corrígela: nada avanza sin tu confirmación.</p>{% endif %}
+  {% set general = t.valores.ambito == "general" %}
   <form method="post" action="/e/{{ id }}/accion/explorar_ficha" class="apilado">
     {{ control() }}
     <fieldset>
@@ -133,15 +135,15 @@
         Otro (negocio, proyecto, decisión...): los modelos buscan en la web y el informe habla de opciones y proyectos comparables.</label>
     </fieldset>
     <label>Pregunta: qué quieres averiguar <textarea name="pregunta" rows="2" required>{{ t.valores.pregunta }}</textarea></label>
-    <label>Hechos clave: cronología, hallazgos, resultados (uno por línea) <textarea name="hechos" rows="6">{{ t.valores.hechos }}</textarea></label>
-    <label>Diagnósticos o explicaciones ya descartados, y cómo (uno por línea) <textarea name="descartado" rows="4">{{ t.valores.descartado }}</textarea></label>
-    <label>Tratamientos o soluciones ya probados y su resultado (uno por línea) <textarea name="probado" rows="4">{{ t.valores.probado }}</textarea></label>
-    <label>Especialistas ya consultados (uno por línea) <textarea name="consultados" rows="3">{{ t.valores.consultados }}</textarea></label>
-    <label>Restricciones: viajes, coste, contraindicaciones... (una por línea) <textarea name="restricciones" rows="3">{{ t.valores.restricciones }}</textarea></label>
+    <label>{{ "Hechos clave: situación, alternativas, datos (uno por línea)" if general else "Hechos clave: cronología, hallazgos, resultados (uno por línea)" }} <textarea name="hechos" rows="6">{{ t.valores.hechos }}</textarea></label>
+    <label>{{ "Opciones o explicaciones ya descartadas, y por qué (una por línea)" if general else "Diagnósticos o explicaciones ya descartados, y cómo (uno por línea)" }} <textarea name="descartado" rows="4">{{ t.valores.descartado }}</textarea></label>
+    <label>{{ "Lo que ya se probó y su resultado (uno por línea)" if general else "Tratamientos o soluciones ya probados y su resultado (uno por línea)" }} <textarea name="probado" rows="4">{{ t.valores.probado }}</textarea></label>
+    <label>{{ "Expertos ya consultados (uno por línea)" if general else "Especialistas ya consultados (uno por línea)" }} <textarea name="consultados" rows="3">{{ t.valores.consultados }}</textarea></label>
+    <label>{{ "Restricciones: dinero, tiempo, lugar, fuera de alcance... (una por línea)" if general else "Restricciones: viajes, coste, contraindicaciones... (una por línea)" }} <textarea name="restricciones" rows="3">{{ t.valores.restricciones }}</textarea></label>
     <label>Supuestos críticos (uno por línea): lo que tiene que ser cierto
       <textarea name="supuestos" rows="4">{{ t.valores.supuestos or "" }}</textarea>
       <small>Escribe «supuesto | Sería falso si: condición». El consejo dirá de cada uno si cae, se sostiene o queda abierto.</small></label>
-    <label>Panel de especialidades: «Especialidad: por qué», una por línea <textarea name="panel" rows="5" required>{{ t.valores.panel }}</textarea>
+    <label>{{ "Panel de expertos: «Experto: qué debe mirar», uno por línea" if general else "Panel de especialidades: «Especialidad: por qué», una por línea" }} <textarea name="panel" rows="5" required>{{ t.valores.panel }}</textarea>
       <small>Cada línea opina por separado. Si pones varios expertos en la misma línea, opinarán como uno solo.</small></label>
     <label>Rondas de investigación (1 a {{ t.max_rondas }}; cada ronda son 3 llamadas a modelos)
       <input name="rondas" type="number" min="1" max="{{ t.max_rondas }}" value="{{ t.valores.rondas or t.rondas_defecto }}"></label>

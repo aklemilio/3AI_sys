@@ -260,6 +260,11 @@ def responder_encuadre(run: Ejecucion, respuestas: dict, configuracion: dict | N
 
 
 # --- línea base ---------------------------------------------------------------------------
+def sin_linea_base(run: Ejecucion) -> bool:
+    """Al partir de una idea no se pide: sin ella no se puede hablar de novedad."""
+    return run.existe("linea_base.json") and not run.leer("linea_base.json").get("opciones")
+
+
 def registrar_linea_base(run: Ejecucion, opciones: list[str], origen: str = "dueno") -> list[dict]:
     """Opciones obvias escritas antes de la fase A (por el dueño o el verificador)."""
     lista = [{"id": f"L{i:02d}", "name": o.strip()} for i, o in enumerate(opciones, 1) if o.strip()]

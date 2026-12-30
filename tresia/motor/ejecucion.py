@@ -86,10 +86,21 @@ def _escribir_atomico(ruta: Path, contenido: str) -> None:
             time.sleep(0.02 * (1 + intento // 10))
 
 
+def _leer_con_paciencia(ruta: Path) -> str:
+    """Windows niega la lectura en el instante en que otro hilo reemplaza el archivo: se reintenta un momento."""
+    for intento in range(20):
+        try:
+            return ruta.read_text(encoding="utf-8")
+        except PermissionError:
+            if intento == 19:
+                raise
+            time.sleep(0.02)
+
+
 class Ejecucion:
     def __init__(self, carpeta: Path):
         self.carpeta = Path(carpeta)
-        self.estado = json.loads((self.carpeta / "run.json").read_text(encoding="utf-8"))
+        self.estado = json.loads(_leer_con_paciencia(self.carpeta / "run.json"))
         # Ejecuciones creadas antes de que existiera una fase: la fase nueva no aplica o está pendiente.
         aplica = FASES_POR_TIPO[tipo_encargo(self.estado.get("config"))]
         for k in _CLAVES:

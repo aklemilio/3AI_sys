@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 
 from tresia.calculo.recuento import METODO
-from tresia.motor import consumo
+from tresia.motor import consumo, encuadre
 from tresia.motor.ejecucion import FASES, Ejecucion
 
 
@@ -418,15 +418,16 @@ def generar_informe(run: Ejecucion) -> str:
         filas.append(["Fase A", f"{fase_a.get('opciones')} opciones ({fase_a.get('sin_ia')} sin IA); "
                                 f"{fase_a.get('fuentes_citadas')} fuentes citadas; {fase_a.get('avisos')} avisos"])
     if fusion:
-        filas.append(["Fusión", f"{fusion.get('grupos')} grupos; de ellos, {fusion.get('nuevos')} no estaban en la línea base "
-                                f"({fusion.get('novedad', 0):.0%}); Jaccard {fusion.get('jaccard')}; "
+        novedad = "" if encuadre.sin_linea_base(run) else (
+            f" de ellos, {fusion.get('nuevos')} no estaban en la línea base ({fusion.get('novedad', 0):.0%});")
+        filas.append(["Fusión", f"{fusion.get('grupos')} grupos;{novedad} Jaccard {fusion.get('jaccard')}; "
                                 f"aportes únicos {fusion.get('aportes_unicos')}"])
     if agr:
         filas.append(["Criba", f"{agr.get('opciones_evaluadas')} evaluadas; {agr.get('eliminadas')} eliminadas; "
                                f"{agr.get('con_desacuerdo')} con desacuerdo; {agr.get('opciones_nuevas_propuestas')} opciones nuevas"])
     if cartera:
         origenes = ", ".join(f"{n} {ORIGEN_LEGIBLE.get(o, o)}" for o, n in (cartera.get("por_origen") or {}).items())
-        nuevas = cartera.get("nuevas_frente_a_linea_base")
+        nuevas = None if encuadre.sin_linea_base(run) else cartera.get("nuevas_frente_a_linea_base")
         filas.append(["Cartera", f"{cartera.get('seleccionadas')} seleccionadas ({origenes}); "
                                  + (f"de ellas, {nuevas} no estaban en la línea base; " if nuevas is not None else "")
                                  + f"{cartera.get('archivadas')} archivadas (pueden volver)"

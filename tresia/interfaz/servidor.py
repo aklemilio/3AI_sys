@@ -29,7 +29,7 @@ from tresia.interfaz import ideas as I
 from tresia.interfaz import tarjetas as T
 from tresia.interfaz import vistas as V
 from tresia.interfaz.trabajo import Trabajos, ultimo_estado
-from tresia.motor import Ejecucion, anonimizacion, derivacion, fuentes_web, manual, modelos
+from tresia.motor import Ejecucion, anonimizacion, derivacion, encuadre, fuentes_web, manual, modelos
 from tresia.motor.ejecucion import FASES
 from tresia.motor.llamadas import Recursos, _anotar_aviso, fijar_nivel, marcar_solo_local, nivel, solo_local
 
@@ -281,7 +281,7 @@ class Manejador(BaseHTTPRequestHandler):
         if vista in ("resultados", "propuesta") and run.tipo_encargo == "explorar":
             return self._ir(f"/e/{ident}/informe")     # «Explorar opciones» no tiene cartera ni constructor
         if vista == "resultados":
-            return self._enviar(200, a.render("resultados.html", **comun, r=V.resultados(run)))
+            return self._enviar(200, a.render("resultados.html", **comun, r=V.resultados(run), sin_base=encuadre.sin_linea_base(run)))
         if vista == "propuesta":
             return self._enviar(200, a.render("propuesta.html", **comun, p=V.propuesta(run)))
         if vista in ("informe", "informe-real", "resumen", "resumen-real"):
