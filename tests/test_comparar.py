@@ -339,7 +339,7 @@ def test_botones_en_la_pagina(tmp_path, monkeypatch):
         base = f"http://127.0.0.1:{app.puerto}"
         url = f"{base}/e/{run.carpeta.name}"
         leer = lambda u: urllib.request.urlopen(u, timeout=10).read().decode("utf-8")                                  # noqa: E731
-        assert "que nadie pudo verificar" in leer(url) and "Completar la comprobación" not in leer(url)
+        assert "que nadie pudo confirmar" in leer(url) and "Completar la comprobación" not in leer(url)
         pagina = leer(url + "/fuentes")
         assert 'rel="noopener noreferrer"' in pagina and "La tarifa media fue de 0,12" in pagina
         x = W.para_abrir(run)[0]
@@ -445,3 +445,65 @@ def test_la_segunda_lectura_dentro_del_consejo(tmp_path, monkeypatch):
     assert flujo._comparar_fuentes(run, "comparar_fuentes_9", refs, refs, _rec(B=b)) is None and len(b.prompts) == 1
     W.terminar(run)
     assert run.existe(W.REPASO) and "por otra IA" in run.leer(W.ANEXO)
+
+
+# --- las «con problemas» también las revisa otra IA ---------------------------------------------------
+def _con_problemas(tmp_path, monkeypatch, pagina=PAGINA):
+    """Dos fuentes leídas en las que el verificador no encontró el dato."""
+    run, v = _con_fuentes(tmp_path, monkeypatch, 2), Compara()
+    v.veredicto = "not-supported"
+    web(monkeypatch, {"": pagina})
+    refs = [{**r, "usos": ["x"], "modelos": ["A"]} for r in run.leer(X.UNION)["referencias"] if r.get("datos")]
+    W.comprobar(run, refs)
+    C.comparar_ahora(run, refs, recursos(v))
+    return run, refs
+
+
+@pytest.mark.parametrize("juicio, estado", [
+    ({}, W.COMPROBADA),                                                       # la frase está en el texto del motor
+    ({"verdict": "partial"}, W.EN_PARTE),
+    ({"quote": "Una frase que el motor no tiene en su copia de la página."}, W.OTRA_IA),
+    ({"absence": True}, W.OTRA_IA),                                           # una ausencia no se prueba con una frase
+    ({"verdict": "not-supported", "quote": ""}, W.NO_LO_DICE), ({"opened": False}, W.NO_LO_DICE)])
+def test_una_falsa_alarma_se_corrige_con_la_otra_ia(tmp_path, monkeypatch, juicio, estado):
+    run, refs = _con_problemas(tmp_path, monkeypatch)
+    assert W.estado_de(W.registro(run), refs[0])["estado"] == W.NO_LO_DICE
+    b = Lector(juicio)
+    L.leer(run, "leer_x", refs, _rec(B=b))
+    e = W.estado_de(W.registro(run), refs[0])
+    assert e["estado"] == estado and len(b.prompts) == 1
+    assert bool(W.problemas(run, refs)) == (estado == W.NO_LO_DICE)
+    if estado == W.NO_LO_DICE:
+        assert "Otra IA" in W.etiqueta(e)
+    elif estado != W.OTRA_IA:
+        assert FRASE in C.detalle(e)[0]
+    if estado == W.EN_PARTE:
+        assert "Según la otra IA: x" in "\n".join(C.detalle(e))
+
+
+def test_una_direccion_rota_la_puede_leer_otra_ia(tmp_path, monkeypatch):
+    run = _con_fuentes(tmp_path, monkeypatch, 1)
+    web(monkeypatch, {"": http(404)})
+    refs = [{**r, "usos": ["x"], "modelos": ["A"]} for r in run.leer(X.UNION)["referencias"] if r.get("datos")]
+    W.comprobar(run, refs)
+    L.leer(run, "leer_x", refs, _rec(B=Lector()))
+    assert W.estado_de(W.registro(run), refs[0])["estado"] == W.OTRA_IA
+
+
+def test_las_que_siguen_con_problemas_se_pueden_marcar(tmp_path, monkeypatch):
+    v = Compara()
+    v.veredicto = "not-supported"
+    run, _, _, _ = _consejo(tmp_path, monkeypatch, v)
+    x = next(x for x in W.para_abrir(run) if x["dato"])
+    assert "no se encontró el dato" in x["motivo"]
+    W.marcar(run, x["url"], x["dato"], True)
+    assert "Comprobadas por ti: 1" in run.leer("resumen.md")
+    assert any(y["marca"] for y in W.para_abrir(run))                          # sigue en la lista, para poder quitar la marca
+
+
+def test_un_repaso_anterior_se_puede_completar(tmp_path, monkeypatch):
+    run, _ = _con_problemas(tmp_path, monkeypatch)
+    run.escribir(W.REPASO, {"fecha": "2026-12-30"})
+    assert not W.al_dia(run)
+    W._anotar_repaso(run)
+    assert W.al_dia(run) or not all(W.estado_de(W.registro(run), r) for r in W._citadas(run))

@@ -39,6 +39,7 @@ TOPE = 300                       # segundos para abrir todas; las que no dé tie
 CONTROL = "example.com"          # sitio público conocido, reservado para ejemplos y pruebas
 SILENCIOS = 2                    # veces que un sitio puede no responder antes de dejar de insistir
 MINIMO_TEXTO = 200               # menos que esto es una página vacía o que se dibuja con programas
+MINIMO_OTRA = 1000               # sin el título citado y con menos que esto, es un aviso o una portada, no otra página
 PARECIDO = 0.6                   # parte de las palabras del título citado que deben estar en la página
 BOE_API = "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/{}/{}"
 MAX_ARTICULOS = 6
@@ -59,6 +60,8 @@ ESTADOS = {
     OTRA_IA_PARTE: "otra IA leyó la página: apoya el dato solo en parte", OTRA_IA_NO: "otra IA leyó la página y no encontró el dato",
     ABRELA: "sin verificar: no se pudo leer", SIN_DIRECCION: "sin dirección", NO_PUBLICA: "dirección no válida; no se abrió"}
 FALLAN = (DESMENTIDA, DEROGADA, ROTA, NO_LO_DICE, OTRA_IA_NO, OTRA, NO_PUBLICA)
+REVISABLES = (ABRELA, ROTA, NO_LO_DICE, OTRA)      # puede ser un fallo de la lectura: las revisa otra IA y se pueden marcar
+VERSION_REPASO = 2               # 2: otra IA revisa también las «con problemas»
 DE_OTRA_IA = (OTRA_IA, OTRA_IA_PARTE, OTRA_IA_NO)
 REPASO = "investigacion/repaso.json"       # la comprobación automática se hizo entera
 LEIDAS = (LOCALIZADA, COMPROBADA, EN_PARTE, NO_LO_DICE)
@@ -249,6 +252,20 @@ def _boe(ident: str, titulos: list[str], url: str = "", datos: list[dict] | None
     return _r(LOCALIZADA, "Vigente según el BOE." + (f" De la norma se leyó solo: {leido}." if leido else ""), texto)
 
 
+def _ilegible(texto: str) -> bool:
+    """¿Es un archivo leído como si fuera una página (Word, EPUB, un comprimido)?"""
+    return texto.startswith("PK\x03\x04") or sum(ord(x) < 32 and x not in "\n\t\r\f" for x in texto) > len(texto) / 100
+
+
+def _no_reconocida(leido: str) -> dict:
+    """La página abrió sin el título citado: puede ser otra, o no haberse podido leer."""
+    if _ilegible(leido):
+        return _r(ABRELA, "Es un archivo que el motor no sabe leer.")
+    if len(normalizar(leido)) < MINIMO_OTRA:
+        return _r(ABRELA, "La página solo trajo un aviso o una portada.")
+    return _r(OTRA, "La página abre, pero no se encuentra el título citado.", leido)
+
+
 def comprobar_una(url: str, titulos: list[str], datos_: list[dict] | None = None) -> dict:
     try:
         limpia = limpiar(url)
@@ -290,7 +307,7 @@ def comprobar_una(url: str, titulos: list[str], datos_: list[dict] | None = None
     if len(texto) < MINIMO_TEXTO:
         return _r(ABRELA, "La página no trae texto que el motor pueda leer.")
     if not _coincide(titulos, texto):
-        return _r(OTRA, "La página abre, pero no se encuentra el título citado.", leido)
+        return _no_reconocida(leido)
     return _r(LOCALIZADA, "", leido)
 
 
@@ -378,7 +395,28 @@ def comprobar(run: Ejecucion, referencias: list[dict], repetir: bool = False) ->
     return hechas
 
 
+def _corregir_ilegibles(run: Ejecucion) -> None:
+    """Las que versiones anteriores dieron por «otra página» sin haber podido leerlas."""
+    hechas = registro(run)
+    for u, e in hechas.items():
+        if OTRA in (e["estado"], e.get("abierta")) and e["estado"] != COMPROBADA and e.get("texto"):
+            if (r := _no_reconocida(run.leer(e["texto"])))["estado"] == ABRELA:
+                hechas[u] = {**r, **{k: e[k] for k in ("marcas", "otra_ia") if e.get(k)}}
+    run.escribir(REGISTRO, hechas)
+
+
 def estado_de(hechas: dict[str, dict], r: dict) -> dict:
+    """Estado de una referencia, contando las marcas de quien la abrió."""
+    e = sin_marcas(hechas, r)
+    if not e or not direccion(r):
+        return e
+    marcas = [e.get("marcas", {}).get(d) for d in datos_propios(r) or [""]]
+    if any(m and not m["dice"] for m in marcas):
+        return {**e, "estado": DESMENTIDA, "motivo": ""}
+    return {**e, "estado": CONFIRMADA, "motivo": ""} if all(marcas) else e
+
+
+def sin_marcas(hechas: dict[str, dict], r: dict) -> dict:
     """Estado de una referencia; ``{}`` si tiene dirección y no se ha intentado abrir. Dos referencias
     pueden citar la misma página para datos distintos: cada una responde solo del suyo."""
     from tresia.motor import comparar
@@ -394,24 +432,23 @@ def estado_de(hechas: dict[str, dict], r: dict) -> dict:
         e = {**e, "comparacion": juzgados, "estado": comparar.estado(base, juzgados) if juzgados else base}
     if e.get("abierta") == OTRA and e["estado"] != OTRA:
         e = {**e, "motivo": ""}                   # el título no coincidía, pero la página dice el dato
-    if e["estado"] == ABRELA and e.get("otra_ia"):
-        e = {**e, **_segun_otra_ia([d for d in e["otra_ia"] if not suyos or d["dato"] in suyos], e["motivo"])}
-    marcas = [e.get("marcas", {}).get(d) for d in suyos or [""]]
-    if any(m and not m["dice"] for m in marcas):
-        return {**e, "estado": DESMENTIDA, "motivo": ""}
-    return {**e, "estado": CONFIRMADA, "motivo": ""} if all(marcas) else e
+    if e["estado"] in REVISABLES and (leidos := [d for d in e.get("otra_ia") or [] if not suyos or d["dato"] in suyos]):
+        e = {**e, "otra_ia": leidos, **_segun_otra_ia(leidos, e)}
+    return e
 
 
-def _segun_otra_ia(leidos: list[dict], motivo: str) -> dict:
-    """El estado que da la segunda lectura. Si no pudo leerla, la fuente sigue sin verificar."""
+def _segun_otra_ia(leidos: list[dict], e: dict) -> dict:
+    """El estado que da la segunda lectura. Si no confirma el dato, la fuente se queda como estaba."""
     r = {d["resultado"] for d in leidos}
     if r == {"si"}:
         return {"estado": OTRA_IA, "motivo": ""}
     if r & {"si", "en_parte"}:
         return {"estado": OTRA_IA_PARTE, "motivo": ""}
-    if {d["resultado"] for d in leidos if not d.get("general")} == {"no"}:
+    no = {d["resultado"] for d in leidos if not d.get("general")} == {"no"}
+    if no and e["estado"] in (ABRELA, ROTA):
         return {"estado": OTRA_IA_NO, "motivo": ""}
-    return {"estado": ABRELA, "motivo": f"{motivo} Otra IA tampoco pudo confirmarla.".strip()}
+    dice = "Otra IA también la leyó y no encontró el dato." if no else "Otra IA tampoco pudo confirmarla."
+    return {"motivo": f"{e.get('motivo', '')} {dice}".strip()}
 
 
 def datos_propios(r: dict) -> list[str]:
@@ -483,6 +520,7 @@ def generar_anexo(run: Ejecucion, recursos=None) -> str:
     if (problema := problema_de_red()):
         raise ValueError(problema)
     citadas = _citadas(run)
+    _corregir_ilegibles(run)
     comprobar(run, citadas, repetir=run.existe(ANEXO))
     if recursos is not None:
         comparar.comparar_ahora(run, citadas, recursos)
@@ -506,7 +544,11 @@ def _anotar_repaso(run: Ejecucion) -> None:
     from tresia.motor import comparar
     hechas = registro(run)
     if all(estado_de(hechas, r) for r in _citadas(run)) and not comparar.sin_respuesta(run):
-        run.escribir(REPASO, {"fecha": _ahora()})
+        run.escribir(REPASO, {"fecha": _ahora(), "version": VERSION_REPASO})
+
+
+def al_dia(run: Ejecucion) -> bool:
+    return run.existe(REPASO) and run.leer(REPASO).get("version", 1) >= VERSION_REPASO
 
 
 def _rehacer_informe(run: Ejecucion) -> bool:
@@ -551,8 +593,8 @@ def _escribir_anexo(run: Ejecucion, citadas: list[dict]) -> tuple[str, dict]:
               + ("«Comprobada» quiere decir que una frase literal de la fuente apoya el dato, **no que sea cierto ni que se aplique "
                  "a tu caso**." if any("comparacion" in e for e in hechas.values()) else
                  "Comprueba que la fuente existe y es la que dice ser, **no que diga lo que el informe le atribuye**.")
-              + " Las que no pudo leer las abrió otra IA, distinta de la que las citó; eso vale menos, porque el motor no puede "
-              "confirmar la frase.", "",
+              + " Las que no pudo leer o parecían fallar las revisó otra IA, distinta de la que las citó. Si el motor encuentra la frase "
+              "que copió, la fuente queda «comprobada»; si no puede buscarla, «confirmada por otra IA», que vale menos.", "",
               "| Resultado | Fuentes |", "|---|---|",
               *([f"| Comprobadas con una frase de la fuente | {len(grupos[COMPROBADA])} |",
                  f"| Lo dicen solo en parte | {len(grupos[EN_PARTE])} |"] if any("comparacion" in e for e in hechas.values()) else []),
@@ -569,7 +611,7 @@ def _escribir_anexo(run: Ejecucion, citadas: list[dict]) -> tuple[str, dict]:
                        "limite el acceso desde algunos países.", (ABRELA,))
     lineas += seccion("Sin dirección", "El modelo no dio enlace. Búscalas por el título antes de usarlas.", (SIN_DIRECCION,))
     lineas += seccion("Comprobadas por ti", "Las abriste y dicen el dato.", (CONFIRMADA,))
-    lineas += seccion("Confirmadas por otra IA", "El motor no pudo leerlas. Las abrió una IA distinta de la que las citó y copió la "
+    lineas += seccion("Confirmadas por otra IA", "El motor no pudo leerlas o no encontró el dato. Las abrió una IA distinta de la que las citó y copió la "
                        "frase, que el motor no puede comprobar.", (OTRA_IA, OTRA_IA_PARTE))
     lineas += seccion("Lo dicen solo en parte", "Dicen algo parecido, más débil o para otro caso.", (EN_PARTE,))
     lineas += seccion("Comprobadas", "Una frase de la fuente apoya el dato.", (COMPROBADA,))
@@ -582,24 +624,24 @@ def _escribir_anexo(run: Ejecucion, citadas: list[dict]) -> tuple[str, dict]:
 
 # --- lo que abre el dueño -------------------------------------------------------------------------
 def para_abrir(run: Ejecucion) -> list[dict]:
-    """Lo que nadie pudo verificar y sostiene una propuesta del resumen (o el informe, si no hay resumen),
+    """Lo que nadie pudo confirmar (sin leer o con problemas) y sostiene una propuesta del resumen (o el informe, si no hay resumen),
     con la marca del dueño si ya lo abrió. El resto está en el anexo."""
     from tresia.motor import sintesis
     hechas, salida = registro(run), {}
     con_resumen = run.existe(sintesis.RESUMEN)
     for r in _citadas(run):
-        e = hechas.get(direccion(r)) or {}
-        if e.get("estado") != ABRELA or (con_resumen and not any(x.startswith("resumen") for x in r["donde"])):
+        e = sin_marcas(hechas, r)
+        if e.get("estado") not in (*REVISABLES, OTRA_IA_PARTE, OTRA_IA_NO) or (con_resumen and not any(x.startswith("resumen") for x in r["donde"])):
             continue
         otra = {d["dato"]: d["resultado"] for d in e.get("otra_ia") or []}
+        hallados = {d["dato"] for d in e.get("comparacion") or [] if d["resultado"] in ("si", "en_parte")}
         for d in datos_propios(r) or [""]:
             leido = {otra.get(d)} if d else set(otra.values())
-            if leido & {"si", "en_parte"}:
+            if leido & {"si", "en_parte"} or d in hallados:
                 continue
             x = salida.setdefault((direccion(r), d), {
                 "url": direccion(r), "titulo": r.get("title") or direccion(r), "donde": [], "dato": d, "usos": [],
-                "motivo": e.get("motivo", "") + (" Otra IA la leyó y no encontró el dato." if leido == {"no"} else
-                                                 " Otra IA tampoco pudo confirmarla." if otra else ""), "marca": e.get("marcas", {}).get(d)})
+                "motivo": e.get("motivo") or ESTADOS[e["estado"]].capitalize() + ".", "marca": e.get("marcas", {}).get(d)})
             x["donde"] += [y for y in r["donde"] if y not in x["donde"]]
             x["usos"] += [y for y in r["usos"] if y not in x["usos"]]
     return [{**x, "donde": ", ".join(x["donde"]), "usos": x["usos"][:2]} for x in salida.values()]
@@ -608,7 +650,7 @@ def para_abrir(run: Ejecucion) -> list[dict]:
 def marcar(run: Ejecucion, url: str, dato_: str, dice: bool | None) -> None:
     """El dueño abrió la fuente: lo dice, no lo dice, o quita su marca (``None``). Un informe aprobado no cambia."""
     if not any(x["url"] == url and x["dato"] == dato_ for x in para_abrir(run)):
-        raise ValueError("Esa fuente no está en la lista de las que tienes que abrir tú.")
+        raise ValueError("Esa fuente no está en la lista de las que nadie pudo confirmar.")
     hechas = registro(run)
     marcas = hechas[url].setdefault("marcas", {})
     marcas.pop(dato_, None)

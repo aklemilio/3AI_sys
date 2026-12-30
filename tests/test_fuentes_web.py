@@ -37,7 +37,7 @@ def http(codigo):
 
 
 @pytest.mark.parametrize("respuesta, estado", [
-    (PAGINA, W.LOCALIZADA), (PAGINA.replace("autoconsumo colectivo", "otra cosa"), W.OTRA), (http(404), W.ROTA), (http(410), W.ROTA),
+    (PAGINA, W.LOCALIZADA), (PAGINA.replace("autoconsumo colectivo", "otra cosa") * 8, W.OTRA), (http(404), W.ROTA), (http(410), W.ROTA),
     (http(403), W.ABRELA), (http(500), W.ABRELA), (OSError("corte"), W.ABRELA), ("<html></html>", W.ABRELA),
     (("application/octet-stream", b"%PDF-1.7 roto"), W.ABRELA)])
 def test_estado_de_cada_pagina(monkeypatch, respuesta, estado):
@@ -83,6 +83,13 @@ def test_un_nombre_publico_que_lleva_a_la_red_local(monkeypatch):
     assert W.comprobar_una("http://example.org/x", ["x"])["estado"] == W.NO_PUBLICA
     with pytest.raises(W.NoPublica):                   # y tampoco siguiendo una redirección
         W._Redirecciones().redirect_request(None, None, 302, "", {}, "http://169.254.169.254/")
+
+
+def test_un_aviso_o_un_archivo_no_son_otra_pagina(monkeypatch):
+    aviso = "<p>Este proceso demora demasiado, es probable que su conexión esté muy lenta. " + "Vuelva a intentarlo más tarde. " * 8 + "</p>"
+    for cuerpo in (aviso, "PK\x03\x04\x14\x00\x06\x00" + "contenido comprimido \x01\x02 " * 100):
+        web(monkeypatch, {"": cuerpo})
+        assert W.comprobar_una("https://example.org/x", ["Ley 21.719 de protección de datos"])["estado"] == W.ABRELA
 
 
 def test_direccion_con_acentos():

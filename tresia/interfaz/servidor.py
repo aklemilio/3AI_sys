@@ -181,7 +181,7 @@ class Aplicacion:
                 "puede_elegir": E.puede(self, run),
                 "puede_fuentes": self.puede_comprobar_fuentes(run), "hay_fuentes": run.existe(fuentes_web.ANEXO),
                 "fuentes_tuyas": len([x for x in fuentes_web.para_abrir(run) if not x["marca"]]) if self.puede_comprobar_fuentes(run) else 0,
-                "fuentes_al_dia": run.existe(fuentes_web.REPASO)}
+                "fuentes_al_dia": fuentes_web.al_dia(run)}
 
     @staticmethod
     def puede_comprobar_fuentes(run: Ejecucion) -> bool:
