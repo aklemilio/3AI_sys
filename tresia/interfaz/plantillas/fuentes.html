@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Fuentes · {{ nombre }}{% endblock %}
 {% block cabeza %}{% if trabajando %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block volver %}<a href="/e/{{ id }}">← Volver a la ejecución</a>{% endblock %}
 {% block contenido %}
 {% if trabajando %}<h1>Comprobación de las fuentes</h1>
 <p class="mensaje trabajo"><span class="girando" aria-hidden="true"></span> El motor está abriendo las direcciones citadas. Tarda uno o dos minutos; si también compara los datos, varios más. La página se actualiza sola.</p>
@@ -22,5 +23,5 @@
     <button class="secundario" name="dice" value="no">No lo dice</button>{% endif %}</form>
 </div>{% endfor %}</section>{% endif %}
 {% if html %}<article class="documento">{{ html }}</article>{% endif %}
-{% else %}<h1>Comprobación de las fuentes</h1><p>Todavía no se ha hecho. <a href="/e/{{ id }}">Volver a la ejecución</a></p>{% endif %}
+{% else %}<h1>Comprobación de las fuentes</h1><p>Todavía no se ha hecho.</p>{% endif %}
 {% endblock %}

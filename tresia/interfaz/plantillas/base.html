@@ -31,7 +31,10 @@
 {% if mensajes %}
   {% for tipo, texto in mensajes %}<p class="mensaje {{ tipo }}" role="status">{{ texto }}</p>{% endfor %}
 {% endif %}
+{% set vuelta %}{% block volver %}{% endblock %}{% endset %}{% set vuelta = vuelta|trim %}
+{% if vuelta %}<p class="volver no-imprimir">{{ vuelta }}</p>{% endif %}
 {% block contenido %}{% endblock %}
+{% if vuelta %}<p class="volver no-imprimir">{{ vuelta }}</p>{% endif %}
 </main>
 </body>
 </html>

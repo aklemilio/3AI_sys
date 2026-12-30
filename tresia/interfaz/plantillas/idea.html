@@ -2,8 +2,8 @@
 {% block titulo %}{{ titulo }} · Tres IA{% endblock %}
 {% block cabeza %}{% if trabajando %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% macro control() %}<input type="hidden" name="_t" value="{{ token }}"><input type="hidden" name="turno" value="{{ estado.turnos }}">{% endmacro %}
+{% block volver %}<a href="/ideas">← Todas las ideas</a>{% endblock %}
 {% block contenido %}
-<p><a href="/ideas">← Todas las ideas</a></p>
 <h1>{{ titulo }}</h1>
 <p class="contexto">{{ tipo }}{% if tipo_id == "validar" %} (el consejo la investiga en la web y la revisan expertos){% endif %}.</p>
 

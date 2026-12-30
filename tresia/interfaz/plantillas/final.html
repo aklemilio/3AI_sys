@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}{{ nombre }} - informe final{% endblock %}
+{% block volver %}<a href="/e/{{ id }}/informe{{ "-real" if real }}">← Volver al informe</a>{% endblock %}
 {% block contenido %}
 <div class="no-imprimir">
 {% if anonimizada %}<p class="mensaje aviso">{% if real %}<strong>Con los datos reales.</strong> No copies este PDF en ningún modelo ni lo compartas.
