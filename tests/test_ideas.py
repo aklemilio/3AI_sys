@@ -92,16 +92,15 @@ def test_de_la_idea_a_la_ejecucion(web):
     _, pagina = enviar(web, ident, "aprobar", formulario(pagina) | {"motivo": "Quiero verla ya"})
     assert "Lanzar al consejo" in pagina and "Quiero verla ya" in pagina
 
-    destino, pagina = enviar(web, ident, "lanzar", {"datos_reales": "no"})
+    destino, pagina = enviar(web, ident, "lanzar", {"datos_reales": "no", "modo": "manual"})
     run = Ejecucion.abrir(app.base / destino.removeprefix("/e/"))
     app.trabajos.esperar(run.carpeta)
-    assert run.tipo_encargo == "mejorar" and run.estado["nombre"] == "Recordatorios de vacunas"
+    assert run.tipo_encargo == "explorar" and run.estado["nombre"] == "Recordatorios de vacunas"
     [m] = encuadre.materiales(run)
     assert m["etiqueta"] == "objeto" and "Pagarían por ello" in run.leer(f"materiales/{m['archivo']}")
     assert f'href="/i/{ident}"' in c.get(destino)[1] and destino in c.get(f"/i/{ident}")[1]
-    c.post(f"{destino}/accion/cerrar_ingesta")
-    app.trabajos.esperar(run.carpeta)
-    pagina = c.get(destino)[1]
+    pagina = c.get(destino)[1]                                                # sin pasar por la ingesta ni la línea base
+    assert "Cerrar la ingesta" not in pagina and 'value="general" checked' in pagina
     assert "rellenado con la ficha de tu idea" in pagina and "Menos de 20 € al mes" in pagina
     from tresia.motor.informe import generar_informe
     informe = generar_informe(Ejecucion.abrir(run.carpeta))

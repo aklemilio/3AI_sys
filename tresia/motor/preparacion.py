@@ -84,6 +84,9 @@ POR_TIPO = {
     "validar": [
         ("alternativas", "Alternativas actuales o competencia", "What people use instead today, and who else offers it."),
         ("primer_paso", "Primer paso posible", "The first small step that could be taken to test the idea."),
+        ("especialidades", "Expertos que deberían opinar",
+         "Which kinds of experts should review this idea (market, legal, money, the people who would use it...). "
+         "Write one kind of expert per line, as «Expert: what to look at», never several on the same line."),
     ],
     "estudiar": [
         ("preocupacion", "Qué preocupa", "What worries the person about the document."),
@@ -110,11 +113,10 @@ AVISO_PRIVACIDAD = ("Lo que escribas aquí se envía a un modelo en la nube. No 
                     "profesionales se tapan antes de enviar.")
 
 
-# «Validar una idea» existe en la preparación aunque todavía no sea un tipo de encargo propio:
-# se lanza al consejo como «Mejorar un documento», con la ficha de la idea como objeto
-# (decisión del dueño, 21 dic 2026).
+# «Validar una idea» se lanza como investigación de un caso no médico: busca en la web, la revisan
+# expertos y se comprueban las fuentes (decisión del dueño, 30 dic 2026; antes, «Mejorar un documento»).
 TIPOS_PREPARACION = {"validar": "Validar una idea", **TIPOS_ENCARGO}
-TIPO_DE_EJECUCION = {"validar": "mejorar"}
+TIPO_DE_EJECUCION = {"validar": "explorar"}
 
 
 def tipos_disponibles() -> dict[str, str]:
@@ -165,6 +167,9 @@ class Idea:
         self.carpeta = Path(carpeta)
         self.estado = json.loads((self.carpeta / "idea.json").read_text(encoding="utf-8"))
         self.cerrojo = threading.RLock()
+        for a in apartados(self.tipo):       # ideas empezadas antes de que existiera un apartado
+            self.estado["apartados"].setdefault(a["id"], {
+                "estado": NO_APLICA if self.estado["fase"] == "aprobada" else FALTA, "cita": "", "nota": ""})
 
     @classmethod
     def crear(cls, base: Path, texto: str, tipo: str = "validar", nivel: str = "normal",
@@ -224,7 +229,7 @@ def _aviso_tapados(tapados: list[str]) -> dict:
 
 
 # --- turno del entrevistador ---------------------------------------------------------------
-_TIPO_EN_INGLES = {"validar": "validate an idea and route it", "mejorar": "improve an existing document",
+_TIPO_EN_INGLES = {"validar": "validate an idea: a council will research it on the web and experts will review it", "mejorar": "improve an existing document",
                    "explorar": "explore options for an unsolved problem"}
 
 def componer_turno(idea: Idea) -> str:
@@ -517,6 +522,17 @@ def reabrir(idea: Idea) -> None:
         idea.guardar()
 
 
+def desconocidos(ficha: dict) -> list[str]:
+    """Los apartados que la persona dijo no saber y siguen vacíos. Si después se escribió algo en
+    ellos, ya no se presentan al consejo como desconocidos."""
+    ids: dict[str, set] = {}
+    for tipo in POR_TIPO:
+        for a in apartados(tipo):
+            ids.setdefault(a["nombre"], set()).add(a["id"])
+    extra = ficha.get("adicionales") or {}
+    return [n for n in ficha.get("desconocidos") or [] if not any(ficha.get(i) or extra.get(i) for i in ids.get(n, ()))]
+
+
 def ficha_en_markdown(idea: Idea, ficha: dict) -> str:
     partes = [f"# {ficha.get('titulo') or 'Ficha de la idea'}", ""]
 
@@ -537,7 +553,7 @@ def ficha_en_markdown(idea: Idea, ficha: dict) -> str:
     seccion(nombres["ya_probado"], vinetas(ficha.get("ya_probado") or []))
     for k, v in (ficha.get("adicionales") or {}).items():
         seccion(nombres.get(k, k), v)
-    seccion("Desconocidos declarados", vinetas(ficha.get("desconocidos") or []))
+    seccion("Desconocidos declarados", vinetas(desconocidos(ficha)))
     prep = ficha.get("preparacion") or {}
     if prep.get("estado") and prep["estado"] != LISTA:
         seccion("Estado de la preparación",
@@ -549,9 +565,10 @@ def ficha_en_markdown(idea: Idea, ficha: dict) -> str:
 # --- paso a la ficha del encargo (determinista, sin modelo) ------------------------------------
 def valores_para_encargo(ficha: dict, tipo: str) -> dict:
     """Valores del formulario de la ficha del encargo. Mismas claves que el encuadre asistido
-    («mejorar» y «validar», que se lanza como «mejorar») o que la propuesta del panel
-    («explorar»). Los números no se rellenan."""
+    («mejorar») o que la propuesta del panel («explorar» y «validar», que se lanza como
+    investigación). Los números no se rellenan."""
     lineas = lambda xs: "\n".join(x for x in xs or [] if x)  # noqa: E731
+    con = lambda nombre, x: f"{nombre}: {x}" if x else ""  # noqa: E731
     extra = ficha.get("adicionales") or {}
     if tipo == "explorar":
         valores = {
@@ -563,13 +580,15 @@ def valores_para_encargo(ficha: dict, tipo: str) -> dict:
         }
     elif tipo == "validar":
         valores = {
-            "objetivo": ficha.get("exito", ""),
-            "objeto_a_validar": ficha.get("propuesta", ""),
-            "restricciones": lineas(ficha.get("restricciones")),
-            "hechos_conocidos": lineas([ficha.get("problema", ""), *(ficha.get("ya_probado") or []),
-                                        extra.get("alternativas", "")]),
-            "cobertura_obligatoria": "; ".join(x for x in [ficha.get("exito", ""), extra.get("primer_paso", "")] if x),
-            "prohibiciones": "; ".join(ficha.get("fuera_de_alcance") or []),
+            "ambito": "general",
+            "pregunta": f"{PREGUNTA_DE_VALIDAR} La idea: {ficha['propuesta']}" if ficha.get("propuesta") else "",
+            "hechos": lineas([ficha.get("problema", ""), con("Alternativas actuales", extra.get("alternativas")),
+                              con("Primer paso posible", extra.get("primer_paso")),
+                              con("Qué demostraría que funciona", ficha.get("exito"))]),
+            "probado": lineas(ficha.get("ya_probado")),
+            "restricciones": lineas([*(ficha.get("restricciones") or []),
+                                     *(con("Fuera de alcance", x) for x in ficha.get("fuera_de_alcance") or [])]),
+            "panel": extra.get("especialidades", ""),
         }
     else:
         valores = {
@@ -586,13 +605,18 @@ def valores_para_encargo(ficha: dict, tipo: str) -> dict:
     return {k: v for k, v in valores.items() if v}
 
 
+PREGUNTA_DE_VALIDAR = ("¿Puede funcionar esta idea, quién la usaría y quién la pagaría, qué hay ya parecido "
+                       "y qué habría que cambiar?")
+PEDIR_PANEL = ("No es un caso médico: quiero validar la idea de los materiales. Propón de 3 a 5 tipos de experto para "
+               "revisarla (por ejemplo mercado, legal, dinero o quienes la usarían), cada uno con lo que debe mirar en esta idea.")
 VALORES_IDEA = "encuadre_idea.json"       # fuera de encuadre/: sigue valiendo al reabrir desde el encuadre
 
 
-def lanzar(idea: Idea, base: Path, modo: str = "automatico", nivel: str = "") -> Ejecucion:
+def lanzar(idea: Idea, base: Path, modo: str = "automatico", nivel: str = "", con_materiales: bool = False) -> Ejecucion:
     """Crea una ejecución del consejo a partir de la ficha aprobada, sin llamar a ningún modelo:
     la ficha entra como material «objeto a validar» y rellena el formulario del encuadre. La
-    ingesta queda abierta para añadir más materiales. Una idea puede lanzarse varias veces."""
+    ingesta se cierra sola, salvo que la persona quiera añadir materiales o haya un documento que
+    aportar («Mejorar un documento»). Una idea puede lanzarse varias veces."""
     from tresia.motor import encuadre
     if idea.estado["fase"] != "aprobada":
         raise ValueError("Aprueba la ficha de la idea antes de lanzarla al consejo.")
@@ -601,7 +625,7 @@ def lanzar(idea: Idea, base: Path, modo: str = "automatico", nivel: str = "") ->
     titulo = ficha.get("titulo") or "Idea sin título"
     run = Ejecucion.crear(base, titulo[:120], {"modo": modo, "nivel": nivel,
                                                "tipo_encargo": tipo_de_ejecucion(idea.tipo)})
-    encuadre.ingestar(run, "Ficha de la idea", "objeto", texto=idea.leer("ficha_idea.md"),
+    encuadre.ingestar(run, "Ficha de la idea", "objeto", texto=ficha_en_markdown(idea, ficha),
                       descripcion="Preparada y aprobada antes del consejo")
     run.escribir(VALORES_IDEA, valores_para_encargo(ficha, idea.tipo))
     prep = ficha.get("preparacion") or {}
@@ -610,6 +634,8 @@ def lanzar(idea: Idea, base: Path, modo: str = "automatico", nivel: str = "") ->
     run.guardar()
     run.registrar_decision("ingesta", "lanzar_idea", {
         "idea": titulo, "preparacion": LISTA_LEGIBLE[prep.get("estado", LISTA)], "motivo": prep.get("motivo", "")})
+    if run.tipo_encargo == "explorar" and not con_materiales:
+        encuadre.cerrar_ingesta(run)
     with idea.cerrojo:
         idea.estado["lanzamientos"].append({"fecha": _ahora(), "carpeta": run.carpeta.name, "nivel": nivel})
         idea.guardar()

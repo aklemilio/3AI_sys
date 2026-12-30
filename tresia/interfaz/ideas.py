@@ -313,7 +313,7 @@ def _lanzar(m, idea: P.Idea, f: dict):
     a = m.app
     modo = "manual" if f.get("modo") == "manual" or a.recursos is None else "automatico"
     nivel = f.get("nivel", "normal")
-    run = P.lanzar(idea, a.base, modo, nivel if nivel in a.niveles else "normal")
+    run = P.lanzar(idea, a.base, modo, nivel if nivel in a.niveles else "normal", f.get("materiales") == "si")
     # Una idea relanzada en el mismo nivel reutiliza los modelos que elegiste la vez anterior.
     previa = idea.estado.get("modelos")
     vale = bool(previa and a.catalogo and previa["nivel"] == run.estado["config"]["nivel"]
@@ -321,7 +321,9 @@ def _lanzar(m, idea: P.Idea, f: dict):
     a.modelos_de_partida(run, previa if vale else None)
     if f.get("datos_reales") == "anonimizar":
         anonimizacion.marcar(run, True, "Elegido al lanzar la idea")
-    a.avisar(run.carpeta.name, "ok", "Ejecución creada con la ficha de tu idea. Añade más materiales si los tienes "
-                                     "y cierra la ingesta: el encuadre ya viene rellenado.")
+    abierta = not any(d["tipo"] == "ingesta_cerrada" for d in run.decisiones("ingesta"))
+    a.avisar(run.carpeta.name, "ok", "Ejecución creada con la ficha de tu idea. " + (
+        "Añade los materiales y cierra la ingesta: la ficha del caso ya viene rellenada." if abierta else
+        "La ficha del caso ya viene rellenada: revísala y confírmala para empezar."))
     a.trabajos.lanzar(run.carpeta)
     return m._ir(f"/e/{run.carpeta.name}")

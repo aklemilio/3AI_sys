@@ -33,7 +33,7 @@
         {% for v in f.medianas %}<td class="num">{{ v if v is not none else "—" }}</td>{% endfor %}
         {% if not f.medianas %}{% for c in r.criterios %}<td>—</td>{% endfor %}{% endif %}
         <td class="num"><strong>{{ f.total if f.total is not none else "—" }}</strong></td>
-        <td>{{ "Nueva" if f.nuevo else "En la línea base" }}</td>
+        <td>{{ "—" if sin_base else "Nueva" if f.nuevo else "En la línea base" }}</td>
         <td>{{ f.cartera or "" }}</td>
       </tr>
       {% if f.desacuerdo %}<tr class="desacuerdo"><td></td><td colspan="{{ r.criterios|length + 5 }}">Desacuerdo en: {{ f.desacuerdo|join(", ") }}</td></tr>{% endif %}
