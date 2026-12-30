@@ -4,11 +4,11 @@
 {% block volver %}<a href="/e/{{ id }}">← Volver a la ejecución</a>{% endblock %}
 {% block contenido %}
 {% if trabajando %}<h1>Comprobación de las fuentes</h1>
-<p class="mensaje trabajo"><span class="girando" aria-hidden="true"></span> Se están abriendo las direcciones, comparando los datos y leyendo con otra IA las que faltan. Puede tardar unos 15 minutos. La página se actualiza sola.</p>
+<p class="mensaje trabajo"><span class="girando" aria-hidden="true"></span> Se están abriendo las direcciones, comparando los datos y revisando con otra IA las que faltan o parecen fallar. Puede tardar unos 15 minutos. La página se actualiza sola.</p>
 {% elif html or tuyas %}
 {% if tuyas %}<h1>Comprobación de las fuentes</h1>
-<section id="tuyas"><h2>Las que nadie pudo verificar</h2>
-<p>Ni el motor ni otra IA pudieron confirmarlas, y sostienen una propuesta. Abre solo las que te importen y marca si dicen el dato.
+<section id="tuyas"><h2>Las que nadie pudo confirmar</h2>
+<p>No se pudieron leer o no se encontró el dato, y sostienen una propuesta. Abre solo las que te importen y marca si dicen el dato.
   Es opcional y queda registrado como comprobación tuya.
   Si el informe ya está aprobado, no cambia.</p>
 {% for x in tuyas %}<div class="tarjeta" id="t{{ loop.index }}">

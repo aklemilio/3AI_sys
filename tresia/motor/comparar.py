@@ -194,7 +194,7 @@ def sin_respuesta(run: Ejecucion) -> set[str]:
     hechas = W.registro(run)
     mapas = [f for f in (run.carpeta / "investigacion/comparar").glob("*.json") if not f.name.endswith(".cerrado.json")]
     return {m["url"] for f in mapas for m in run.leer(f"investigacion/comparar/{f.name}").values()
-            if "comparacion" not in hechas.get(m["url"], {})}
+            if (e := hechas.get(m["url"], {})).get("texto") and "comparacion" not in e}
 
 
 def cerrado(run: Ejecucion, paso: str) -> bool:
@@ -238,6 +238,8 @@ def detalle(e: dict, sangria: str = "  ") -> list[str]:
             salida.append(f"{sangria}- Dato: {d['dato'].rstrip('.')}. **{_OTRA[d['resultado']]}{':' if frase else '.'}**{frase}")
             if d.get("leida_en") and d["leida_en"].startswith(("https://", "http://")):
                 salida.append(f"{sangria}  - Leída en: {d['leida_en']}")
+            if d["resultado"] in (EN_PARTE, NO) and d.get("por_que"):
+                salida.append(f"{sangria}  - Según la otra IA: {' '.join(d['por_que'].split())}")
         return salida
     for d in e.get("comparacion") or [] if e.get("estado") not in (W.CONFIRMADA, W.DESMENTIDA) else []:
         if d.get("general") and d["resultado"] in (NO, SIN):
@@ -247,7 +249,7 @@ def detalle(e: dict, sangria: str = "  ") -> list[str]:
         salida.append(f"{sangria}- {'Se usa para' if d.get('general') else 'Dato'}: {d['dato'].rstrip('.')}. **{_TEXTO[d['resultado']]}"
                       f"{':' if frase else '.'}**{frase}")
         if d["resultado"] in (EN_PARTE, NO) and d.get("por_que"):
-            salida.append(f"{sangria}  - Según el verificador: {' '.join(d['por_que'].split())}")
+            salida.append(f"{sangria}  - Según {'la otra IA' if d.get('revisada') else 'el verificador'}: {' '.join(d['por_que'].split())}")
     return salida
 
 

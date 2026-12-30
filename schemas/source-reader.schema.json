@@ -17,6 +17,7 @@
      "read_at": {"type": ["string", "null"]},
      "verdict": {"enum": ["supports", "partial", "not-supported", "not-read"]},
      "quote": {"type": ["string", "null"]},
+     "absence": {"type": ["boolean", "null"]},
      "why": {"type": ["string", "null"]}
     }
    }

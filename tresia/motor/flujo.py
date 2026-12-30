@@ -57,16 +57,17 @@ def _fuentes_citadas(run: Ejecucion, vuelta: int, recursos) -> Estado | None:
 
 
 def _comparar_fuentes(run: Ejecucion, paso: str, abrir: list[dict], referencias: list[dict], recursos) -> Estado | None:
-    """El motor abre las direcciones, el verificador compara cada dato y otra IA lee las que falten."""
-    if comparar.cerrado(run, paso) or not fuentes_web.permitido(run):
+    """El motor abre las direcciones, el verificador compara cada dato y otra IA revisa las que falten o parezcan fallar."""
+    if not fuentes_web.permitido(run):
         return None
-    fuentes_web.comprobar(run, abrir)
-    if comparar.preparar(run, paso, referencias, comparar.TOPE if recursos is not None else comparar.TOPE_MANUAL) and (
-            e := _paso_con_modelo(run, paso, lambda r: None, recursos)):
-        e.detalle = "Comparar los datos con sus fuentes: " + e.detalle
-        return e
-    lectura.leer(run, paso.replace("comparar_", "leer_"), referencias, recursos)
-    comparar.cerrar(run, paso)
+    if not comparar.cerrado(run, paso):
+        fuentes_web.comprobar(run, abrir)
+        if comparar.preparar(run, paso, referencias, comparar.TOPE if recursos is not None else comparar.TOPE_MANUAL) and (
+                e := _paso_con_modelo(run, paso, lambda r: None, recursos)):
+            e.detalle = "Comparar los datos con sus fuentes: " + e.detalle
+            return e
+        comparar.cerrar(run, paso)
+    lectura.leer(run, paso.replace("comparar_", "leer_"), referencias, recursos)      # después: necesita saber cuáles fallan
     return None
 
 
