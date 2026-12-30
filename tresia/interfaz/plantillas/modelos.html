@@ -14,7 +14,7 @@
 <section class="tarjeta">
   <h2>Unas {{ estimacion.total }} llamadas al consejo</h2>
   <p>Cerca de {{ estimacion.por_modelo }} por modelo. {{ "Supone" if estimacion.supuesto else "Con tu ficha:" }} {{ estimacion.detalle }}.</p>
-  <p class="contexto">El verificador hace otras 10 a 35, según las fuentes y lo largo de los textos. No cuenta reintentos.</p>
+  <p class="contexto">El verificador hace otras 20 a 60, según las fuentes y lo largo de los textos. Si el caso no es médico, hay hasta unas 10 más para leer las fuentes que el motor no pueda abrir. No cuenta reintentos.</p>
 </section>
 
 <form method="post" action="/e/{{ id }}/modelos">

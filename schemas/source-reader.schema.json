@@ -1,0 +1,25 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "source-reader",
+ "title": "Segunda lectura de las fuentes que el motor no pudo leer (skills/source-reader/SKILL.md)",
+ "type": "object",
+ "required": ["checks"],
+ "properties": {
+  "checks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": ["source", "claim", "opened", "verdict"],
+    "properties": {
+     "source": {"type": ["string", "integer"]},
+     "claim": {"type": "string"},
+     "opened": {"type": "boolean"},
+     "read_at": {"type": ["string", "null"]},
+     "verdict": {"enum": ["supports", "partial", "not-supported", "not-read"]},
+     "quote": {"type": ["string", "null"]},
+     "why": {"type": ["string", "null"]}
+    }
+   }
+  }
+ }
+}

@@ -60,6 +60,8 @@ def leer_clave(definicion: dict) -> str | None:
 class AdaptadorGemini(Adaptador):
     """API de pago de Gemini (no la gratuita). La clave va en cabecera, no en la URL."""
 
+    lee_paginas = False     # busca, pero no abre la dirección que se le da, y se corta si copia texto
+
     def __init__(self, definicion: dict):
         super().__init__(definicion)
         self.modelo = definicion.get("modelo", "")

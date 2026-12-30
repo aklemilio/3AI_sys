@@ -181,7 +181,7 @@ class Aplicacion:
                 "puede_elegir": E.puede(self, run),
                 "puede_fuentes": self.puede_comprobar_fuentes(run), "hay_fuentes": run.existe(fuentes_web.ANEXO),
                 "fuentes_tuyas": len([x for x in fuentes_web.para_abrir(run) if not x["marca"]]) if self.puede_comprobar_fuentes(run) else 0,
-                "fuentes_sin_dato": self.puede_comprobar_fuentes(run) and not fuentes_web.con_dato(run)}
+                "fuentes_al_dia": run.existe(fuentes_web.REPASO)}
 
     @staticmethod
     def puede_comprobar_fuentes(run: Ejecucion) -> bool:
@@ -405,10 +405,7 @@ class Manejador(BaseHTTPRequestHandler):
             if (problema := fuentes_web.problema_de_red()):
                 a.avisar(ident, "error", problema)
                 return self._ir(f"/e/{ident}")
-            recursos = a.recursos_para(run) if f.get("comparar") else None
-            if f.get("comparar") and recursos is None:
-                a.avisar(ident, "error", "No hay modelos disponibles para comparar los datos.")
-                return self._ir(f"/e/{ident}")
+            recursos = a.recursos_para(run) if run.estado.get("config", {}).get("modo") != "manual" else None
             a.trabajos.lanzar(carpeta, lambda r: fuentes_web.generar_anexo(r, recursos))
             return self._ir(f"/e/{ident}/fuentes")
 

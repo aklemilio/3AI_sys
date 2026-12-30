@@ -4,11 +4,12 @@
 {% block volver %}<a href="/e/{{ id }}">← Volver a la ejecución</a>{% endblock %}
 {% block contenido %}
 {% if trabajando %}<h1>Comprobación de las fuentes</h1>
-<p class="mensaje trabajo"><span class="girando" aria-hidden="true"></span> El motor está abriendo las direcciones citadas. Tarda uno o dos minutos; si también compara los datos, varios más. La página se actualiza sola.</p>
+<p class="mensaje trabajo"><span class="girando" aria-hidden="true"></span> Se están abriendo las direcciones, comparando los datos y leyendo con otra IA las que faltan. Puede tardar unos 15 minutos. La página se actualiza sola.</p>
 {% elif html or tuyas %}
 {% if tuyas %}<h1>Comprobación de las fuentes</h1>
-<section id="tuyas"><h2>Las que tienes que abrir tú</h2>
-<p>El motor no pudo leerlas. Abre las que sostengan una decisión y marca si dicen el dato. Queda registrado como comprobación tuya.
+<section id="tuyas"><h2>Las que nadie pudo verificar</h2>
+<p>Ni el motor ni otra IA pudieron confirmarlas, y sostienen una propuesta. Abre solo las que te importen y marca si dicen el dato.
+  Es opcional y queda registrado como comprobación tuya.
   Si el informe ya está aprobado, no cambia.</p>
 {% for x in tuyas %}<div class="tarjeta" id="t{{ loop.index }}">
   <p>{% if x.url.startswith(("https://", "http://")) %}<a href="{{ x.url }}" target="_blank" rel="noopener noreferrer">{{ x.titulo }}</a>{% else %}{{ x.titulo }}{% endif %}
