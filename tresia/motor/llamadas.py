@@ -102,9 +102,9 @@ def ejecutar_ranura(run: Ejecucion, paso: str, ranura: str, adaptador: Adaptador
 
 
 def ejecutar_en_paralelo(run: Ejecucion, paso: str, asignacion: dict[str, tuple[Adaptador, str]],
-                         fichas: dict[str, str]) -> list[ResultadoRanura]:
+                         fichas: dict[str, str], a_la_vez: int = 0) -> list[ResultadoRanura]:
     """``asignacion``: ranura -> (adaptador, etiqueta del modelo). Fase A y criba."""
-    with ThreadPoolExecutor(max_workers=len(asignacion)) as pool:
+    with ThreadPoolExecutor(max_workers=min(len(asignacion), a_la_vez or len(asignacion))) as pool:
         futuros = {r: pool.submit(ejecutar_ranura, run, paso, r, a, fichas[r], etiqueta)
                    for r, (a, etiqueta) in asignacion.items()}
         return [futuros[r].result() for r in asignacion]
@@ -164,7 +164,7 @@ def marcar_solo_local(run: Ejecucion, valor: bool, motivo: str = "") -> None:
     run.registrar_decision(run.fase_actual, "solo_local", {"activado": bool(valor), "motivo": motivo})
 
 
-def ejecutar_paso(run: Ejecucion, paso: str, recursos: Recursos) -> list[ResultadoRanura]:
+def ejecutar_paso(run: Ejecucion, paso: str, recursos: Recursos, a_la_vez: int = 0) -> list[ResultadoRanura]:
     """Envía todas las fichas pendientes de un paso a su modelo asignado: las de la
     rotación en paralelo y las del verificador de una en una (el servidor atiende de
     una en una). Las ranuras sin modelo asignado se quedan para el modo manual."""
@@ -177,7 +177,7 @@ def ejecutar_paso(run: Ejecucion, paso: str, recursos: Recursos) -> list[Resulta
             del rotacion_[r]
             _avisar_solo_local(run, paso, r)
     fichas = {r: run.leer(f"prompts/{paso}/{r}.md") for r in esperando}
-    resultados = ejecutar_en_paralelo(run, paso, rotacion_, fichas) if rotacion_ else []
+    resultados = ejecutar_en_paralelo(run, paso, rotacion_, fichas, a_la_vez) if rotacion_ else []
     for r in esperando:
         if pend[r]["asignado"] != "verificador":
             continue

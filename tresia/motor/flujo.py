@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from tresia.motor import (anonimizacion, asistido, busqueda, comparar, encuadre, exploracion, fase_a, fase_b, fuentes_web, manual,
+from tresia.motor import (anonimizacion, asistido, busqueda, comparar, encuadre, exploracion, fase_a, fase_b, fuentes_web, lectura, manual,
                           pasos, sintesis)
 from tresia.motor.ejecucion import HECHA, Ejecucion
 from tresia.motor.informe import generar_informe
@@ -53,18 +53,19 @@ def _fuentes_citadas(run: Ejecucion, vuelta: int, recursos) -> Estado | None:
     usos = comparar.usos(union)
     referencias = [{**r, "usos": usos[r["clave"]]} for r in union["referencias"] if r["clave"] in usos]
     # Las que ningún hallazgo usa se abren igual (el informe no las cita), pero no gastan comparación.
-    return _comparar_fuentes(run, f"comparar_fuentes_{vuelta}", union["referencias"], referencias,
-                             comparar.TOPE_PRIMERA if vuelta == 1 else comparar.TOPE_PANEL, recursos)
+    return _comparar_fuentes(run, f"comparar_fuentes_{vuelta}", union["referencias"], referencias, recursos)
 
 
-def _comparar_fuentes(run: Ejecucion, paso: str, abrir: list[dict], referencias: list[dict], tope: int, recursos) -> Estado | None:
+def _comparar_fuentes(run: Ejecucion, paso: str, abrir: list[dict], referencias: list[dict], recursos) -> Estado | None:
+    """El motor abre las direcciones, el verificador compara cada dato y otra IA lee las que falten."""
     if comparar.cerrado(run, paso) or not fuentes_web.permitido(run):
         return None
     fuentes_web.comprobar(run, abrir)
-    if comparar.preparar(run, paso, referencias, tope) and (
+    if comparar.preparar(run, paso, referencias, comparar.TOPE if recursos is not None else comparar.TOPE_MANUAL) and (
             e := _paso_con_modelo(run, paso, lambda r: None, recursos)):
         e.detalle = "Comparar los datos con sus fuentes: " + e.detalle
         return e
+    lectura.leer(run, paso.replace("comparar_", "leer_"), referencias, recursos)
     comparar.cerrar(run, paso)
     return None
 
@@ -230,13 +231,13 @@ def avanzar(run: Ejecucion, recursos=None) -> Estado:
                     return e
                 # Las fuentes de las propuestas se comprueban antes del resumen, que dice en cuáles no te puedes apoyar.
                 suyas = sintesis.fuentes_de_propuestas(run, n)
-                tope = comparar.TOPE if n == 1 else max(comparar.TOPE, comparar.comparadas(run) + comparar.POR_VUELTA)
-                if (e := _comparar_fuentes(run, f"comparar_fuentes_propuestas_{n}", suyas, suyas, tope, recursos)):
+                if (e := _comparar_fuentes(run, f"comparar_fuentes_propuestas_{n}", suyas, suyas, recursos)):
                     return e
                 if (e := _paso_con_modelo(run, sintesis.paso_sintesis(n), sintesis.preparar_sintesis, recursos)):
                     e.detalle = "Resumen: " + e.detalle
                     return e
                 sintesis.generar_resumen(run)
+                fuentes_web.terminar(run)
             if not _aprobada(run, fase):
                 run.pedir_aprobacion()
                 return Estado(fase, espera="dueno", detalle="Revisa el informe y apruébalo.")

@@ -74,14 +74,15 @@
 {% if puede_fuentes and not trabajando %}
 <section>
   <h2>Fuentes citadas</h2>
-  <p>El motor abre cada dirección del informe y del resumen y te dice cuáles existen, cuáles fallan y cuáles tienes que abrir tú.
-    No cambia el informe: el resultado va en una página aparte.</p>
-  <p>Abrirlas no gasta llamadas a los modelos. Comparar cada dato con el texto de su fuente gasta hasta 10 llamadas y tarda varios minutos.{% if fuentes_sin_dato %} En esta ejecución los modelos no anotaron qué dato toman de cada fuente, así que se compara con las conclusiones del informe y servirá de poco.{% endif %}</p>
-  {% if fuentes_tuyas %}<p><a class="boton" href="/e/{{ id }}/fuentes#tuyas">Abrir las que te tocan ({{ fuentes_tuyas }})</a></p>{% endif %}
-  {% if hay_fuentes %}<p><a class="boton" href="/e/{{ id }}/fuentes">Ver la comprobación</a></p>{% endif %}
-  <form method="post" action="/e/{{ id }}/fuentes"><input type="hidden" name="_t" value="{{ token }}">
-    <button class="secundario">{{ "Volver a probar las que fallaron" if hay_fuentes else "Comprobar las fuentes" }}</button>
-    {% if not sin_recursos and modo != "manual" %}<button class="secundario" name="comparar" value="1">Comparar también los datos</button>{% endif %}</form>
+  {% if fuentes_al_dia %}
+  <p>Ya están comprobadas: el motor abrió cada dirección y comparó el dato con el texto; las que no pudo leer las abrió otra IA.</p>
+  {% if fuentes_tuyas %}<p>Quedan {{ fuentes_tuyas }} que nadie pudo verificar y que sostienen una propuesta. Ábrelas solo si vas a apoyarte en ella.</p>{% endif %}
+  {% else %}
+  <p>Esta ejecución no tiene la comprobación automática completa. Se hace de una vez: puede tardar unos 15 minutos y gasta llamadas.
+    Si el informe está sin aprobar, se actualiza con el resultado.</p>
+  <form method="post" action="/e/{{ id }}/fuentes"><input type="hidden" name="_t" value="{{ token }}"><button>Completar la comprobación</button></form>
+  {% endif %}
+  {% if hay_fuentes %}<p><a class="boton secundario" href="/e/{{ id }}/fuentes">Ver las fuentes</a></p>{% endif %}
 </section>
 {% endif %}
 {% if salidas %}{% set s = salidas %}{% include "_salidas.html" %}{% endif %}

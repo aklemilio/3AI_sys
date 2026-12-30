@@ -24,6 +24,8 @@ class Respuesta:
 class Adaptador:
     """Un modelo concreto. ``llamar`` recibe el prompt completo y devuelve el texto."""
 
+    lee_paginas = True      # con búsqueda web, ¿puede abrir una página concreta y copiar una frase?
+
     def __init__(self, definicion: dict):
         self.definicion = definicion
         self.proveedor = definicion.get("proveedor", "")

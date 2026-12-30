@@ -66,6 +66,8 @@ def nombre_ranura(paso: str, ranura: str) -> str:
     if paso.startswith("comparar_fuentes_"):
         cuales = " de las propuestas" if "propuestas" in paso else ""
         return f"Verificador: comparar datos con sus fuentes{cuales} (lote {n})"
+    if paso.startswith("leer_fuentes_"):
+        return f"Otra IA lee las fuentes que faltan (lote {n})"
     if m := re.fullmatch(r"ronda_(\d+)", paso):
         return f"Investigador {n} (ronda {m[1]})"
     if paso == "revision":

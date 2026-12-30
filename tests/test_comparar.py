@@ -9,11 +9,12 @@ from test_exploracion import recursos as recursos_falsos
 from test_explorar_general import FICHA, _terminada
 from test_fuentes_web import boe, http, web
 from tresia import papeles
-from tresia.adaptadores.base import AdaptadorError
+from tresia.adaptadores.base import Adaptador, AdaptadorError
 from tresia.calculo import pdf
 from tresia.motor import comparar as C
 from tresia.motor import exploracion as X
 from tresia.motor import fuentes_web as W
+from tresia.motor import lectura as L
 from tresia.motor.llamadas import Recursos
 
 FRASE = "La tarifa media del autoconsumo colectivo fue de 0,12 euros por kWh en 2024."
@@ -131,6 +132,7 @@ def _con_fuentes(tmp_path, monkeypatch, cuantas=6):
     u["hipotesis"][0]["refs"] += [r["clave"] for r in refs]
     u["numeros"] |= {r["clave"]: r["n"] for r in refs}
     run.escribir(X.UNION, u)
+    run.aprobar()                    # el informe ya no se rehace: la unión cambiada a mano se conserva
     web(monkeypatch, {"": PAGINA})
     return run
 
@@ -152,6 +154,9 @@ def test_si_el_verificador_falla_no_se_inventa_nada(tmp_path, monkeypatch):
     v.veredicto = None
     anexo = W.generar_anexo(run, recursos(v))
     assert "## Comprobadas" not in anexo and C.comparadas(run) == 0
+    (run.carpeta / W.REPASO).unlink(missing_ok=True)
+    W._anotar_repaso(run)
+    assert C.sin_respuesta(run) and not run.existe(W.REPASO)                         # se puede completar
     assert not any(p.startswith("comparar_") for p in run.estado["pendientes"])
     v.veredicto = "supports"
     assert "## Comprobadas" in W.generar_anexo(run, recursos(v))                     # y se puede volver a pedir
@@ -334,7 +339,7 @@ def test_botones_en_la_pagina(tmp_path, monkeypatch):
         base = f"http://127.0.0.1:{app.puerto}"
         url = f"{base}/e/{run.carpeta.name}"
         leer = lambda u: urllib.request.urlopen(u, timeout=10).read().decode("utf-8")                                  # noqa: E731
-        assert "Abrir las que te tocan" in leer(url)
+        assert "que nadie pudo verificar" in leer(url) and "Completar la comprobación" not in leer(url)
         pagina = leer(url + "/fuentes")
         assert 'rel="noopener noreferrer"' in pagina and "La tarifa media fue de 0,12" in pagina
         x = W.para_abrir(run)[0]
@@ -357,3 +362,86 @@ def test_la_misma_fuente_con_dos_direcciones_usa_la_que_se_comprobo(tmp_path, mo
     monkeypatch.setattr("test_comparar.web", lambda m, r: m.setattr(W, "pedir", pedir))
     run, _, _, _ = _consejo(tmp_path, monkeypatch, Compara())
     assert "Fuentes comprobadas: 1 de 1." in run.leer("resumen.md") and "https://example.org/B" in run.leer("resumen.md")
+
+
+# --- segunda lectura: otra IA abre lo que el motor no pudo leer ---------------------------------------
+class Lector(Adaptador):
+    """Modelo con búsqueda web que «lee» las fuentes que se le dan."""
+
+    def __init__(self, juicio=None, falla=False, paginas=True):
+        super().__init__({"proveedor": "falso"})
+        self.juicio = {"opened": True, "read_at": "https://copia.example.org/", "verdict": "supports", "quote": FRASE} | (juicio or {})
+        self.falla, self.lee_paginas, self.prompts = falla, paginas, []
+
+    def _llamar(self, prompt):
+        self.prompts.append(prompt)
+        if self.falla:
+            raise AdaptadorError("caído")
+        fuentes = json.JSONDecoder().raw_decode(prompt[prompt.index("[", prompt.rindex("### sources")):])[0]
+        datos = {"checks": [{"source": f["source"], "claim": c, "why": "x"} | self.juicio for f in fuentes for c in f["claims"]]}
+        return json.dumps(datos, ensure_ascii=False), ""
+
+
+def _sin_leer(tmp_path, monkeypatch, modelos=("A",)):
+    run = _con_fuentes(tmp_path, monkeypatch, 2)
+    web(monkeypatch, {"": http(403)})
+    refs = [{**r, "usos": ["x"], "modelos": list(modelos)} for r in run.leer(X.UNION)["referencias"] if r.get("datos")]
+    W.comprobar(run, refs)
+    return run, refs
+
+
+def _rec(**lectores):
+    return Recursos(modelos=lectores, verificadores=lambda run, ficha: [], modelos_web=lectores)
+
+
+def test_otra_ia_lee_lo_que_el_motor_no_pudo(tmp_path, monkeypatch):
+    run, refs = _sin_leer(tmp_path, monkeypatch)
+    a, b, c = Lector(), Lector(), Lector(paginas=False)
+    L.leer(run, "leer_x", refs, _rec(A=a, B=b, C=c))
+    assert not a.prompts and not c.prompts and len(b.prompts) == 1      # ni quien la citó ni quien no puede abrir páginas
+    e = W.estado_de(W.registro(run), refs[0])
+    assert e["estado"] == W.OTRA_IA and "el motor no pudo comprobar la frase" in W.etiqueta(e)
+    assert FRASE in C.detalle(e)[0] and "Leída en: https://copia.example.org/" in C.detalle(e)[1]
+    L.leer(run, "leer_x", refs, _rec(A=a, B=b))
+    L.leer(run, "leer_y", refs, _rec(A=a, B=b))
+    assert len(b.prompts) == 1                                          # no se repite
+    W.comprobar(run, refs, repetir=True)
+    assert W.estado_de(W.registro(run), refs[0])["estado"] == W.OTRA_IA     # reintentar no la borra
+
+
+@pytest.mark.parametrize("juicio, estado", [({"verdict": "not-supported", "quote": ""}, W.OTRA_IA_NO), ({"verdict": "partial"}, W.OTRA_IA_PARTE),
+                                            ({"opened": False}, W.ABRELA), ({"quote": ""}, W.ABRELA), ({"verdict": "not-read"}, W.ABRELA)])
+def test_lo_que_dice_la_segunda_lectura(tmp_path, monkeypatch, juicio, estado):
+    run, refs = _sin_leer(tmp_path, monkeypatch)
+    L.leer(run, "leer_x", refs, _rec(B=Lector(juicio)))
+    assert W.estado_de(W.registro(run), refs[0])["estado"] == estado     # sin abrirla o sin frase no confirma nada
+    assert bool(W.problemas(run, refs)) == (estado == W.OTRA_IA_NO)
+
+
+def test_si_la_segunda_lectura_falla_el_consejo_sigue(tmp_path, monkeypatch):
+    run, refs = _sin_leer(tmp_path, monkeypatch)
+    L.leer(run, "leer_x", refs, _rec(B=Lector(falla=True)))
+    assert not run.estado["pendientes"].get("leer_x") and any("segunda lectura" in a["texto"] for a in run.estado["avisos"])
+    assert W.estado_de(W.registro(run), refs[0])["estado"] == W.ABRELA
+    run, refs = _sin_leer(tmp_path / "2", monkeypatch, "AB")
+    b = Lector()
+    L.leer(run, "leer_x", refs, _rec(A=b, B=b))
+    assert not b.prompts                                                # la citaron todos los que leen: no hay «otra» IA
+
+
+def test_a_la_persona_solo_le_llega_lo_que_sostiene_una_propuesta(tmp_path, monkeypatch):
+    run, _ = _sin_leer(tmp_path, monkeypatch)
+    assert all("resumen" in x["donde"] for x in W.para_abrir(run))      # las dos fuentes añadidas solo están en el informe
+    (run.carpeta / "resumen.md").unlink()
+    assert any("informe" in x["donde"] for x in W.para_abrir(run))
+
+
+def test_la_segunda_lectura_dentro_del_consejo(tmp_path, monkeypatch):
+    from tresia.motor import flujo
+    run, refs = _sin_leer(tmp_path, monkeypatch)
+    b = Lector()
+    assert flujo._comparar_fuentes(run, "comparar_fuentes_9", refs, refs, _rec(B=b)) is None
+    assert len(b.prompts) == 1 and run.existe("investigacion/lectura/leer_fuentes_9.cerrada.json")
+    assert flujo._comparar_fuentes(run, "comparar_fuentes_9", refs, refs, _rec(B=b)) is None and len(b.prompts) == 1
+    W.terminar(run)
+    assert run.existe(W.REPASO) and "por otra IA" in run.leer(W.ANEXO)

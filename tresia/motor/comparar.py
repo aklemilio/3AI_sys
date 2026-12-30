@@ -16,9 +16,8 @@ from tresia.motor import fuentes_web as W
 from tresia.motor import manual
 from tresia.motor.ejecucion import Ejecucion
 
-TOPE = 40                        # fuentes comparadas por consejo
-TOPE_PRIMERA, TOPE_PANEL = 24, 28   # antes y después del panel; el resto queda para las propuestas finales
-POR_VUELTA = 12                  # si el dueño pide otra vuelta de propuestas, al menos estas para ella
+TOPE = 400                       # fuentes por paso: en la práctica, todas; solo evita un caso desbocado
+TOPE_MANUAL = 24                 # sin modelos hay que pegar cada lote a mano: solo las más usadas
 POR_LOTE = 4                     # fuentes por llamada (contexto de 8192 del verificador)
 DATOS_POR_FUENTE = 3
 TROZO, PASO_TROZO = 700, 500
@@ -118,13 +117,14 @@ def preparar(run: Ejecucion, paso: str, referencias: list[dict], tope: int = TOP
     if run.existe(_mapa(paso)):
         return bool(run.leer(_mapa(paso)))
     mapa, hechas = {}, W.registro(run)
-    caben = max(0, tope - comparadas(run))
     for u, x in _candidatas(run, referencias):
-        if len(mapa) >= caben:
+        if len(mapa) >= tope:
             break
-        datos = x["datos"][:DATOS_POR_FUENTE]
-        if (trozos := pasajes(run.leer(hechas[u]["texto"]), datos)):
-            mapa[str(len(mapa) + 1)] = {"url": u, "titulo": x["title"], "datos": datos, "pasajes": trozos}
+        # Una fuente con muchos datos va en varias partes: los pasajes se buscan para pocos datos a la vez.
+        for i in range(0, len(x["datos"]), DATOS_POR_FUENTE):
+            datos = x["datos"][i:i + DATOS_POR_FUENTE]
+            if (trozos := pasajes(run.leer(hechas[u]["texto"]), datos)):
+                mapa[str(len(mapa) + 1)] = {"url": u, "titulo": x["title"], "datos": datos, "pasajes": trozos}
     lotes = list(mapa.items())
     for i in range(0, len(lotes), POR_LOTE):
         entradas = {"sources": [{"source": n, "title": m["titulo"], "passages": m["pasajes"], "claims": [d["dato"] for d in m["datos"]]}
@@ -189,6 +189,14 @@ def cerrar(run: Ejecucion, paso: str) -> None:
     run.escribir(f"investigacion/comparar/{paso}.cerrado.json", {"fuentes": len(respondidas)})
 
 
+def sin_respuesta(run: Ejecucion) -> set[str]:
+    """Fuentes que se mandaron comparar y siguen sin resultado porque el verificador no respondió."""
+    hechas = W.registro(run)
+    mapas = [f for f in (run.carpeta / "investigacion/comparar").glob("*.json") if not f.name.endswith(".cerrado.json")]
+    return {m["url"] for f in mapas for m in run.leer(f"investigacion/comparar/{f.name}").values()
+            if "comparacion" not in hechas.get(m["url"], {})}
+
+
 def cerrado(run: Ejecucion, paso: str) -> bool:
     return run.existe(f"investigacion/comparar/{paso}.cerrado.json")
 
@@ -200,7 +208,7 @@ def comparar_ahora(run: Ejecucion, referencias: list[dict], recursos) -> int:
     while cerrado(run, f"comparar_fuentes_anexo_{k}"):       # una que se quedó a medias se retoma donde iba
         k += 1
     paso = f"comparar_fuentes_anexo_{k}"
-    if preparar(run, paso, referencias, antes + TOPE):
+    if preparar(run, paso, referencias):
         ejecutar_paso(run, paso, recursos)
     cerrar(run, paso)
     with run.cerrojo:                             # la ejecución está terminada: no se dejan tareas pendientes en ella
@@ -214,9 +222,23 @@ _TEXTO = {SI: "La fuente lo dice", EN_PARTE: "La fuente lo dice solo en parte", 
           SIN: "Sin confirmar: el verificador no dio una frase que se pueda localizar"}
 
 
+_OTRA = {SI: "Otra IA leyó la página y dice que lo dice", EN_PARTE: "Otra IA leyó la página y dice que lo dice solo en parte",
+         NO: "Otra IA leyó la página y no encontró el dato"}
+
+
 def detalle(e: dict, sangria: str = "  ") -> list[str]:
     """Líneas con cada dato, el resultado y la frase literal. Que una fuente no diga una conclusión entera no se cuenta."""
     salida = []
+    if e.get("estado") in W.DE_OTRA_IA:
+        for d in e.get("otra_ia") or []:
+            if d["resultado"] not in _OTRA or (d.get("general") and d["resultado"] == NO):
+                continue
+            frase = " ".join(d["frase"].split())
+            frase = f" «{frase if len(frase) <= MAX_FRASE else frase[:MAX_FRASE].rsplit(' ', 1)[0] + '…'}»" if frase else ""
+            salida.append(f"{sangria}- Dato: {d['dato'].rstrip('.')}. **{_OTRA[d['resultado']]}{':' if frase else '.'}**{frase}")
+            if d.get("leida_en") and d["leida_en"].startswith(("https://", "http://")):
+                salida.append(f"{sangria}  - Leída en: {d['leida_en']}")
+        return salida
     for d in e.get("comparacion") or [] if e.get("estado") not in (W.CONFIRMADA, W.DESMENTIDA) else []:
         if d.get("general") and d["resultado"] in (NO, SIN):
             continue
@@ -235,14 +257,13 @@ def _que_buscar(r: dict, usos_: list[str]) -> str:
 
 
 def fuentes_que_mirar(hechas: dict, referencias: list[dict], usos_: dict[str, list[str]]) -> list[str]:
-    """Delante de la lista completa: las que fallan y las que tiene que abrir el dueño."""
+    """Delante de la lista completa: las que fallan y las que nadie pudo leer."""
     con = [(r, W.estado_de(hechas, r)) for r in referencias]
     salida = []
     if (malas := [(r, e) for s in W.FALLAN for r, e in con if e.get("estado") == s]):
         salida += ["### Con problemas", ""] + [
             f"- **[{r['n']}]** {r.get('title', '')}: {W.etiqueta(e)}.{_que_buscar(r, usos_.get(r['clave'], []))}" for r, e in malas] + [""]
     if (tuyas := [r for r, e in con if e.get("estado") == W.ABRELA]):
-        salida += ["### Ábrelas tú", "", "El motor no pudo leerlas. No quiere decir que sean falsas. "
-                   "Cuando las abras, marca el resultado en «Fuentes citadas», en la página de la ejecución.", ""] + [
+        salida += ["### Sin verificar", "", "No se pudieron leer. No quiere decir que sean falsas.", ""] + [
             f"- **[{r['n']}]** {r.get('title', '')}: {W.direccion(r)}{_que_buscar(r, usos_.get(r['clave'], []))}" for r in tuyas] + [""]
     return salida + ["### Todas las fuentes", ""] if salida else []

@@ -147,20 +147,22 @@ def preparar_sintesis(run: Ejecucion) -> None:
 def fuentes_de_propuestas(run: Ejecucion, n: int) -> list[dict]:
     """Las referencias que usa alguna propuesta o alguna opinión sobre una idea del dueño, con para qué."""
     salida, ideas = [], {o["id"]: o["idea"] for o in _ideas(run)}
-    for _, d in _recibidas(run, n):
+    de = run.estado.get("asignacion", {}).get(paso_propuestas(n), {})
+    for r, d in _recibidas(run, n):
         usos: dict[str, list[str]] = {}
         for nombre, x in [(p.get("name", ""), p) for p in d.get("proposals") or []] \
                 + [(ideas.get(o.get("id"), ""), o) for o in d.get("owner_ideas") or []]:
             for k in x.get("refs") or []:
                 usos.setdefault(k, []).append(nombre)
-        salida += [{**x, "usos": usos[x["id"]]} for x in d.get("references") or [] if x.get("id") in usos]
+        salida += [{**x, "usos": usos[x["id"]], "modelos": [de[r]] if r in de else []} for x in d.get("references") or [] if x.get("id") in usos]
     return salida
 
 
 def _recuento_en(hechas: dict, refs: list[dict]) -> dict:
     """Para el papel que escribe el resumen: cuántas fuentes de la propuesta respaldan de verdad su dato."""
     e = [W.estado_de(hechas, x).get("estado") for x in refs]
-    return {"sources": len(e), "confirmed": sum(x in (W.COMPROBADA, W.CONFIRMADA) for x in e), "partly": e.count(W.EN_PARTE),
+    return {"sources": len(e), "confirmed": sum(x in (W.COMPROBADA, W.CONFIRMADA) for x in e), "confirmed_by_another_model": e.count(W.OTRA_IA),
+            "partly": e.count(W.EN_PARTE) + e.count(W.OTRA_IA_PARTE),
             "failed": sum(x in W.FALLAN for x in e)}
 
 
@@ -173,6 +175,7 @@ def _fuentes(run: Ejecucion, n: int, usadas: set[str], ideas: bool) -> tuple[dic
     """Las fuentes de las propuestas usadas, numeradas sin repetir. (id de propuesta u «Ideas» → números, referencias)."""
     por_ranura = {r: {x.get("id"): x for x in d.get("references") or []} for r, d in _recibidas(run, n)}
     numeros, lista, de, hechas = {}, [], {}, W.registro(run)
+    asignados = run.estado.get("asignacion", {}).get(paso_propuestas(n), {})
 
     def anotar(quien: str, ranura: str, refs) -> None:
         for i in refs or []:
@@ -181,8 +184,9 @@ def _fuentes(run: Ejecucion, n: int, usadas: set[str], ideas: bool) -> tuple[dic
                 continue
             if clave not in numeros:
                 numeros[clave] = len(numeros) + 1
-                lista.append({**x, "claim": "", "datos": []})
+                lista.append({**x, "claim": "", "datos": [], "modelos": []})
             junta = lista[numeros[clave] - 1]             # otro modelo puede tomar de la misma fuente otro dato
+            X._anadir(junta["modelos"], [asignados.get(ranura, "")])
             junta["url"] = junta.get("url") or x.get("url")
             if W.direccion(x) != W.direccion(junta) and _vale(hechas, x) and not _vale(hechas, junta):
                 junta |= {"url": x.get("url"), "doi": x.get("doi"), "datos": []}      # la misma fuente, por la dirección que se pudo leer
@@ -236,9 +240,11 @@ def _aviso_de_fuentes(hechas: dict, refs: list[dict]) -> str:
     if not refs:
         return " **Ojo: no cita ninguna fuente.**"
     e = [W.estado_de(hechas, x).get("estado") for x in refs]
-    bien, parte, tuyas = sum(x in (W.COMPROBADA, W.CONFIRMADA) for x in e), e.count(W.EN_PARTE), e.count(W.ABRELA)
-    resto = "; ".join(x for x in (f"{parte} lo dice{'n' if parte > 1 else ''} solo en parte" if parte else "",
-                                  f"{tuyas} tienes que abrirla{'s' if tuyas > 1 else ''} tú" if tuyas else "") if x)
+    bien, parte = sum(x in (W.COMPROBADA, W.CONFIRMADA) for x in e), e.count(W.EN_PARTE) + e.count(W.OTRA_IA_PARTE)
+    otra, nadie = e.count(W.OTRA_IA), e.count(W.ABRELA)
+    resto = "; ".join(x for x in (f"{otra} confirmada{'s' if otra > 1 else ''} por otra IA" if otra else "",
+                                  f"{parte} lo dice{'n' if parte > 1 else ''} solo en parte" if parte else "",
+                                  f"{nadie} sin verificar" if nadie else "") if x)
     if bien:
         return f" Fuentes comprobadas: {bien} de {len(e)}{f' ({resto})' if resto else ''}."
     return f" **Ojo: ninguna de sus {len(e)} fuentes quedó comprobada**{f' ({resto})' if resto else ''}." if len(e) > 1 else \

@@ -95,7 +95,7 @@ def test_en_el_informe_y_en_el_panel(tmp_path, monkeypatch):
     run, estado, prompts = _terminada(tmp_path)
     assert estado.fase == "informe" and pedidas and len(pedidas) == len(set(pedidas))      # cada dirección, una vez
     informe = run.leer("informe.md")
-    assert "Con problemas: " in informe and "Tienes que abrirlas tú: " in informe
+    assert "Con problemas: " in informe and "Sin verificar, no se pudieron leer: " in informe
     assert "**localizada" not in informe
     panel = [p for p in prompts if "You review, as an experienced specialist" in p]
     assert all("sources_that_failed_the_engine_check" in p for p in panel)
@@ -113,9 +113,12 @@ def test_anexo_de_un_informe_hecho(tmp_path, monkeypatch):
     anexo = run.leer(W.ANEXO)
     assert pedidas and "## Con problemas" in anexo and "no que diga lo que el informe le atribuye" in anexo
     assert "Resumen [1]" in anexo or "resumen [1]" in anexo
-    assert run.leer("informe.md") == informe and run.leer("resumen.md") == resumen
+    assert "la dirección no existe" in run.leer("informe.md") != informe       # sin aprobar, recoge el resultado
+    run.aprobar()
+    informe, resumen = run.leer("informe.md"), run.leer("resumen.md")
     web(monkeypatch, {"": OSError("corte")})
-    assert "## Ábrelas tú" in W.generar_anexo(run)       # se vuelven a probar las que fallaron
+    assert "## Sin verificar" in W.generar_anexo(run)       # se vuelven a probar las que fallaron
+    assert run.leer("informe.md") == informe and run.leer("resumen.md") == resumen       # aprobado, no cambia
 
 
 def test_solo_local_no_abre_nada(tmp_path, monkeypatch):
@@ -145,6 +148,7 @@ def test_no_se_insiste_en_un_sitio_que_no_responde_ni_se_pasa_del_tope(tmp_path,
                                       (None, "No hay conexión"), ("93.184.215.14", "")])
 def test_una_red_que_cambia_las_direcciones_no_estropea_el_resultado(tmp_path, monkeypatch, ip, dice):
     run, _, _ = _terminada(tmp_path)
+    (run.carpeta / W.ANEXO).unlink()
     antes, pedidas = W.registro(run), web(monkeypatch, {"": PAGINA})
 
     def resolver(*a, **k):

@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from tresia import SKILLS
 
 PAPELES = ["explorer", "screener", "builder", "attacker", "expert-review", "cross-verdict", "verifier", "researcher", "specialist-review", "interviewer", "clarity-check",
-           "researcher-general", "specialist-review-general", "final-proposals", "synthesis"]
+           "researcher-general", "specialist-review-general", "final-proposals", "synthesis", "source-reader"]
 ESQUEMA_POR_PAPEL = {
     "explorer": "explorer",
     "screener": "screener",
@@ -29,6 +29,7 @@ ESQUEMA_POR_PAPEL = {
     "clarity-check": "clarity-check",
     "final-proposals": "final-proposals",
     "synthesis": "synthesis",
+    "source-reader": "source-reader",
 }
 ESQUEMA_POR_TAREA_VERIFICADOR = {
     "merge": "verifier-merge",
