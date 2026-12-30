@@ -1,8 +1,9 @@
 """Fase 0, «Preparar la idea» (PROPUESTA-SSB131).
 
 Antes del consejo, una persona conversa con **un** modelo en la nube (el entrevistador)
-hasta que su idea está lo bastante clara para que el consejo discuta sus supuestos y no
-qué quiso decir. El resultado es la **ficha de la idea**, de una página, que rellena la
+para construir su idea sin encasillarla: primero la abre (qué busca, qué caminos distintos
+podría tomar) y después separa lo **fijo** (el consejo lo respeta), la **apuesta actual** (la
+compara con alternativas) y lo **abierto** (le toca explorarlo). El resultado es la **ficha de la idea**, de una página, que rellena la
 ficha del encargo sin otra llamada a un modelo.
 
 Reglas:
@@ -11,6 +12,10 @@ Reglas:
   está lista lo calcula ``preparacion_lista`` con una regla fija.
 - «No lo sé» es una respuesta válida: el apartado queda como desconocido declarado, que el
   consejo tendrá que probar.
+- «Que lo explore el consejo» también: el apartado queda abierto y el motor conserva el punto.
+- Lo que la persona pide al consejo se conserva con sus palabras exactas.
+- Lo que sale de un ejemplo del entrevistador se marca como sugerido, no como un hecho.
+- No se insiste: como mucho dos preguntas por apartado en toda la entrevista.
 - Como máximo tres preguntas por turno, ancladas en lo que dijo la persona.
 - Solo modelos en la nube; nunca el servidor propio. Antes de enviar, cada mensaje pasa por
   las reglas fijas de la anonimización (sin modelo, en el PC): correos, teléfonos, documentos,
@@ -34,6 +39,8 @@ from tresia.motor.ejecucion import TIPOS_ENCARGO, Ejecucion, _ahora, _escribir_a
 
 PAPEL = "interviewer"
 MAX_PREGUNTAS = 3
+MAX_VECES = 2              # preguntas sobre un mismo apartado en toda la entrevista
+MAX_CAMINOS = 5            # caminos nuevos por turno
 MIN_SUPUESTOS = 3
 MAX_REINTENTOS = 1
 
@@ -47,7 +54,8 @@ COMUNES = [
     ("supuestos", "Supuestos críticos",
      "The 3 to 5 things that must be true for the idea to work, each with what would show it is false."),
     ("restricciones", "Restricciones",
-     "Budget, time, technology, regulation, channel: what any solution cannot do or cannot rely on."),
+     "What is fixed: what any solution must respect because the person will not change it or nobody can. "
+     "A present circumstance that could change is a bet, not a constraint."),
     ("exito", "Criterio de éxito",
      "Which metric or result would show that the idea works."),
     ("fuera_de_alcance", "Fuera de alcance",
@@ -96,17 +104,18 @@ POR_TIPO = {
 NUCLEO = ("problema", "propuesta", "supuestos")       # sin ellos la idea no está lista
 
 FALTA, VAGO, SUFICIENTE, DESCONOCIDO, NO_APLICA = "falta", "vago", "suficiente", "desconocido", "no_aplica"
+ABIERTO = "abierto"
 ESTADO_LEGIBLE = {FALTA: "falta", VAGO: "vago", SUFICIENTE: "suficiente",
-                  DESCONOCIDO: "desconocido (declarado)", NO_APLICA: "no aplica"}
-_DEL_MODELO = {"missing": FALTA, "vague": VAGO, "sufficient": SUFICIENTE}
+                  DESCONOCIDO: "desconocido (declarado)", NO_APLICA: "no aplica", ABIERTO: "abierto: lo explora el consejo"}
+_DEL_MODELO = {"missing": FALTA, "vague": VAGO, "sufficient": SUFICIENTE, "open": ABIERTO}
 _AL_MODELO = {FALTA: "missing", VAGO: "vague", SUFICIENTE: "sufficient",
-              DESCONOCIDO: "unknown", NO_APLICA: "not_applicable"}
-CERRADOS = (SUFICIENTE, DESCONOCIDO, NO_APLICA)       # no se pregunta más por ellos
+              DESCONOCIDO: "unknown", NO_APLICA: "not_applicable", ABIERTO: "open"}
+CERRADOS = (SUFICIENTE, DESCONOCIDO, NO_APLICA, ABIERTO)       # no se pregunta más por ellos
 
 LISTA, CON_HUECOS, NO_LISTA = "lista", "lista_con_huecos", "no_lista"
 LISTA_LEGIBLE = {LISTA: "Lista", CON_HUECOS: "Lista con huecos", NO_LISTA: "No lista"}
 
-NO_SE, NO_APLICA_RESPUESTA = "__no_se__", "__no_aplica__"
+NO_SE, NO_APLICA_RESPUESTA, QUE_EXPLORE = "__no_se__", "__no_aplica__", "__explorar__"
 
 AVISO_PRIVACIDAD = ("Lo que escribas aquí se envía a un modelo en la nube. No escribas nombres de personas "
                     "ni datos que las identifiquen. Correos, teléfonos, documentos, direcciones y nombres de "
@@ -122,6 +131,11 @@ TIPO_DE_EJECUCION = {"validar": "explorar"}
 def tipos_disponibles() -> dict[str, str]:
     """Los tipos que se pueden preparar hoy."""
     return dict(TIPOS_PREPARACION)
+
+
+def se_abre(tipo: str) -> bool:
+    """¿La entrevista abre la idea antes de concretarla? Un documento por mejorar ya tiene forma."""
+    return tipo != "mejorar"
 
 
 def tipo_de_ejecucion(tipo: str) -> str:
@@ -170,6 +184,8 @@ class Idea:
         for a in apartados(self.tipo):       # ideas empezadas antes de que existiera un apartado
             self.estado["apartados"].setdefault(a["id"], {
                 "estado": NO_APLICA if self.estado["fase"] == "aprobada" else FALTA, "cita": "", "nota": ""})
+        for clave, vacio in (("caminos", []), ("veces", {}), ("sugeridos", [])):
+            self.estado.setdefault(clave, vacio)
 
     @classmethod
     def crear(cls, base: Path, texto: str, tipo: str = "validar", nivel: str = "normal",
@@ -181,6 +197,9 @@ class Idea:
             raise ValueError(f"Tipo de encargo no disponible: «{tipo}».")
         from datetime import datetime
         carpeta = Path(base) / f"{datetime.now().strftime('%Y%m%d-%H%M%S')}_{_slug(texto[:60])}"
+        base_nombre, n = carpeta.name, 2
+        while carpeta.exists():              # dos ideas iguales en el mismo segundo
+            carpeta, n = carpeta.with_name(f"{base_nombre}-{n}"), n + 1
         carpeta.mkdir(parents=True, exist_ok=False)
         enviado, tapados = tapar(texto)
         estado = {
@@ -220,6 +239,9 @@ class Idea:
     def texto_de_la_persona(self) -> str:
         return "\n\n".join(m.get("propio", m["texto"]) for m in self.estado["mensajes"] if m["quien"] == "persona")
 
+    def texto_inicial(self) -> str:
+        return self.estado["mensajes"][0]["texto"]
+
     def decidir(self, tipo: str, contenido: dict) -> None:
         self.estado["decisiones"].append({"fecha": _ahora(), "tipo": tipo, **contenido})
 
@@ -236,11 +258,15 @@ def componer_turno(idea: Idea) -> str:
     estado = idea.estado
     entradas = {
         "request_type": f"{estado['tipo_encargo']} ({_TIPO_EN_INGLES[estado['tipo_encargo']]})",
+        "opening": "true" if se_abre(idea.tipo) else "false",
         "sections": [{"id": a["id"], "meaning": a["sentido"], "core": a["nucleo"],
+                      "times_asked": estado["veces"].get(a["id"], 0),
                       "current_status": _AL_MODELO[estado["apartados"][a["id"]]["estado"]]}
                      for a in apartados(idea.tipo)],
         "conversation": [{"from": "person" if m["quien"] == "persona" else "interviewer", "text": m["texto"]}
                          for m in estado["mensajes"]],
+        "paths_shown": [{"name": c["nombre"], "changes": c["cambia"], "marked_by_person": c["elegido"]}
+                        for c in estado["caminos"]] or "(none yet)",
         "current_draft": estado["borrador"] or "(none yet)",
     }
     return papeles.componer_ficha(PAPEL, entradas, "turn")
@@ -291,11 +317,11 @@ def _aplicar(idea: Idea, datos: dict) -> list[str]:
             continue                  # «unknown» y «not_applicable» solo los declara la persona
         nuevo = _DEL_MODELO[s["status"]]
         cita = (s.get("quote") or "").strip()
-        if nuevo == SUFICIENTE and not citas.localizar(cita, persona):
-            nuevo = VAGO              # sin cita de la persona no hay «suficiente»
-        if actual["estado"] in (DESCONOCIDO, NO_APLICA) and nuevo != SUFICIENTE:
+        if nuevo in (SUFICIENTE, ABIERTO) and not citas.localizar(cita, persona):
+            nuevo = VAGO              # sin cita de la persona no hay «suficiente» ni «abierto»
+        if actual["estado"] in (DESCONOCIDO, NO_APLICA, ABIERTO) and nuevo not in (SUFICIENTE, ABIERTO):
             continue                  # lo declarado por la persona solo cambia con una respuesta clara
-        actual.update(estado=nuevo, cita=cita if nuevo == SUFICIENTE else "", nota=(s.get("note") or "").strip())
+        actual.update(estado=nuevo, cita=cita if nuevo in (SUFICIENTE, ABIERTO) else "", nota=(s.get("note") or "").strip())
 
     preguntas, descartadas, vistos = [], [], set()
     for q in datos.get("questions", []):
@@ -306,11 +332,20 @@ def _aplicar(idea: Idea, datos: dict) -> list[str]:
         vistos.add(q["section"])
         preguntas.append({"id": f"t{estado['turnos'] + 1}p{len(preguntas) + 1}", "apartado": q["section"],
                           "pregunta": q["question"].strip(), "por_que": q["why"].strip(),
-                          "ejemplo": q["example"].strip(), "ancla": (q.get("anchor") or "").strip()})
+                          "ejemplos": [x.strip() for x in q["examples"][:3]], "ancla": (q.get("anchor") or "").strip(),
+                          "abierta": (q.get("open_as") or "").strip()})
+        estado["veces"][q["section"]] = estado["veces"].get(q["section"], 0) + 1
         if len(preguntas) == MAX_PREGUNTAS:
             break
     estado["preguntas"] = preguntas
-    estado["borrador"] = datos.get("draft") or estado["borrador"]
+    estado["borrador"] = _fundir_borrador(idea, datos)
+    if se_abre(idea.tipo):
+        ya = {citas.normalizar(c["nombre"]) for c in estado["caminos"]}
+        for c in (datos.get("paths") or [])[:MAX_CAMINOS]:
+            if citas.normalizar(c["name"]) not in ya:
+                ya.add(citas.normalizar(c["name"]))
+                estado["caminos"].append({"id": f"C{len(estado['caminos']) + 1}", "nombre": c["name"].strip(),
+                                          "cambia": c["changes"].strip(), "elegido": False})
     if preguntas:
         texto = "\n".join(f"{i}. {p['pregunta']}" for i, p in enumerate(preguntas, 1))
         estado["mensajes"].append({"quien": "entrevistador", "texto": texto, "fecha": _ahora()})
@@ -320,11 +355,67 @@ def _aplicar(idea: Idea, datos: dict) -> list[str]:
     return descartadas
 
 
+def _anadir(lista: list[str], textos) -> list[str]:
+    """Añade los textos que aún no están (sin contar mayúsculas ni espacios)."""
+    ya = {citas.normalizar(x) for x in lista}
+    for t in textos:
+        if (t := " ".join((t or "").split())) and citas.normalizar(t) not in ya:
+            ya.add(citas.normalizar(t))
+            lista.append(t)
+    return lista
+
+
+def _fundir_borrador(idea: Idea, datos: dict) -> dict:
+    """El borrador nuevo del modelo, sin que pueda perder lo que el motor conserva: los puntos
+    abiertos y lo que la persona pide al consejo, con sus palabras."""
+    antes, persona = idea.estado["borrador"] or {}, idea.texto_de_la_persona()
+    nuevo = dict(datos.get("draft") or antes)
+    nuevo["open"] = _anadir(list(antes.get("open") or []), nuevo.get("open") or [])
+    pedido = antes.get("request") or ""
+    if not antes.get("request_edited"):
+        for c in datos.get("request_quotes") or []:
+            if (sitio := citas.localizar(c, persona)):
+                literal = " ".join(persona[slice(*sitio)].split())
+                if citas.normalizar(literal) not in citas.normalizar(pedido):
+                    pedido = f"{pedido}\n{literal}".strip()
+    nuevo["request"], nuevo["request_edited"] = pedido, bool(antes.get("request_edited"))
+    for lista, marca in (("bets", "suggested"), ("assumptions", "proposed")):
+        nuevo[lista] = [{**x, marca: bool(x.get(marca)) or _es_sugerido(idea, x["text"])} for x in nuevo.get(lista) or []]
+    return nuevo
+
+
+def _ejemplos(idea: Idea) -> list[str]:
+    """Todos los ejemplos que ha dado el entrevistador, leídos de sus respuestas."""
+    salida = []
+    for f in sorted((idea.carpeta / "respuestas").glob("turno*.txt")):
+        try:
+            preguntas = extraer_json(f.read_text(encoding="utf-8")).get("questions") or []
+        except (JSONIrrecuperable, AttributeError):
+            continue
+        for q in preguntas:
+            if isinstance(q, dict):
+                salida += [x for x in [*(q.get("examples") or []), q.get("example")] if isinstance(x, str)]
+    return salida
+
+
+def _viene_de_ejemplo(texto: str, ejemplos: list[str]) -> bool:
+    """¿La respuesta es un ejemplo del entrevistador, o un trozo suyo, copiado?"""
+    t = citas.normalizar(texto).strip(" .;:,«»\"'")
+    return len(t) >= 12 and any(t in citas.normalizar(e) for e in ejemplos)
+
+
+def _es_sugerido(idea: Idea, texto: str) -> bool:
+    t = citas.normalizar(texto)
+    return any(citas.normalizar(s).strip(" .;:,«»\"'") in t for s in idea.estado["sugeridos"])
+
+
 def _motivo_para_descartar(q: dict, estado: dict, persona: str, validos: set, vistos: set) -> str:
     if q["section"] not in validos:
         return "apartado desconocido"
     if estado["apartados"][q["section"]]["estado"] in CERRADOS:
         return "el apartado ya está cerrado"
+    if estado["veces"].get(q["section"], 0) >= MAX_VECES:
+        return f"ya se preguntó {MAX_VECES} veces por ese apartado"
     if q["section"] in vistos:
         return "segunda pregunta sobre el mismo apartado"
     ancla = (q.get("anchor") or "").strip()
@@ -367,14 +458,16 @@ def _registrar_llamada(idea: Idea, turno: int, segundos: float | None, error: st
 
 
 # --- respuestas de la persona ----------------------------------------------------------------
-def responder(idea: Idea, respuestas: dict[str, str] | None = None, libre: str = "") -> None:
-    """La persona contesta las preguntas del turno. Cada respuesta es un texto, ``NO_SE`` o
-    ``NO_APLICA_RESPUESTA``; ``libre`` es lo que quiera añadir aparte."""
+def responder(idea: Idea, respuestas: dict[str, str] | None = None, libre: str = "", caminos=()) -> None:
+    """La persona contesta las preguntas del turno. Cada respuesta es un texto, ``QUE_EXPLORE``,
+    ``NO_SE`` o ``NO_APLICA_RESPUESTA``; ``libre`` es lo que quiera añadir aparte y ``caminos``,
+    los identificadores de los que le interesan."""
     if idea.estado["fase"] != "conversando":
         raise ValueError("La ficha de la idea ya está aprobada.")
     respuestas = {k: (v or "").strip() for k, v in (respuestas or {}).items()}
     preguntas = {p["id"]: p for p in idea.estado["preguntas"]}
-    lineas, propio, tapados = [], [], []
+    lineas, propio, tapados, abiertos, sugeridos = [], [], [], [], []
+    ejemplos = _ejemplos(idea)
     for qid, valor in respuestas.items():
         p = preguntas.get(qid)
         if not p or not valor:
@@ -383,6 +476,10 @@ def responder(idea: Idea, respuestas: dict[str, str] | None = None, libre: str =
         if valor == NO_SE:
             apartado.update(estado=DESCONOCIDO, cita="", nota="La persona no lo sabe: queda como supuesto a probar.")
             lineas.append(f"«{p['pregunta']}» — No lo sé.")
+        elif valor == QUE_EXPLORE:
+            apartado.update(estado=ABIERTO, cita="", nota="")
+            abiertos.append(p.get("abierta") or p["pregunta"])
+            lineas.append(f"«{p['pregunta']}» — Que lo explore el consejo: queda abierto.")
         elif valor == NO_APLICA_RESPUESTA:
             if p["apartado"] in NUCLEO:
                 raise ValueError(f"«{_nombre(idea, p['apartado'])}» siempre aplica: responde o di «No lo sé».")
@@ -391,22 +488,73 @@ def responder(idea: Idea, respuestas: dict[str, str] | None = None, libre: str =
         else:
             texto, t = tapar(valor)
             tapados += t
-            lineas.append(f"«{p['pregunta']}» — {texto}")
+            de_ejemplo = _viene_de_ejemplo(texto, ejemplos)
+            if de_ejemplo:
+                sugeridos.append(texto)
+            lineas.append(f"«{p['pregunta']}» — {texto}" + (" (sale de un ejemplo del entrevistador)" if de_ejemplo else ""))
             propio.append(texto)
+    elegidos = [c for c in idea.estado["caminos"] if c["id"] in set(caminos) and not c["elegido"]]
+    if elegidos:
+        lineas.append("Caminos que me interesa explorar: " + "; ".join(c["nombre"] for c in elegidos) + ".")
+        abiertos += [f"Camino por explorar: {c['nombre']}. {c['cambia']}" for c in elegidos]
     if libre.strip():
         texto, t = tapar(libre.strip())
         tapados += t
         lineas.append(texto)
         propio.append(texto)
     if not lineas:
-        raise ValueError("No hay nada que enviar: responde al menos una pregunta o escribe algo.")
+        raise ValueError("No hay nada que enviar: responde al menos una pregunta, marca un camino o escribe algo.")
     with idea.cerrojo:
+        for c in elegidos:
+            c["elegido"] = True
+        _anadir(idea.estado["sugeridos"], sugeridos)
+        _abrir_puntos(idea, abiertos)
         idea.estado["mensajes"].append({"quien": "persona", "texto": "\n".join(lineas),
                                         "propio": "\n\n".join(propio), "fecha": _ahora()})
         idea.estado["preguntas"], idea.estado["turno_pendiente"] = [], True
         if tapados:
             idea.estado["avisos"].append(_aviso_tapados(tapados))
         idea.guardar()
+
+
+def _abrir_puntos(idea: Idea, textos: list[str]) -> None:
+    b = idea.estado["borrador"] = dict(idea.estado["borrador"] or {})
+    b["open"] = _anadir(list(b.get("open") or []), textos)
+
+
+def dejar_abierto(idea: Idea, id_: str) -> None:
+    """La persona deja un apartado entero para que lo explore el consejo, sin otra llamada."""
+    if idea.estado["fase"] != "conversando":
+        raise ValueError("La ficha de la idea ya está aprobada.")
+    apartado = idea.estado["apartados"].get(id_)
+    if not apartado or apartado["estado"] in CERRADOS:
+        raise ValueError("Ese apartado no está pendiente.")
+    with idea.cerrojo:
+        _abrir_puntos(idea, [_nombre(idea, id_) + (f": {apartado['nota']}" if apartado["nota"] else "")])
+        apartado.update(estado=ABIERTO, cita="", nota="")
+        idea.estado["preguntas"] = [p for p in idea.estado["preguntas"] if p["apartado"] != id_]
+        idea.decidir("dejar_abierto", {"apartado": id_})
+        idea.guardar()
+
+
+def rehacer(idea: Idea) -> Idea:
+    """Otra entrevista desde el principio, con el texto original y lo que la persona ya respondió.
+    La idea anterior no se toca. Lo que copió de un ejemplo entra marcado como sugerido."""
+    propias = [t for m in idea.estado["mensajes"][1:] if m["quien"] == "persona" and (t := m.get("propio", m["texto"]).strip())]
+    nueva = Idea.crear(idea.carpeta.parent, idea.texto_inicial(), idea.tipo, idea.estado.get("nivel", "normal"),
+                       idea.estado.get("entrevistador", ""))
+    ejemplos = _ejemplos(idea)
+    trozos = [x for t in propias for x in t.split("\n\n") if _viene_de_ejemplo(x, ejemplos)]
+    nueva.estado["sugeridos"] = _anadir(list(idea.estado["sugeridos"]), trozos)
+    if propias:
+        texto = "\n\n".join(propias)
+        aviso = ("\n\n(Salió de un ejemplo del entrevistador: " + "; ".join(nueva.estado["sugeridos"]) + ")"
+                 if nueva.estado["sugeridos"] else "")
+        nueva.estado["mensajes"].append({"quien": "persona", "texto": f"Lo que ya respondí en una entrevista anterior:\n\n{texto}{aviso}",
+                                         "propio": texto, "fecha": _ahora()})
+    nueva.decidir("rehacer", {"desde": idea.carpeta.name})
+    nueva.guardar()
+    return nueva
 
 
 def _nombre(idea: Idea, id_: str) -> str:
@@ -420,7 +568,7 @@ def supuestos_con_prueba(borrador: dict) -> list[dict]:
 
 
 def preparacion_lista(idea: Idea) -> tuple[str, list[str]]:
-    """(estado, motivos). Lista: todo suficiente o declarado y al menos tres supuestos con su
+    """(estado, motivos). Lista: todo suficiente, abierto o declarado y al menos tres supuestos con su
     prueba de falsedad. Con huecos: el problema y la propuesta suficientes y los supuestos
     completos, aunque la persona haya dicho «No lo sé» sobre ellos (decisión del dueño, 28 dic
     2026); algo más vago o sin tratar. Si no, no lista."""
@@ -432,8 +580,8 @@ def preparacion_lista(idea: Idea) -> tuple[str, list[str]]:
     n = len(supuestos_con_prueba(idea.estado["borrador"]))
     if n < MIN_SUPUESTOS:
         motivos.append(f"Hay {n} supuestos con su prueba de falsedad; hacen falta al menos {MIN_SUPUESTOS}.")
-    nucleo_ok = (est["problema"] == est["propuesta"] == SUFICIENTE
-                 and est["supuestos"] in (SUFICIENTE, DESCONOCIDO) and n >= MIN_SUPUESTOS)
+    nucleo_ok = (est["problema"] in (SUFICIENTE, ABIERTO) and est["propuesta"] in (SUFICIENTE, ABIERTO)
+                 and est["supuestos"] in (SUFICIENTE, DESCONOCIDO, ABIERTO) and n >= MIN_SUPUESTOS)
     if not motivos:
         return LISTA, []
     return (CON_HUECOS if nucleo_ok else NO_LISTA), motivos
@@ -447,17 +595,22 @@ def ficha_desde_borrador(idea: Idea) -> dict:
     desconocidos = [_nombre(idea, k) for k, v in idea.estado["apartados"].items() if v["estado"] == DESCONOCIDO]
     return {
         "titulo": (b.get("title") or "").strip(),
+        "pedido": (b.get("request") or "").strip(),
         "problema": (b.get("problem") or "").strip(),
         "propuesta": (b.get("proposal") or "").strip(),
         "supuestos": [{"texto": s["text"].strip(), "falso_si": (s.get("falsified_if") or "").strip(),
                        "propuesto": bool(s.get("proposed"))} for s in b.get("assumptions") or [] if s.get("text")],
         "restricciones": lista(b.get("constraints")),
+        "apuestas": [{"texto": x["text"].strip(), "sugerido": bool(x.get("suggested"))} for x in b.get("bets") or []
+                     if (x.get("text") or "").strip()],
+        "abierto": lista(b.get("open")),
         "exito": (b.get("success") or "").strip(),
         "fuera_de_alcance": lista(b.get("out_of_scope")),
         "ya_probado": lista(b.get("already_tried")),
         "adicionales": {k: v.strip() for k, v in (b.get("extra") or {}).items()
                         if k in {a["id"] for a in apartados(idea.tipo)} and v and v.strip()},
         "desconocidos": desconocidos,
+        "texto_inicial": idea.texto_inicial() if se_abre(idea.tipo) else "",
     }
 
 
@@ -478,6 +631,12 @@ def guardar_ficha(idea: Idea, ficha: dict) -> None:
         return {k: limpio(x) for k, x in v.items()}
 
     # Lo que propuso el entrevistador sigue marcado mientras la persona no lo reescriba.
+    antes = idea.estado["borrador"] or {}
+    actual = ficha_desde_borrador(idea)
+    ficha = {**{k: actual[k] for k in ("pedido", "apuestas", "abierto")}, **ficha}
+    sugeridas = {x["texto"] for x in actual["apuestas"] if x["sugerido"]}
+    apuestas = [x["texto"] if isinstance(x, dict) else x for x in ficha["apuestas"] or []]
+    pedido = limpio(ficha["pedido"] or "").replace("\r\n", "\n")
     propuestos = {s["text"].strip() for s in (idea.estado["borrador"] or {}).get("assumptions") or [] if s.get("proposed")}
     supuestos = [{"text": limpio(s["texto"]), "falsified_if": limpio(s.get("falso_si") or ""),
                   "proposed": s["texto"].strip() in propuestos}
@@ -485,6 +644,9 @@ def guardar_ficha(idea: Idea, ficha: dict) -> None:
     borrador = {
         "title": limpio(ficha.get("titulo") or ""), "problem": limpio(ficha.get("problema") or ""),
         "proposal": limpio(ficha.get("propuesta") or ""), "assumptions": supuestos,
+        "request": pedido, "request_edited": bool(antes.get("request_edited")) or pedido != actual["pedido"],
+        "bets": [{"text": limpio(x), "suggested": x.strip() in sugeridas} for x in apuestas if x.strip()],
+        "open": limpio(ficha["abierto"] or []),
         "constraints": limpio(ficha.get("restricciones") or []), "success": limpio(ficha.get("exito") or ""),
         "out_of_scope": limpio(ficha.get("fuera_de_alcance") or []),
         "already_tried": limpio(ficha.get("ya_probado") or []), "extra": limpio(ficha.get("adicionales") or {}),
@@ -533,7 +695,11 @@ def desconocidos(ficha: dict) -> list[str]:
     return [n for n in ficha.get("desconocidos") or [] if not any(ficha.get(i) or extra.get(i) for i in ids.get(n, ()))]
 
 
-def ficha_en_markdown(idea: Idea, ficha: dict) -> str:
+def _apuesta(x: dict) -> str:
+    return x["texto"] + (" (salió de un ejemplo del entrevistador, no de algo que la persona sepa)" if x.get("sugerido") else "")
+
+
+def ficha_en_markdown(idea: Idea, ficha: dict, con_original: bool = True) -> str:
     partes = [f"# {ficha.get('titulo') or 'Ficha de la idea'}", ""]
 
     def seccion(titulo, cuerpo):
@@ -542,18 +708,24 @@ def ficha_en_markdown(idea: Idea, ficha: dict) -> str:
 
     nombres = {a["id"]: a["nombre"] for a in apartados(idea.tipo)}
     vinetas = lambda xs: "\n".join(f"- {x}" for x in xs)  # noqa: E731
+    seccion("Lo que la persona pide al consejo, con sus palabras", ficha.get("pedido"))
     seccion(nombres["problema"], ficha.get("problema"))
     seccion(nombres["propuesta"], ficha.get("propuesta"))
     seccion(nombres["supuestos"], "\n".join(
         f"{i}. {s['texto']}" + (f" — *Sería falso si:* {s['falso_si']}" if s.get("falso_si") else "")
         for i, s in enumerate(ficha.get("supuestos") or [], 1)))
     seccion(nombres["restricciones"], vinetas(ficha.get("restricciones") or []))
+    seccion("Apuestas actuales (se pueden cambiar por algo mejor)", vinetas(_apuesta(x) for x in ficha.get("apuestas") or []))
+    seccion("Abierto (lo explora el consejo)", vinetas(ficha.get("abierto") or []))
     seccion(nombres["exito"], ficha.get("exito"))
     seccion(nombres["fuera_de_alcance"], vinetas(ficha.get("fuera_de_alcance") or []))
     seccion(nombres["ya_probado"], vinetas(ficha.get("ya_probado") or []))
     for k, v in (ficha.get("adicionales") or {}).items():
         seccion(nombres.get(k, k), v)
     seccion("Desconocidos declarados", vinetas(desconocidos(ficha)))
+    if con_original:
+        seccion("Lo que la persona escribió al empezar (si algo difiere, vale lo de arriba)",
+                "\n".join(f"> {x}".rstrip() for x in (ficha.get("texto_inicial") or "").splitlines()))
     prep = ficha.get("preparacion") or {}
     if prep.get("estado") and prep["estado"] != LISTA:
         seccion("Estado de la preparación",
@@ -570,9 +742,10 @@ def valores_para_encargo(ficha: dict, tipo: str) -> dict:
     lineas = lambda xs: "\n".join(x for x in xs or [] if x)  # noqa: E731
     con = lambda nombre, x: f"{nombre}: {x}" if x else ""  # noqa: E731
     extra = ficha.get("adicionales") or {}
+    pedido = " ".join((ficha.get("pedido") or "").split())
     if tipo == "explorar":
         valores = {
-            "pregunta": ficha.get("propuesta", ""),
+            "pregunta": f"{pedido} {ficha.get('propuesta', '')}".strip(),
             "hechos": "\n".join(x for x in [ficha.get("problema", ""), extra.get("historia", "")] if x),
             "probado": lineas(ficha.get("ya_probado")),
             "restricciones": lineas(ficha.get("restricciones")),
@@ -581,7 +754,7 @@ def valores_para_encargo(ficha: dict, tipo: str) -> dict:
     elif tipo == "validar":
         valores = {
             "ambito": "general",
-            "pregunta": f"{PREGUNTA_DE_VALIDAR} La idea: {ficha['propuesta']}" if ficha.get("propuesta") else "",
+            "pregunta": f"{pedido or PREGUNTA_DE_VALIDAR} La idea: {ficha['propuesta']}" if ficha.get("propuesta") else "",
             "hechos": lineas([ficha.get("problema", ""), con("Alternativas actuales", extra.get("alternativas")),
                               con("Primer paso posible", extra.get("primer_paso")),
                               con("Qué demostraría que funciona", ficha.get("exito"))]),
@@ -600,6 +773,8 @@ def valores_para_encargo(ficha: dict, tipo: str) -> dict:
             "prohibiciones": "; ".join(ficha.get("fuera_de_alcance") or []),
             "destinatarios": extra.get("destinatarios", ""),
         }
+    if tipo != "mejorar":
+        valores |= {"apuestas": lineas(_apuesta(x) for x in ficha.get("apuestas") or []), "abierto": lineas(ficha.get("abierto"))}
     from tresia.motor import supuestos
     valores["supuestos"] = supuestos.de_idea(ficha)
     return {k: v for k, v in valores.items() if v}

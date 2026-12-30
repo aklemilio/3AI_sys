@@ -151,6 +151,7 @@ tr.descartada td { color: #777; }
 .luz { flex: none; width: 12px; height: 12px; margin-top: 5px; border-radius: 50%; border: 2px solid var(--error); }
 .vago .luz { border-color: var(--aviso); background: var(--aviso); }
 .suficiente .luz { border-color: var(--ok); background: var(--ok); }
+.abierto .luz { border-color: var(--ok); background: transparent; }
 .declarado .luz { border-color: var(--suave); background: var(--suave); }
 .supuesto { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; align-items: end; }
 .botones { display: flex; flex-wrap: wrap; gap: 8px; }

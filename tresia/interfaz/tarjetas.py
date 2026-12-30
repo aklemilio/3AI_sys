@@ -370,7 +370,7 @@ def _explorar_propuesta(run, f):
 
 def _explorar_ficha(run, f):
     exploracion.crear_ficha(run, {k: f.get(k, "") for k in ("ambito", "pregunta", "hechos", "descartado", "probado",
-                                                             "consultados", "restricciones", "supuestos", "panel", "rondas")})
+                                                             "consultados", "restricciones", "apuestas", "abierto", "supuestos", "panel", "rondas")})
     return "Ficha creada. Revísala y confírmala."
 
 
