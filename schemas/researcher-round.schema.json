@@ -99,6 +99,12 @@
       "items": {
        "type": "string"
       }
+     },
+     "open_point": {
+      "type": [
+       "string",
+       "null"
+      ]
      }
     }
    }

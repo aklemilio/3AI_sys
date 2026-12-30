@@ -160,6 +160,7 @@ def crear_ficha(run: Ejecucion, campos: dict) -> dict:
     nueva = {"tipo": "explorar", "ambito": ambito, "pregunta": pregunta, "hechos": lista(campos.get("hechos")),
              "descartado": lista(campos.get("descartado")), "probado": lista(campos.get("probado")),
              "consultados": lista(campos.get("consultados")), "restricciones": lista(campos.get("restricciones")),
+             "apuestas": lista(campos.get("apuestas")), "abierto": lista(campos.get("abierto")),
              "panel": panel, "rondas": rondas, "supuestos": SUP.de_texto(campos.get("supuestos")),
              "materiales": [{"nombre": m["nombre"], "etiqueta": m["etiqueta"]} for m in materiales(run, True)],
              "partio_de_propuesta": bool(propuesta(run))}
@@ -182,6 +183,7 @@ def valores_de_ficha(f: dict) -> dict:
     return {"ambito": f.get("ambito", "medico"), "pregunta": f["pregunta"], "hechos": "\n".join(f["hechos"]), "descartado": "\n".join(f["descartado"]),
             "probado": "\n".join(f["probado"]), "consultados": "\n".join(f["consultados"]),
             "restricciones": "\n".join(f["restricciones"]),
+            "apuestas": "\n".join(f.get("apuestas") or []), "abierto": "\n".join(f.get("abierto") or []),
             "supuestos": SUP.a_texto(f.get("supuestos")), "rondas": str(f["rondas"]),
             "panel": "\n".join(f"{x['especialidad']}: {x['por_que']}".rstrip(": ") for x in f["panel"])}
 
@@ -191,8 +193,15 @@ def _ruta(n: int, ranura: str) -> str:
     return f"investigacion/ronda_{n}/{ranura}.json"
 
 
+def puntos_abiertos(f: dict | None) -> list[dict]:
+    """Lo que la persona dejó para que lo explore el consejo, con el identificador que citan los modelos."""
+    return [{"id": f"A{i}", "texto": x} for i, x in enumerate((f or {}).get("abierto") or [], start=1)]
+
+
 def _caso(f: dict) -> dict:
-    return {"question": f["pregunta"], "key_facts": f["hechos"], "ruled_out": f["descartado"], "tried": f["probado"],
+    abiertos = [{"id": x["id"], "point": x["texto"]} for x in puntos_abiertos(f)]
+    return {**({"bets": f["apuestas"]} if f.get("apuestas") else {}), **({"open_points": abiertos} if abiertos else {}),
+            "question": f["pregunta"], "key_facts": f["hechos"], "ruled_out": f["descartado"], "tried": f["probado"],
             "consulted": f["consultados"], "constraints": f["restricciones"],
             "panel": [{"specialty": x["especialidad"], "why": x["por_que"]} for x in f["panel"]]}
 
@@ -347,6 +356,7 @@ def unir(run: Ejecucion) -> dict:
         for t in datos.get("treatments") or []:
             def mas_t(e, t=t):
                 _anadir(e.setdefault("para", []), [nombres_h.get(t.get("for"), t.get("for") or "")])
+                _anadir(e.setdefault("abiertos", []), [str(t.get("open_point") or "").strip().upper()])
                 _anadir(e.setdefault("evidencia", []), [t.get("evidence") or ""])
                 _anadir(e.setdefault("notas", []), [t.get("note") or ""])
                 e.setdefault("votos_experimental", []).append(bool(t.get("experimental")))
@@ -586,6 +596,7 @@ def preparar_ataque(run: Ejecucion) -> None:
         "version": generar_informe(run, escribir=False),
         "verifier_notes": "Sources and trial numbers are checked by the engine after this review.",
         "owner_decisions": f["restricciones"],
+        **{k: v for k, v in _caso(f).items() if k in ("bets", "open_points")},
         **SUP.para_papeles(f), "faces": [p["especialidad"] for p in f["panel"]],
         "focus": ["Gaps and risks in the report, following the section «Explore options» case type."]}
     if es_general(f):
@@ -678,6 +689,19 @@ def _resumen(run: Ejecucion, u: dict, vistas: dict) -> list[str]:
     return lineas
 
 
+def _lo_abierto(f: dict, u: dict) -> list[str]:
+    """Qué alternativas trajo el consejo para cada punto que la persona dejó abierto."""
+    puntos = puntos_abiertos(f)
+    if not puntos:
+        return []
+    lineas = ["## Lo que dejaste abierto", ""]
+    for p in puntos:
+        opciones = [t for t in u["tratamientos"] if p["id"] in t.get("abiertos", [])]
+        lineas.append(f"- **{p['texto']}** " + ("; ".join(f"{t['nombre']} ({_fuentes(t)})" for t in opciones) + "."
+                                                if opciones else "Nadie trajo alternativas para este punto."))
+    return lineas + [""]
+
+
 def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
     """El informe §5. Con ``escribir=False`` es el borrador que lee el atacante."""
     from tresia.motor import busqueda, comparar, fuentes_web
@@ -696,6 +720,7 @@ def generar_informe(run: Ejecucion, escribir: bool = True) -> str:
                    "datos reales solo en este PC.", ""]
 
     lineas += _resumen(run, u, vistas) + SUP.seccion_informe(run) if escribir else []
+    lineas += _lo_abierto(f, u)
     lineas += ["## 1. Respuestas posibles" if general else "## 1. Hipótesis", ""]
     if not u["hipotesis"]:
         lineas += ["Ninguna.", ""]

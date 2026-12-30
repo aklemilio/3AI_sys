@@ -140,6 +140,8 @@
     <label>{{ "Lo que ya se probó y su resultado (uno por línea)" if general else "Tratamientos o soluciones ya probados y su resultado (uno por línea)" }} <textarea name="probado" rows="4">{{ t.valores.probado }}</textarea></label>
     <label>{{ "Expertos ya consultados (uno por línea)" if general else "Especialistas ya consultados (uno por línea)" }} <textarea name="consultados" rows="3">{{ t.valores.consultados }}</textarea></label>
     <label>{{ "Restricciones: dinero, tiempo, lugar, fuera de alcance... (una por línea)" if general else "Restricciones: viajes, coste, contraindicaciones... (una por línea)" }} <textarea name="restricciones" rows="3">{{ t.valores.restricciones }}</textarea></label>
+    <label>Apuestas actuales: lo que elegirías hoy, pero cambiarías por algo mejor (una por línea) <textarea name="apuestas" rows="3">{{ t.valores.apuestas or "" }}</textarea></label>
+    <label>Abierto: lo que quieres que el consejo explore, con varias alternativas para cada punto (uno por línea) <textarea name="abierto" rows="4">{{ t.valores.abierto or "" }}</textarea></label>
     <label>Supuestos críticos (uno por línea): lo que tiene que ser cierto
       <textarea name="supuestos" rows="4">{{ t.valores.supuestos or "" }}</textarea>
       <small>Escribe «supuesto | Sería falso si: condición». El consejo dirá de cada uno si cae, se sostiene o queda abierto.</small></label>
@@ -163,6 +165,8 @@
     <dt>Probado</dt><dd>{{ lista(t.ficha.probado) }}</dd>
     <dt>Ya consultados</dt><dd>{{ lista(t.ficha.consultados) }}</dd>
     <dt>Restricciones</dt><dd>{{ lista(t.ficha.restricciones) }}</dd>
+    {% if t.ficha.apuestas %}<dt>Apuestas actuales (se comparan con alternativas)</dt><dd>{{ lista(t.ficha.apuestas) }}</dd>{% endif %}
+    {% if t.ficha.abierto %}<dt>Abierto (lo explora el consejo)</dt><dd>{{ lista(t.ficha.abierto) }}</dd>{% endif %}
     <dt>Supuestos críticos (el consejo los atacará)</dt><dd>{% if t.ficha.supuestos %}<ol>{% for s in t.ficha.supuestos %}<li>{{ s.texto }}{% if s.falso_si %} <small>Sería falso si: {{ s.falso_si }}</small>{% endif %}</li>{% endfor %}</ol>{% else %}—{% endif %}</dd>
     <dt>Panel</dt><dd><ul>{% for p in t.ficha.panel %}<li><strong>{{ p.especialidad }}</strong>{% if p.por_que %}: {{ p.por_que }}{% endif %}</li>{% endfor %}</ul></dd>
     <dt>Rondas</dt><dd>{{ t.ficha.rondas }}</dd>

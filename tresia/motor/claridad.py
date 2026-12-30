@@ -25,7 +25,7 @@ MAX_DUDAS = 5
 
 
 def texto_de_la_ficha(idea: P.Idea) -> str:
-    return P.ficha_en_markdown(idea, P.ficha_desde_borrador(idea))
+    return P.ficha_en_markdown(idea, P.ficha_desde_borrador(idea), con_original=False)
 
 
 def huella(texto: str) -> str:

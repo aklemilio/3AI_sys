@@ -2,8 +2,8 @@
 {% block titulo %}{{ titulo }} · Tres IA{% endblock %}
 {% block cabeza %}{% if trabajando %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
 {% macro control() %}<input type="hidden" name="_t" value="{{ token }}"><input type="hidden" name="turno" value="{{ estado.turnos }}">{% endmacro %}
+{% block volver %}<a href="/ideas">← Todas las ideas</a>{% endblock %}
 {% block contenido %}
-<p><a href="/ideas">← Todas las ideas</a></p>
 <h1>{{ titulo }}</h1>
 <p class="contexto">{{ tipo }}{% if tipo_id == "validar" %} (el consejo la investiga en la web y la revisan expertos){% endif %}.</p>
 
@@ -55,19 +55,33 @@
     <h2>{{ "Preguntas del entrevistador" if preguntas else "El entrevistador no tiene más preguntas" }}</h2>
     <form method="post" action="/i/{{ idea_id }}/responder" class="apilado" data-otros-cambios>
       {{ control() }}
+      {% if caminos %}
+      <fieldset id="caminos">
+        <legend>Caminos que podría tomar tu idea</legend>
+        <p class="contexto">Los propone el entrevistador para no quedarse en la primera versión. Marca los que te interese explorar: pueden ser
+          varios, o ninguno. Los marcados quedan abiertos para el consejo.</p>
+        {% for c in caminos %}
+        <label class="opcion"><input type="checkbox" name="c_{{ c.id }}" value="si"> <span><strong>{{ c.nombre }}.</strong> {{ c.cambia }}</span></label>
+        {% endfor %}
+      </fieldset>
+      {% endif %}
       {% for p in preguntas %}
       <fieldset>
         <legend>{{ p.nombre }}</legend>
         <p class="pregunta" id="q_{{ p.id }}">{{ p.pregunta }}</p>
-        <p class="contexto"><strong>Por qué importa:</strong> {{ p.por_que }}<br><strong>Ejemplo de respuesta:</strong> {{ p.ejemplo }}</p>
+        <p class="contexto"><strong>Por qué importa:</strong> {{ p.por_que }}</p>
+        <details><summary>Ver ejemplos de respuesta</summary>
+          <ul>{% for x in p.ejemplos or [p.ejemplo] %}<li>{{ x }}</li>{% endfor %}</ul>
+          <small>Son solo ejemplos. Si copias uno, la ficha lo marcará como sugerido.</small></details>
         <textarea name="r_{{ p.id }}" rows="3" aria-labelledby="q_{{ p.id }}"></textarea>
         <label class="opcion"><input type="radio" name="m_{{ p.id }}" value="" checked> Respondo</label>
+        <label class="opcion"><input type="radio" name="m_{{ p.id }}" value="__explorar__"> Que lo explore el consejo: queda abierto y buscará varias alternativas</label>
         <label class="opcion"><input type="radio" name="m_{{ p.id }}" value="__no_se__"> No lo sé: queda como supuesto que el consejo tendrá que probar</label>
         {% if not p.nucleo %}<label class="opcion"><input type="radio" name="m_{{ p.id }}" value="__no_aplica__"> No aplica</label>{% endif %}
       </fieldset>
       {% endfor %}
       <label>{{ "Algo más que quieras añadir (opcional)" if preguntas else "Añade o corrige algo si quieres seguir afinando" }}
-        <textarea name="libre" rows="3"{{ " required" if not preguntas }}></textarea></label>
+        <textarea name="libre" rows="3"{{ " required" if not preguntas and not caminos }}></textarea></label>
       <small>{{ aviso }}</small>
       <button{% if not preguntas %} class="secundario"{% endif %}>Enviar</button>
     </form>
@@ -99,6 +113,10 @@
       {{ control() }}
       <button hidden formaction="/i/{{ idea_id }}/guardar">Guardar</button>{# la tecla Intro guarda; no aprueba ni llama a un modelo #}
       <label>Título <input name="titulo" maxlength="120" value="{{ ficha.titulo }}"></label>
+      {% if ficha.texto_inicial %}
+      <label>Lo que pides al consejo, con tus palabras <textarea name="pedido" rows="4">{{ ficha.pedido }}</textarea>
+        <small>Copiado literalmente de lo que escribiste. Guía la investigación. Tu texto inicial completo también llega al consejo.</small></label>
+      {% endif %}
       <label>{{ nombres.problema }} <textarea name="problema" rows="3">{{ ficha.problema }}</textarea></label>
       <label>{{ nombres.propuesta }} <textarea name="propuesta" rows="3">{{ ficha.propuesta }}</textarea></label>
       <fieldset>
@@ -112,7 +130,15 @@
         </div>
         {% endfor %}
       </fieldset>
-      <label>{{ nombres.restricciones }} (una por línea) <textarea name="restricciones" rows="3">{{ ficha.restricciones|join("\n") }}</textarea></label>
+      <fieldset>
+        <legend>Fijo, apostado o abierto</legend>
+        <p class="contexto">Cambia de casilla lo que esté mal colocado: decide cuánto puede explorar el consejo.</p>
+        <label>Fijo: el consejo lo respeta (una cosa por línea) <textarea name="restricciones" rows="3">{{ ficha.restricciones|join("\n") }}</textarea></label>
+        <label>Apuesta actual: lo compara con alternativas (una por línea) <textarea name="apuestas" rows="3">{{ ficha.apuestas|map(attribute="texto")|join("\n") }}</textarea></label>
+        {% set sugeridas = ficha.apuestas|selectattr("sugerido")|map(attribute="texto")|list %}
+        {% if sugeridas %}<p class="contexto" id="sugeridas"><strong>Salió de un ejemplo o de una propuesta del entrevistador, no de ti:</strong> «{{ sugeridas|join("»; «") }}». Bórralo o reescríbelo si no lo apostarías.</p>{% endif %}
+        <label>Abierto: el consejo busca varias alternativas (una cosa por línea) <textarea name="abierto" rows="4">{{ ficha.abierto|join("\n") }}</textarea></label>
+      </fieldset>
       <label>{{ nombres.exito }} <textarea name="exito" rows="2">{{ ficha.exito }}</textarea></label>
       <label>{{ nombres.fuera_de_alcance }} (una cosa por línea) <textarea name="fuera_de_alcance" rows="2">{{ ficha.fuera_de_alcance|join("\n") }}</textarea></label>
       <label>{{ nombres.ya_probado }} (una cosa por línea) <textarea name="ya_probado" rows="2">{{ ficha.ya_probado|join("\n") }}</textarea></label>
@@ -162,11 +188,20 @@
       {% for x in resumen.apartados %}
       <li class="{{ semaforo[x.estado] }}"><span class="luz" aria-hidden="true"></span>
         <div><strong>{{ x.nombre }}</strong> <small>{{ x.estado_legible }}</small>
-        {% if x.nota and x.estado != "suficiente" %}<br><small>{{ x.nota }}</small>{% endif %}</div></li>
+        {% if x.nota and x.estado != "suficiente" %}<br><small>{{ x.nota }}</small>{% endif %}
+        {% if puede_abrir and x.estado in ("falta", "vago") %}
+        <form method="post" action="/i/{{ idea_id }}/abrir" data-otros-cambios>{{ control() }}<input type="hidden" name="apartado" value="{{ x.id }}"><button class="secundario">Que lo explore el consejo</button></form>
+        {% endif %}</div></li>
       {% endfor %}
     </ul>
     {% for t in resumen.motivos if t.startswith("Hay ") %}<p class="contexto">{{ t }}</p>{% endfor %}
-    <p class="contexto">Un apartado se pone en verde cuando lo has dicho con tus palabras en la conversación.</p>
+    <p class="contexto">Un apartado se pone en verde cuando lo has dicho con tus palabras. Dejarlo abierto también vale: no es un hueco.</p>
+    {% if puede_rehacer %}
+    <details><summary>Repetir la entrevista desde el principio</summary>
+      <p class="contexto">Crea otra idea con tu texto original y lo que ya respondiste, y empieza de nuevo. Esta se conserva. Es una llamada.</p>
+      <form method="post" action="/i/{{ idea_id }}/rehacer" data-otros-cambios>{{ control() }}<button class="secundario">Repetir la entrevista</button></form>
+    </details>
+    {% endif %}
   </section>
   {% if lanzamientos %}
   <section class="tarjeta">

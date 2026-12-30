@@ -7,6 +7,7 @@ You design workable proposals. Research, a panel of experts and a critical revie
 
 ## Inputs (filled by the engine)
 - "case": the question, key facts, what was tried and the constraints.
+- In "case", "constraints" are fixed. "bets" are what the owner would choose today and may be changed for something better. "open_points" are what the owner left for the council to explore: the proposals should answer them, and at least one proposal should depart from the owner's bets if the findings support it.
 - "assumption_results": the beliefs the idea rested on and what the council concluded about each one ("falls", "holds" or "open"), with the main reasons.
 - "findings": candidate answers, options, comparable projects, warnings from the panel and gaps, in short form.
 - "critical_review": what the critical review found wrong or missing in the report.

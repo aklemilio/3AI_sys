@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}{{ "Resumen" if doc == "resumen" else "Informe" }} · {{ nombre }}{% endblock %}
+{% block volver %}<a href="/e/{{ id }}">← Volver a la ejecución</a>{% endblock %}
 {% block contenido %}
 {% if anonimizada %}<p class="mensaje aviso">{% if real %}<strong>Con los datos reales.</strong> Esta versión es solo para leerla en este PC:
   no la copies en ningún modelo ni la compartas. <a href="/e/{{ id }}/{{ doc }}">Ver la versión anonimizada</a>

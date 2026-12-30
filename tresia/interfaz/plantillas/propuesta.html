@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}Propuesta · {{ nombre }}{% endblock %}
+{% block volver %}<a href="/e/{{ id }}">← Volver a la ejecución</a>{% endblock %}
 {% block contenido %}
 <h1>Propuesta final y su porqué</h1>
 {% if not p %}

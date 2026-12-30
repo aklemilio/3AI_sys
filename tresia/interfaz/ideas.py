@@ -22,7 +22,7 @@ _ID = re.compile(r"[\w.-]{1,120}")
 ERROR = "interfaz.json"            # por qué falló el último turno, si falló
 FILAS_SUPUESTOS = 5                # la ficha pide de 3 a 5; siempre queda al menos una fila libre
 SEMAFORO = {P.FALTA: "falta", P.VAGO: "vago", P.SUFICIENTE: "suficiente",
-            P.DESCONOCIDO: "declarado", P.NO_APLICA: "declarado"}
+            P.DESCONOCIDO: "declarado", P.NO_APLICA: "declarado", P.ABIERTO: "abierto"}
 
 
 class TrabajosIdea(Trabajos):
@@ -195,6 +195,9 @@ def contexto(a, ident: str, idea: P.Idea) -> dict:
         "turno_pendiente": idea.estado.get("turno_pendiente", False), "resumen": resumen, "semaforo": SEMAFORO,
         "preguntas": [{**p, "nombre": nombres[p["apartado"]], "nucleo": p["apartado"] in P.NUCLEO}
                       for p in resumen["preguntas"]],
+        "caminos": [c for c in idea.estado["caminos"] if not c["elegido"]] if not aprobada else [],
+        "puede_abrir": bool(idea.estado["turnos"]) and not (aprobada or trabajando or idea.estado.get("turno_pendiente")),
+        "puede_rehacer": bool(idea.estado["turnos"]) and not trabajando,
         "ficha": ficha, "filas": filas, "nombres": nombres,
         "adicionales": [x for x in resumen["apartados"] if x["id"] not in comunes],
         "claridad": claridad.resultado(idea) if not aprobada else None,
@@ -217,6 +220,8 @@ def _lineas(texto: str) -> list[str]:
 def ficha_del_formulario(f: dict) -> dict:
     numeros = sorted(int(k[2:]) for k in f if re.fullmatch(r"s_\d{1,3}", k))
     return {
+        **({"pedido": f["pedido"]} if "pedido" in f else {}),
+        **{k: _lineas(f[k]) for k in ("apuestas", "abierto") if k in f},
         "titulo": f.get("titulo", ""), "problema": f.get("problema", ""), "propuesta": f.get("propuesta", ""),
         "supuestos": [{"texto": f[f"s_{i}"], "falso_si": f.get(f"f_{i}", "")} for i in numeros],
         "restricciones": _lineas(f.get("restricciones", "")), "exito": f.get("exito", ""),
@@ -229,13 +234,14 @@ def _responder(idea: P.Idea, f: dict) -> None:
     respuestas, aparte = {}, []
     for p in idea.estado["preguntas"]:
         texto, marca = f.get(f"r_{p['id']}", "").strip(), f.get(f"m_{p['id']}", "")
-        if marca in (P.NO_SE, P.NO_APLICA_RESPUESTA):
+        if marca in (P.NO_SE, P.NO_APLICA_RESPUESTA, P.QUE_EXPLORE):
             respuestas[p["id"]] = marca
             if texto:              # «no lo sé, pero sospecho que…»: lo escrito no se pierde
                 aparte.append(texto)
         else:
             respuestas[p["id"]] = texto
-    P.responder(idea, respuestas, "\n\n".join([*aparte, f.get("libre", "").strip()]))
+    P.responder(idea, respuestas, "\n\n".join([*aparte, f.get("libre", "").strip()]),
+                [c["id"] for c in idea.estado["caminos"] if f.get(f"c_{c['id']}")])
 
 
 def _sin_claridad_a_medias(idea: P.Idea) -> None:
@@ -261,7 +267,7 @@ def recibir(m, ruta: str, f: dict):
         a.ideas.trabajos.lanzar(idea.carpeta)
         return m._ir(f"/i/{idea.carpeta.name}")
 
-    r = re.fullmatch(r"/i/([^/]+)/(responder|avanzar|guardar|claridad|aprobar|reabrir|lanzar)", ruta)
+    r = re.fullmatch(r"/i/([^/]+)/(responder|avanzar|guardar|abrir|claridad|aprobar|reabrir|rehacer|lanzar)", ruta)
     if not r or not (carpeta := a.ideas.carpeta(r[1])):
         return m._error(404, "Esa idea no existe.")
     ident, accion, buzon = r[1], r[2], f"idea:{r[1]}"
@@ -271,7 +277,7 @@ def recibir(m, ruta: str, f: dict):
         return m._ir(volver)
     idea = P.Idea.abrir(carpeta)
     # Una pestaña vieja no puede pisar lo que cambió en un turno posterior.
-    if accion in ("responder", "guardar", "claridad", "aprobar") and f.get("turno") != str(idea.estado["turnos"]):
+    if accion in ("responder", "guardar", "abrir", "claridad", "aprobar") and f.get("turno") != str(idea.estado["turnos"]):
         a.avisar(buzon, "error", "La página era de un turno anterior y no se ha guardado nada. Revisa la versión actual.")
         return m._ir(volver)
     try:
@@ -299,6 +305,15 @@ def recibir(m, ruta: str, f: dict):
             P.guardar_ficha(idea, ficha_del_formulario(f))      # primero se guarda: un error no pierde los cambios
             P.aprobar_ficha(idea, P.ficha_desde_borrador(idea), f.get("motivo", ""))
             a.avisar(buzon, "ok", "Ficha aprobada. Ya puedes lanzarla al consejo.")
+        elif accion == "abrir":
+            P.dejar_abierto(idea, f.get("apartado", ""))
+            a.avisar(buzon, "ok", "Queda abierto: el consejo buscará varias alternativas.")
+        elif accion == "rehacer":
+            if a.ideas.motivo:
+                raise ValueError(f"No hay entrevistador: {a.ocultar(a.ideas.motivo)}")
+            nueva = P.rehacer(idea)
+            a.ideas.trabajos.lanzar(nueva.carpeta)
+            return m._ir(f"/i/{nueva.carpeta.name}")
         elif accion == "reabrir":
             P.reabrir(idea)
             a.avisar(buzon, "ok", "Vuelves a la conversación. Para lanzar otra vez, aprueba de nuevo la ficha.")

@@ -10,6 +10,7 @@ The case text may be anonymized: markers such as [PERSONA 1] or [año +3, mayo] 
 ## Inputs (filled by the engine)
 - "specialty" and "why": your field and why the owner put it on the panel.
 - "case": the question, key facts, what was ruled out, what was tried and its result, who was consulted and the constraints.
+- In "case", "constraints" are fixed. "bets" are what the owner would choose today and may be changed for something better. "open_points" are what the owner left for the council to explore: say from your field which alternative fits best, or add the one that is missing.
 - "assumptions", if any: the beliefs the question rests on, each with its id and "false_if" (what would show it is false). They are beliefs, not facts.
 - "findings": candidate answers ("hypotheses", H1, H2...), options or courses of action ("treatments", T1, T2...) and comparable projects or programmes ("trials"). The field names are shared with other case types.
 

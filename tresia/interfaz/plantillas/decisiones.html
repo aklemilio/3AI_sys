@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block titulo %}Registro · {{ nombre }}{% endblock %}
+{% block volver %}<a href="/e/{{ id }}">← Volver a la ejecución</a>{% endblock %}
 {% block contenido %}
 <h1>Registro de decisiones</h1>
 <p class="contexto">Todo lo que decides queda aquí con fecha, igual que en <code>decisiones.jsonl</code>.</p>

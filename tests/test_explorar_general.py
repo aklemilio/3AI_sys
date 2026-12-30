@@ -188,3 +188,15 @@ def test_version_para_imprimir_resumen_y_luego_informe(tmp_path):
 def test_el_entrevistador_dice_que_mira_cada_experto():
     cuerpo = papeles.cargar("interviewer").cuerpo
     assert "what this one should look at" in cuerpo and "one kind of expert per line" in cuerpo
+
+
+def test_lo_abierto_llega_a_los_investigadores_y_al_informe():
+    f = {"pregunta": "p", "hechos": [], "descartado": [], "probado": [], "consultados": [], "restricciones": [], "panel": [],
+         "apuestas": ["Cobrar una cuota"], "abierto": ["Quién paga", "Por dónde empezar"]}
+    caso = X._caso(f)
+    assert caso["bets"] == ["Cobrar una cuota"]
+    assert caso["open_points"][0] == {"id": "A1", "point": "Quién paga"}
+    assert "open_points" not in X._caso({**f, "abierto": [], "apuestas": []})
+    u = {"tratamientos": [{"nombre": "Una aseguradora", "abiertos": ["A1"], "fuentes": 2, "una_sola_fuente": False}]}
+    texto = "\n".join(X._lo_abierto(f, u))
+    assert "**Quién paga** Una aseguradora" in texto and "**Por dónde empezar** Nadie trajo alternativas" in texto

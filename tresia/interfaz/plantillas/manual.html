@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}{{ rol }} · {{ nombre }}{% endblock %}
+{% block volver %}<a href="/e/{{ id }}">← Volver a la ejecución</a>{% endblock %}
 {% block contenido %}
-<p><a href="/e/{{ id }}">← Volver a la ejecución</a></p>
 <h1>{{ rol }}</h1>
 <p>Estado: <span class="etiqueta">{{ estado }}</span></p>
 {% if solo_local %}<p class="mensaje error"><strong>Caso «solo local»:</strong> esta ficha puede llevar datos de personas reales.

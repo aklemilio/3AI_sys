@@ -36,8 +36,8 @@ def sec(id_, status, quote="", note=""):
     return {"id": id_, "status": status, "quote": quote, "note": note}
 
 
-def preg(section, question, anchor="", why="Sin esto no se puede probar.", example="Por ejemplo, X."):
-    return {"section": section, "question": question, "anchor": anchor, "why": why, "example": example}
+def preg(section, question, anchor="", why="Sin esto no se puede probar.", examples=("Por ejemplo, X.", "O bien, Y."), open_as=""):
+    return {"section": section, "question": question, "anchor": anchor, "why": why, "examples": list(examples), "open_as": open_as}
 
 
 SUPUESTOS = [{"text": f"Supuesto {i}", "falsified_if": f"Si pasa {i}"} for i in range(1, 4)]
@@ -331,3 +331,94 @@ def test_desde_una_idea_no_hay_linea_base_ni_novedad(tmp_path):
     encuadre.responder_encuadre(run, {"objetivo": "Mejorarla"}, {"objeto_a_validar": "El documento"})
     run.aprobar()
     assert avanzar(run, None).fase == "fase_a" and encuadre.sin_linea_base(run)
+
+# --- abrir la idea en lugar de encasillarla -------------------------------------------------------
+PIDE = IDEA + " Quiero que el consejo proponga otras formas de plantear el negocio."
+
+
+@pytest.fixture
+def abierta(tmp_path):
+    return P.Idea.crear(tmp_path, PIDE, "validar")
+
+
+def _primer_turno(idea, **mas):
+    datos = turno([sec("problema", "vague"), sec("primer_paso", "open", "proponga otras formas de plantear el negocio")],
+                  [preg("problema", "¿Qué clínicas?", "las clínicas veterinarias pequeñas",
+                        examples=("Clínicas rurales de un solo veterinario", "Cadenas con varias sedes"),
+                        open_as="¿A qué clínicas les serviría más?")],
+                  {"problem": "Se olvidan vacunas", "proposal": "Una app", "assumptions": SUPUESTOS,
+                   "bets": [{"text": "Empezar por clínicas"}], "open": ["Quién paga"]})
+    datos["request_quotes"] = ["Quiero que el consejo proponga otras formas de plantear el negocio", "esto no lo dijo nadie"]
+    datos["paths"] = [{"name": "Venderlo a aseguradoras", "changes": "Paga otro."}, {"name": "Avisos por teléfono", "changes": "Sin app."}]
+    falso = Falso([datos | mas])
+    assert P.ejecutar_turno(idea, falso).ok
+    return falso
+
+
+def test_lo_que_pide_se_conserva_literal_y_llega_a_la_pregunta(abierta):
+    _primer_turno(abierta)
+    pedido = "Quiero que el consejo proponga otras formas de plantear el negocio"
+    assert P.ficha_desde_borrador(abierta)["pedido"] == pedido          # lo inventado no entra
+    P.ejecutar_turno(abierta, Falso([turno(borrador={"problem": "x", "proposal": "Una app"})]))
+    ficha = P.ficha_desde_borrador(abierta)
+    assert ficha["pedido"] == pedido and "Quién paga" in ficha["abierto"]   # el modelo no puede perderlos
+    valores = P.valores_para_encargo(ficha, "validar")
+    assert valores["pregunta"].startswith(pedido) and "Quién paga" in valores["abierto"]
+    assert PIDE in P.ficha_en_markdown(abierta, ficha) and PIDE not in P.ficha_en_markdown(abierta, ficha, con_original=False)
+
+
+def test_que_lo_explore_el_consejo_cierra_la_pregunta(abierta):
+    _primer_turno(abierta)
+    assert abierta.estado["apartados"]["primer_paso"]["estado"] == P.ABIERTO     # lo dijo la persona, con cita
+    P.responder(abierta, {abierta.estado["preguntas"][0]["id"]: P.QUE_EXPLORE}, caminos=["C1"])
+    assert abierta.estado["apartados"]["problema"]["estado"] == P.ABIERTO
+    abierto = P.ficha_desde_borrador(abierta)["abierto"]
+    assert "¿A qué clínicas les serviría más?" in abierto and any("Venderlo a aseguradoras" in x for x in abierto)
+    assert "aseguradoras" not in abierta.texto_de_la_persona()                    # un camino no es una cita suya
+    r = P.ejecutar_turno(abierta, Falso([turno([sec("problema", "vague")], [preg("problema", "¿Y cuáles exactamente?",
+                                                                                "las clínicas veterinarias pequeñas")])]))
+    assert r.descartadas and not abierta.estado["preguntas"]
+    assert abierta.estado["apartados"]["problema"]["estado"] == P.ABIERTO
+    _todo(abierta, P.ABIERTO)
+    abierta.estado["borrador"]["assumptions"] = SUPUESTOS
+    assert P.preparacion_lista(abierta) == (P.LISTA, [])
+
+
+def test_no_insiste_mas_de_dos_veces(abierta):
+    for _ in range(P.MAX_VECES):
+        P.ejecutar_turno(abierta, Falso([turno([sec("problema", "vague")], [preg("problema", "¿Cuáles?", "las clínicas veterinarias")])]))
+        assert len(abierta.estado["preguntas"]) == 1
+    r = P.ejecutar_turno(abierta, Falso([turno([sec("problema", "vague")], [preg("problema", "¿Cuáles?", "las clínicas veterinarias")])]))
+    assert not abierta.estado["preguntas"] and "ya se preguntó" in r.descartadas[0]
+    P.dejar_abierto(abierta, "problema")
+    assert abierta.estado["apartados"]["problema"]["estado"] == P.ABIERTO
+    with pytest.raises(ValueError):
+        P.dejar_abierto(abierta, "problema")
+
+
+def test_un_ejemplo_copiado_no_pasa_por_un_hecho(abierta):
+    _primer_turno(abierta)
+    P.responder(abierta, {abierta.estado["preguntas"][0]["id"]: "clínicas rurales de un solo veterinario"})
+    assert "sale de un ejemplo" in abierta.estado["mensajes"][-1]["texto"]
+    P.ejecutar_turno(abierta, Falso([turno(borrador={"problem": "x", "proposal": "y", "bets": [
+        {"text": "Empezar por clínicas rurales de un solo veterinario"}, {"text": "Cobrar una cuota"}]})]))
+    ficha = P.ficha_desde_borrador(abierta)
+    assert [x["sugerido"] for x in ficha["apuestas"]] == [True, False]
+    P.guardar_ficha(abierta, {**ficha, "apuestas": [x["texto"] for x in ficha["apuestas"]]})     # como llega del formulario
+    assert [x["sugerido"] for x in P.ficha_desde_borrador(abierta)["apuestas"]] == [True, False]
+    assert "salió de un ejemplo" in P.valores_para_encargo(P.ficha_desde_borrador(abierta), "validar")["apuestas"]
+
+
+def test_repetir_la_entrevista_parte_del_texto_original(abierta):
+    _primer_turno(abierta)
+    P.responder(abierta, {abierta.estado["preguntas"][0]["id"]: "clínicas rurales de un solo veterinario"}, "Tengo un socio.")
+    otra = P.rehacer(abierta)
+    assert otra.carpeta != abierta.carpeta and otra.texto_inicial() == PIDE and otra.estado["turnos"] == 0
+    assert "Tengo un socio." in otra.texto_de_la_persona() and otra.estado["borrador"] == {}
+    assert otra.estado["sugeridos"] == ["clínicas rurales de un solo veterinario"]
+
+
+def test_mejorar_un_documento_no_propone_caminos(idea):
+    falso = Falso([turno() | {"paths": [{"name": "Otro", "changes": "x"}]}])
+    P.ejecutar_turno(idea, falso)
+    assert idea.estado["caminos"] == [] and "### opening\nfalse" in falso.prompts[0]

@@ -311,3 +311,17 @@ def test_ocultador_quita_nombres_de_modelos():
     o = vistas.Ocultador({"modelos": {"C": {"proveedor": "gemini", "modelo": "gemini-4-hydrogen"}}})
     texto = o("HTTP 400 de gemini-4-hydrogen: clave mala; codex y Claude no responden")
     assert "gemini" not in texto.lower() and "codex" not in texto and "claude" not in texto.lower()
+
+
+def test_todas_las_paginas_tienen_enlace_para_volver(entorno):
+    """Arriba y al final, para no depender del botón del navegador."""
+    app, cliente, ref = entorno
+    ident = crear(app, cliente, ref, "manual")
+    destinos = {"": "/", "/final": f"/e/{ident}/informe"}
+    for vista in ("", "/resultados", "/propuesta", "/decisiones", "/informe", "/final", "/fuentes", "/modelos"):
+        estado, pagina, _ = cliente.get(f"/e/{ident}{vista}")
+        if vista == "/modelos" and estado != 200:
+            continue                              # sin catálogo no hay página de modelos
+        enlace = f'<p class="volver no-imprimir"><a href="{destinos.get(vista, f"/e/{ident}")}">← '
+        assert estado == 200 and pagina.count(enlace) == 2, vista
+    assert 'class="volver' not in cliente.get("/")[1]

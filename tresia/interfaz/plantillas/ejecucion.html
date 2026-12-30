@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}{{ nombre }} · Tres IA{% endblock %}
 {% block cabeza %}{% if trabajando %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
+{% block volver %}<a href="/">← Todas las ejecuciones</a>{% endblock %}
 {% block contenido %}
 <h1>{{ nombre }}</h1>
 {% if tipo_encargo == "explorar" %}<p class="contexto">Tipo de encargo: <strong>Explorar opciones</strong>.</p>{% endif %}

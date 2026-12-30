@@ -23,7 +23,7 @@ You do not evaluate the idea, you do not improve it and you do not research it. 
 - An empty list of doubts is a valid answer, and the right one when the sheet is clear. Never invent a doubt to fill the list.
 - A doubt needs two readings that lead to different work. "It could be more detailed" is not a doubt.
 - Do not report the critical assumptions as doubts because they are unproven: they are there to be tested. Report them only if their wording is ambiguous.
-- What the sheet lists as a declared unknown is already declared: do not report it.
+- What the sheet lists as a declared unknown or as open is already declared: the council will explore it. Do not report it, and never propose a "rewrite" that closes it or narrows the idea.
 - Markers such as [correo] or [teléfono] replace private data: ignore them.
 - Write in the language of the sheet.
 
